@@ -1,5 +1,7 @@
 """Exercise the Qt desktop workflow with isolated preferences."""
 
+import json
+import sys
 import tomllib
 from dataclasses import replace
 from pathlib import Path
@@ -7,18 +9,25 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
     QLabel,
+    QLineEdit,
+    QMessageBox,
     QPushButton,
+    QToolBar,
     QToolButton,
 )
 
+from shoalsim import controller
 from shoalsim.application import MainWindow
 from shoalsim.configuration import DEFAULTS, Configuration
+from shoalsim.preset import Preset, RecordingSettings
+from shoalsim.recording import RunRecording
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +38,46 @@ def application() -> QApplication:
     :return: Test-owned application instance.
     """
     return QApplication([])
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS save dialog behaviour")
+def test_recording_filename_accepts_paste(
+    application: QApplication, tmp_path: Path
+) -> None:
+    """
+    Exercise the macOS save-dialog path with Qt's standard paste shortcut.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for isolated preferences.
+    """
+    preferences = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    window = MainWindow(preferences)
+    pasted_names = []
+
+    def paste_filename() -> None:
+        """Paste into the filename field and close the dialog."""
+        dialog = application.activeModalWidget()
+        if not isinstance(dialog, QFileDialog):
+            return
+        try:
+            filename = dialog.findChild(QLineEdit, "fileNameEdit")
+            if filename is not None:
+                filename.setFocus()
+                filename.selectAll()
+                application.clipboard().setText("pasted-recording.json")
+                QTest.keySequence(
+                    filename, QKeySequence(QKeySequence.StandardKey.Paste)
+                )
+                pasted_names.append(filename.text())
+        finally:
+            dialog.reject()
+
+    try:
+        QTimer.singleShot(0, paste_filename)
+        window._save_recording_action.trigger()
+        assert pasted_names == ["pasted-recording.json"]
+    finally:
+        window.close()
 
 
 def test_desktop_workflow(
@@ -43,6 +92,9 @@ def test_desktop_workflow(
     """
     preferences = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     window = MainWindow(preferences)
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Discard
+    )
     window.show()
     application.processEvents()
     try:
@@ -126,7 +178,8 @@ def test_desktop_workflow(
         window._start_action.trigger()
         assert window.controller.running
         assert not window._step_action.isEnabled()
-        assert not window.editor.isEnabled()
+        assert not radius.isEnabled()
+        assert window._record_next.isEnabled()
         assert all(not button.isEnabled() for button in controls)
         assert not seed_button.isEnabled()
         QTest.qWait(1150)
@@ -135,7 +188,7 @@ def test_desktop_workflow(
         paused_step = window.controller.simulation.snapshot.step
         assert paused_step > 0
         assert window._step_action.isEnabled()
-        assert window.editor.isEnabled()
+        assert radius.isEnabled()
         assert all(button.isEnabled() for button in controls)
         assert seed_button.isEnabled()
         QTest.qWait(100)
@@ -203,5 +256,127 @@ def test_active_preset_is_restored(
         restored._restore_defaults()
         restored._save_settings()
         assert save_dialog.call_args.args[2] == "shoalsim-settings.json"
+    finally:
+        restored.close()
+
+
+def test_run_recording_workflow(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Exercise recording, export retry and preset compatibility.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Isolated recording and preferences directory.
+    :param monkeypatch: Substitute modal responses.
+    """
+    settings_file = tmp_path / "settings.ini"
+    settings_format = QSettings.Format.IniFormat
+    window = MainWindow(QSettings(str(settings_file), settings_format))
+    save_dialog = Mock(return_value=("", ""))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", save_dialog)
+    warning = Mock()
+    monkeypatch.setattr(QMessageBox, "warning", warning)
+    confirm = Mock(return_value=QMessageBox.StandardButton.Cancel)
+    monkeypatch.setattr(QMessageBox, "question", confirm)
+    try:
+        toolbar = next(
+            bar
+            for bar in window.findChildren(QToolBar)
+            if bar.windowTitle() == "Transport"
+        )
+        actions = toolbar.actions()
+        assert (
+            actions[actions.index(window._pause_action) + 1]
+            is window._save_recording_action
+        )
+        assert window._save_recording_action.text() == "Save"
+        window._sample_interval.setValue(2)
+        window._record_next.setChecked(True)
+        window.controller.step()
+        window.controller.set_playback(2)
+        window.controller.pause()
+        window.controller.step()
+        window._sample_interval.setValue(1)
+        window.controller.step()
+        window.controller.step()
+        window.controller.step()
+        assert window.controller.recording.last_step == 4
+        assert window.controller.recording.interval == 2
+        assert window.controller.recording_interval == 1
+
+        window._reset_action.trigger()
+        assert window.controller.simulation.snapshot.step == 5
+        confirm.assert_called_once()
+        window.editor._controls["repulsion_radius"].setValue(6)
+        assert window.controller.simulation.config == DEFAULTS
+
+        bad_path = tmp_path / "missing" / "run.json"
+        save_dialog.return_value = (str(bad_path), "JSON")
+        window._save_recording_action.trigger()
+        assert save_dialog.call_args.args[2] == "shoalsim-recording.json"
+        assert str(bad_path) in warning.call_args.args[2]
+        assert window.controller.recording.unsaved
+
+        export_path = tmp_path / "run.json"
+        save_dialog.return_value = (str(export_path.with_suffix("")), "JSON")
+        window._save_recording_action.trigger()
+        run = RunRecording.load(export_path)
+        assert run.config == DEFAULTS
+        assert [sample.step for sample in run.samples] == [0, 2, 4]
+        assert not window.controller.recording.unsaved
+        window.controller.step()
+        assert window.controller.recording.unsaved
+        confirm.return_value = QMessageBox.StandardButton.Discard
+        window._reset_action.trigger()
+        assert window.controller.recording.sample_count == 1
+        assert window.controller.recording.interval == 1
+
+        assert window.editor.widget().isAncestorOf(window._sample_interval)
+        assert window.editor.widget().isAncestorOf(window._record_next)
+        assert not any(
+            button.text() == "Set recordings folder…"
+            for button in window.editor.widget().findChildren(QPushButton)
+        )
+        window._record_next.setChecked(False)
+        preset_path = tmp_path / "preset.json"
+        save_dialog.return_value = (str(preset_path), "JSON")
+        window._save_settings()
+        assert Preset.load(preset_path).recording == RecordingSettings(False, 1)
+        data = json.loads(preset_path.read_text(encoding="utf-8"))
+        assert "folder" not in data["recording"]
+    finally:
+        window.close()
+
+    restored = MainWindow(QSettings(str(settings_file), settings_format))
+    try:
+        assert not restored._record_next.isChecked()
+        assert restored._sample_interval.value() == 1
+        legacy_path = tmp_path / "legacy.json"
+        legacy_path.write_text(DEFAULTS.to_json(), encoding="utf-8")
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_: (str(legacy_path), "JSON")
+        )
+        restored._load_configuration()
+        assert restored._record_next.isChecked()
+        assert restored._sample_interval.value() == 10
+        restored._record_next.setChecked(False)
+        restored.controller.step()
+        restored._sample_interval.setValue(1)
+        restored._record_next.setChecked(True)
+        assert restored.controller.recording is None
+        assert not restored._save_recording_action.isEnabled()
+        restored._reset_action.trigger()
+        clock = Mock(return_value=1.0)
+        monkeypatch.setattr(controller, "perf_counter", clock)
+        restored.controller.start()
+        clock.return_value = 1.16
+        restored.controller._tick()
+        restored.controller.pause()
+        assert restored.controller.recording.sample_count == 4
+        assert restored.controller.recording.last_step == 3
+        save_dialog.return_value = ("", "")
+        restored._save_recording_action.trigger()
+        assert save_dialog.call_args.args[2] == "shoalsim-recording.json"
     finally:
         restored.close()

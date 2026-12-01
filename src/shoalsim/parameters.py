@@ -54,8 +54,9 @@ class ParameterEditor(QScrollArea):
         """Build grouped controls inside a scrollable panel."""
         super().__init__()
         self._controls: dict[str, QSpinBox | QDoubleSpinBox | QComboBox] = {}
+        self._model_groups: list[QGroupBox] = []
         panel = QWidget()
-        layout = QVBoxLayout(panel)
+        self._cards = QVBoxLayout(panel)
         for title, names in GROUPS:
             group = QGroupBox(title)
             form = QFormLayout(group)
@@ -66,11 +67,29 @@ class ParameterEditor(QScrollArea):
                     form.addRow(label, self._seed_row(control))
                 else:
                     form.addRow(label, control)
-            layout.addWidget(group)
-        layout.addStretch()
+            self._model_groups.append(group)
+            self._cards.addWidget(group)
+        self._cards.addStretch()
         self.setWidget(panel)
         self.setWidgetResizable(True)
         self.load(DEFAULTS)
+
+    def add_card(self, card: QGroupBox) -> None:
+        """
+        Append a settings card to the scrollable stack.
+
+        :param card: Card to insert before the trailing spacer.
+        """
+        self._cards.insertWidget(self._cards.count() - 1, card)
+
+    def set_model_controls_enabled(self, enabled: bool) -> None:
+        """
+        Set whether model parameters can be edited.
+
+        :param enabled: Whether to enable the model parameter cards.
+        """
+        for group in self._model_groups:
+            group.setEnabled(enabled)
 
     def _seed_row(self, control: QWidget) -> QWidget:
         """

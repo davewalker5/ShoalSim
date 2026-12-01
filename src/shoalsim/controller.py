@@ -6,6 +6,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from shoalsim.configuration import Configuration
 from shoalsim.model import Simulation
+from shoalsim.recording import Recorder
 
 SCHEDULER_INTERVAL_MS = 16
 MAX_STEPS_PER_TICK = 8
@@ -26,6 +27,8 @@ class Controller(QObject):
         """
         super().__init__(parent)
         self.simulation = Simulation(config)
+        self.recording: Recorder | None = None
+        self.recording_interval: int | None = None
         self._playback = 1.0
         self._last_tick = 0.0
         self._credit = 0.0
@@ -55,7 +58,7 @@ class Controller(QObject):
     def step(self) -> None:
         """Advance exactly one step if paused."""
         if not self.running:
-            self.simulation.advance()
+            self._advance()
             self.updated.emit()
 
     def reset(self, config: Configuration) -> None:
@@ -67,7 +70,42 @@ class Controller(QObject):
         self._timer.stop()
         self._credit = 0.0
         self.simulation = Simulation(config)
+        self.recording = None
+        self._begin_recording()
         self.updated.emit()
+
+    def set_recording_interval(self, interval: int | None) -> None:
+        """
+        Select the interval for the next run or the current run at step zero.
+
+        :param interval: Steps between samples, or None to disable recording.
+        """
+        if interval == self.recording_interval:
+            return
+        self.recording_interval = interval
+        if self.simulation.snapshot.step == 0:
+            self.recording = None
+            self._begin_recording()
+        self.updated.emit()
+
+    def _begin_recording(self) -> None:
+        """Capture step zero once when recording is enabled."""
+        if (
+            self.recording_interval is not None
+            and self.recording is None
+            and self.simulation.snapshot.step == 0
+        ):
+            self.recording = Recorder(
+                self.simulation.config,
+                self.recording_interval,
+                self.simulation.snapshot,
+            )
+
+    def _advance(self) -> None:
+        """Advance physics and capture any sample due at the new step."""
+        snapshot = self.simulation.advance()
+        if self.recording is not None:
+            self.recording.capture(snapshot)
 
     def set_playback(self, multiplier: float) -> None:
         """
@@ -93,7 +131,7 @@ class Controller(QObject):
         self._last_tick = now
         advanced = False
         while self._credit >= time_step:
-            self.simulation.advance()
+            self._advance()
             self._credit -= time_step
             advanced = True
             # Drop expired whole steps of wall-clock credit to protect UI latency.

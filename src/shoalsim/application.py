@@ -6,17 +6,28 @@ from importlib.metadata import version
 from pathlib import Path
 from secrets import randbelow
 
-from PySide6.QtCore import QByteArray, QIODevice, QSaveFile, QSettings, Qt
+from PySide6.QtCore import (
+    QByteArray,
+    QIODevice,
+    QSaveFile,
+    QSettings,
+    QSignalBlocker,
+    Qt,
+)
 from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QFileDialog,
+    QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QSplitter,
     QToolBar,
     QVBoxLayout,
@@ -31,6 +42,7 @@ from shoalsim.configuration import (
 )
 from shoalsim.controller import Controller
 from shoalsim.parameters import ParameterEditor
+from shoalsim.preset import MAX_INTERVAL, Preset, RecordingSettings
 from shoalsim.viewport import DISPLAY_RATES, Viewport
 
 ICON_SIZE = 48
@@ -93,6 +105,7 @@ class MainWindow(QMainWindow):
         self.addToolBar(toolbar)
         self._start_action = toolbar.addAction("Start", self._start)
         self._pause_action = toolbar.addAction("Pause", self.controller.pause)
+        self._save_recording_action = toolbar.addAction("Save", self._save_recording)
         self._step_action = toolbar.addAction("Step", self.controller.step)
         self._reset_action = toolbar.addAction("Reset", self._reset)
         self._reset_action.setToolTip(
@@ -125,14 +138,133 @@ class MainWindow(QMainWindow):
         self.controller.updated.connect(self._refresh)
         self.viewport.rate_changed.connect(self._update_status)
         self._restore_preferences()
+        self._set_recording_interval()
         self._restore_preset()
         self._refresh()
+
+    def _build_recording_card(self) -> QGroupBox:
+        """
+        Build the recording card for the right-hand panel.
+
+        :return: Card containing recording controls.
+        """
+        defaults = RecordingSettings()
+        card = QGroupBox("Run Recording")
+        layout = QFormLayout(card)
+        self._sample_interval = QSpinBox()
+        self._sample_interval.setRange(1, MAX_INTERVAL)
+        self._sample_interval.setValue(defaults.interval)
+        self._sample_interval.setKeyboardTracking(False)
+        self._sample_interval.setSuffix(" steps")
+        self._sample_interval.setToolTip("Simulation steps between snapshots.")
+        layout.addRow("Save interval", self._sample_interval)
+
+        self._record_next = QCheckBox("Record run")
+        self._record_next.setChecked(defaults.enabled)
+        self._record_next.setToolTip(
+            "Record from step zero. Changes after the run begins apply on reset."
+        )
+        layout.addRow(self._record_next)
+
+        self._record_next.toggled.connect(self._recording_settings_changed)
+        self._sample_interval.valueChanged.connect(self._recording_settings_changed)
+        return card
+
+    def _recording_settings_changed(self) -> None:
+        """Mark the preset as edited and apply the recording selection."""
+        self._preset_modified = True
+        self._set_recording_interval()
+
+    def _recording_settings(self) -> RecordingSettings:
+        """
+        Read the recording options for the next run.
+
+        :return: Current recording options.
+        """
+        return RecordingSettings(
+            self._record_next.isChecked(),
+            self._sample_interval.value(),
+        )
+
+    def _load_recording_settings(self, settings: RecordingSettings) -> None:
+        """
+        Apply preset recording options together.
+
+        :param settings: Validated recording options.
+        """
+        with QSignalBlocker(self._record_next), QSignalBlocker(self._sample_interval):
+            self._record_next.setChecked(settings.enabled)
+            self._sample_interval.setValue(settings.interval)
+        self._set_recording_interval()
+
+    def _set_recording_interval(self) -> None:
+        """Select the recording interval for the next run."""
+        interval = (
+            self._sample_interval.value() if self._record_next.isChecked() else None
+        )
+        self.controller.set_recording_interval(interval)
+
+    def _save_recording(self) -> None:
+        """Export the current recording atomically, keeping the buffer for retries."""
+        recording = self.controller.recording
+        if recording is None:
+            return
+        filename, _ = QFileDialog.getSaveFileName(
+            self,
+            "Save Run Recording",
+            "shoalsim-recording.json",
+            "JSON (*.json)",
+            # The Qt filename field handles Command+V directly on macOS.
+            options=(
+                QFileDialog.Option.DontUseNativeDialog
+                if sys.platform == "darwin"
+                else QFileDialog.Option(0)
+            ),
+        )
+        if not filename:
+            return
+        path = Path(filename)
+        if not path.suffix:
+            path = path.with_suffix(".json")
+            if (
+                path.exists()
+                and QMessageBox.question(
+                    self,
+                    "Replace recording?",
+                    f"Replace the existing file at {path}?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                != QMessageBox.StandardButton.Yes
+            ):
+                return
+        output = QSaveFile(str(path))
+        try:
+            if not output.open(QIODevice.OpenModeFlag.WriteOnly):
+                raise OSError(output.errorString())
+            for chunk in recording.json_chunks():
+                if output.write(chunk) != len(chunk):
+                    raise OSError(output.errorString())
+            if not output.commit():
+                raise OSError(output.errorString())
+        except (OSError, ValueError) as error:
+            if output.isOpen():
+                output.cancelWriting()
+            QMessageBox.warning(
+                self, "Could not save run recording", f"{path}\n{error}"
+            )
+            return
+        recording.unsaved = False
+        self.statusBar().showMessage(f"Saved run recording to {path}", 5000)
 
     def _layout_panels(self) -> None:
         """Place the simulation and its header to the left of the settings."""
         settings_layout = QVBoxLayout(self._settings_panel)
         settings_layout.addWidget(self.editor, 1)
-        settings_controls = QHBoxLayout()
+        self.editor.add_card(self._build_recording_card())
+        self._preset_controls = QWidget()
+        settings_controls = QHBoxLayout(self._preset_controls)
+        settings_controls.setContentsMargins(0, 0, 0, 0)
         load_settings = QPushButton("Load")
         load_settings.setToolTip("Load and apply simulation settings from JSON.")
         load_settings.setShortcut(QKeySequence(QKeySequence.StandardKey.Open))
@@ -149,7 +281,7 @@ class MainWindow(QMainWindow):
         defaults.setToolTip("Restore the default simulation settings.")
         defaults.clicked.connect(self._restore_defaults)
         settings_controls.addWidget(defaults)
-        settings_layout.addLayout(settings_controls)
+        settings_layout.addWidget(self._preset_controls)
 
         self._settings_panel.setMinimumWidth(265)
 
@@ -220,11 +352,11 @@ class MainWindow(QMainWindow):
             return
         path = Path(filename)
         try:
-            config = Configuration.load(path)
+            preset = Preset.load(path)
         except OSError, ValueError:
             self.statusBar().showMessage(f"Could not restore preset {path.stem}.", 5000)
             return
-        self._use_preset(path, config)
+        self._use_preset(path, preset)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """
@@ -258,8 +390,12 @@ class MainWindow(QMainWindow):
 
     def _restore_defaults(self) -> None:
         """Restore and apply the illustrative defaults."""
+        if not self._apply_configuration(DEFAULTS):
+            return
         self._preset_path = None
-        self.editor.load(DEFAULTS)
+        self._load_recording_settings(RecordingSettings())
+        with QSignalBlocker(self.editor):
+            self.editor.load(DEFAULTS)
         self._update_run_info()
 
     def _apply_settings(self) -> None:
@@ -270,10 +406,49 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(str(error))
             return
 
+        if not self._apply_configuration(config):
+            with QSignalBlocker(self.editor):
+                self.editor.load(self.controller.simulation.config)
+
+    def _apply_configuration(self, config: Configuration) -> bool:
+        """
+        Apply settings, asking before replacing an unsaved recording.
+
+        :param config: Validated settings.
+        :return: Whether the settings were accepted.
+        """
         self.statusBar().clearMessage()
-        if config != self.controller.simulation.config:
-            self._preset_modified = True
-            self.controller.reset(config)
+        if config == self.controller.simulation.config:
+            return True
+        if not self._confirm_recording_reset():
+            return False
+        self._preset_modified = True
+        self.controller.reset(config)
+        return True
+
+    def _confirm_recording_reset(self) -> bool:
+        """
+        Ask before dropping samples that have yet to be exported.
+
+        :return: Whether the run may be replaced.
+        """
+        recording = self.controller.recording
+        if (
+            self.controller.simulation.snapshot.step == 0
+            or recording is None
+            or not recording.unsaved
+        ):
+            return True
+        return (
+            QMessageBox.question(
+                self,
+                "Discard unsaved run recording?",
+                "Starting a new run will discard the unsaved recording. Discard it?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            == QMessageBox.StandardButton.Discard
+        )
 
     def _start(self) -> None:
         """Commit any focused input before disabling the settings panel."""
@@ -284,7 +459,8 @@ class MainWindow(QMainWindow):
 
     def _reset(self) -> None:
         """Replay the active settings from time zero, paused."""
-        self.controller.reset(self.controller.simulation.config)
+        if self._confirm_recording_reset():
+            self.controller.reset(self.controller.simulation.config)
 
     def _load_configuration(self) -> None:
         """Validate a selected JSON file before applying its settings."""
@@ -294,20 +470,24 @@ class MainWindow(QMainWindow):
         if not filename:
             return
         try:
-            config = Configuration.load(Path(filename))
+            preset = Preset.load(Path(filename))
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "Could not load configuration", str(error))
             return
-        self._use_preset(Path(filename), config)
+        self._use_preset(Path(filename), preset)
 
-    def _use_preset(self, path: Path, config: Configuration) -> None:
+    def _use_preset(self, path: Path, preset: Preset) -> None:
         """
         Apply validated settings and associate them with the preset file.
 
         :param path: Preset file that supplied the settings.
-        :param config: Validated preset settings.
+        :param preset: Validated model and recording settings.
         """
-        self.editor.load(config)
+        if not self._apply_configuration(preset.config):
+            return
+        with QSignalBlocker(self.editor):
+            self.editor.load(preset.config)
+        self._load_recording_settings(preset.recording)
         self._preset_path = path.absolute()
         self._preset_modified = False
         self._update_run_info()
@@ -325,7 +505,7 @@ class MainWindow(QMainWindow):
         if not path.suffix:
             path = path.with_suffix(".json")
         output = QSaveFile(str(path))
-        data = config.to_json().encode("utf-8")
+        data = Preset(config, self._recording_settings()).to_json().encode("utf-8")
         if not output.open(QIODevice.OpenModeFlag.WriteOnly):
             QMessageBox.warning(
                 self, "Could not save configuration", output.errorString()
@@ -352,10 +532,17 @@ class MainWindow(QMainWindow):
         snapshot = simulation.snapshot
         running = self.controller.running
         self.viewport.display(config, snapshot, running)
-        self._settings_panel.setEnabled(not running)
+        self.editor.set_model_controls_enabled(not running)
+        self._preset_controls.setEnabled(not running)
         self._start_action.setEnabled(not running)
         self._pause_action.setEnabled(running)
         self._step_action.setEnabled(not running)
+        recording = self.controller.recording
+        self._save_recording_action.setEnabled(recording is not None)
+        save_tooltip = "Save the run recording"
+        if recording is not None and recording.interrupted:
+            save_tooltip += " (recording limit reached)"
+        self._save_recording_action.setToolTip(save_tooltip)
         self._update_run_info()
         self._update_status()
 
