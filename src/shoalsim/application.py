@@ -157,7 +157,7 @@ class MainWindow(QMainWindow):
         self._sample_interval.setKeyboardTracking(False)
         self._sample_interval.setSuffix(" steps")
         self._sample_interval.setToolTip("Simulation steps between snapshots.")
-        layout.addRow("Save interval", self._sample_interval)
+        layout.addRow("Recording Interval", self._sample_interval)
 
         self._record_next = QCheckBox("Record run")
         self._record_next.setChecked(defaults.enabled)
@@ -261,7 +261,8 @@ class MainWindow(QMainWindow):
         """Place the simulation and its header to the left of the settings."""
         settings_layout = QVBoxLayout(self._settings_panel)
         settings_layout.addWidget(self.editor, 1)
-        self.editor.add_card(self._build_recording_card())
+        self._recording_card = self._build_recording_card()
+        self.editor.add_card(self._recording_card)
         self._preset_controls = QWidget()
         settings_controls = QHBoxLayout(self._preset_controls)
         settings_controls.setContentsMargins(0, 0, 0, 0)
@@ -533,6 +534,7 @@ class MainWindow(QMainWindow):
         running = self.controller.running
         self.viewport.display(config, snapshot, running)
         self.editor.set_model_controls_enabled(not running)
+        self._recording_card.setEnabled(not running)
         self._preset_controls.setEnabled(not running)
         self._start_action.setEnabled(not running)
         self._pause_action.setEnabled(running)
