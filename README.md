@@ -7,11 +7,12 @@
 # Overview
 
 <p align="center">
-  <img src="diagrams/shoal-sim.png"
+  <img src="https://github.com/davewalker5/ShoalSim/blob/main/diagrams/shoal-sim.png"
        alt="ShoalSim displaying 100 simulated fish exhibiting milling behaviour"
        width="100%">
   <br>
-  <em>ShoalSim displaying 100 simulated fish exhibiting milling behaviour, forming a rotating aggregation around a relatively open central region</em>
+  <em>ShoalSim displaying 100 simulated fish exhibiting milling behaviour,
+      forming a rotating aggregation around a relatively open central region.</em>
 </p>
 
 _ShoalSim_ is an interactive, agent-based simulation of collective behaviour in fish shoals and schools, developed in Python with a PySide6 graphical user interface.
