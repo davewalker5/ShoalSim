@@ -1,25 +1,16 @@
 """Synchronous three-zone simulation in Cartesian body-length coordinates."""
 
-from dataclasses import dataclass
 from math import tau
 
 import numpy as np
 from numpy.typing import NDArray
 
 from shoalsim.configuration import Boundary, Configuration, Headings
+from shoalsim.state import FloatArray as FloatArray
+from shoalsim.state import Snapshot as Snapshot
 
-FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
 DIRECTION_TOLERANCE = 1e-12
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    """Read-only arrays of positions (BL) and headings (counterclockwise radians)."""
-
-    positions: FloatArray
-    headings: FloatArray
-    step: int
 
 
 def _unit_vectors(vectors: FloatArray) -> FloatArray:

@@ -1,12 +1,20 @@
 """Bounded wall-clock scheduling for fixed simulation steps."""
 
+from math import isfinite
 from time import perf_counter
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from shoalsim.configuration import Configuration
+from shoalsim.measurement import (
+    DEFAULT_ENCOUNTER_DISTANCE,
+    DEFAULT_MEASUREMENT_INTERVAL,
+    Measurements,
+    measure,
+)
 from shoalsim.model import Simulation
 from shoalsim.recording import Recorder
+from shoalsim.state import Snapshot
 
 SCHEDULER_INTERVAL_MS = 16
 MAX_STEPS_PER_TICK = 8
@@ -27,6 +35,10 @@ class Controller(QObject):
         """
         super().__init__(parent)
         self.simulation = Simulation(config)
+        self.measurement_interval = DEFAULT_MEASUREMENT_INTERVAL
+        self._encounter_distance = DEFAULT_ENCOUNTER_DISTANCE
+        self._measurement_snapshot: Snapshot | None = None
+        self.measurements: Measurements | None = None
         self.recording: Recorder | None = None
         self.recording_interval: int | None = None
         self._playback = 1.0
@@ -70,9 +82,46 @@ class Controller(QObject):
         self._timer.stop()
         self._credit = 0.0
         self.simulation = Simulation(config)
+        self._measurement_snapshot = None
+        self.measurements = None
         self.recording = None
         self._begin_recording()
         self.updated.emit()
+
+    def clear_measurements(self) -> None:
+        """Clear the current reading until the next scheduled sample."""
+        if self.measurements is not None:
+            self._measurement_snapshot = None
+            self.measurements = None
+            self.updated.emit()
+
+    def set_measurement_options(self, interval: int, encounter_distance: float) -> None:
+        """
+        Set the step cadence and apply the threshold to the displayed sample.
+
+        :param interval: Positive number of steps between scheduled samples.
+        :param encounter_distance: Strict close encounter threshold in BL.
+        :raises ValueError: The interval or threshold is invalid.
+        """
+        if type(interval) is not int or interval < 1:
+            raise ValueError("Measurement interval must be a positive integer.")
+        if not isfinite(encounter_distance) or encounter_distance < 0:
+            raise ValueError("Encounter distance must be finite and non-negative.")
+        if encounter_distance != self._encounter_distance:
+            if self._measurement_snapshot is not None:
+                self.measurements = measure(
+                    self._measurement_snapshot, self.simulation.config, encounter_distance
+                )
+            self._encounter_distance = encounter_distance
+        self.measurement_interval = interval
+        self.updated.emit()
+
+    def _sample_measurements(self) -> None:
+        """Replace the live measurements with a sample of the current state."""
+        self._measurement_snapshot = self.simulation.snapshot
+        self.measurements = measure(
+            self._measurement_snapshot, self.simulation.config, self._encounter_distance
+        )
 
     def set_recording_interval(self, interval: int | None) -> None:
         """
@@ -104,6 +153,8 @@ class Controller(QObject):
     def _advance(self) -> None:
         """Advance physics and capture any sample due at the new step."""
         snapshot = self.simulation.advance()
+        if snapshot.step % self.measurement_interval == 0:
+            self._sample_measurements()
         if self.recording is not None:
             self.recording.capture(snapshot)
 
