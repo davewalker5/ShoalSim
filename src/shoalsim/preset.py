@@ -23,7 +23,7 @@ class RecordingSettings:
             raise ValueError("Record run must be true or false.")
         if type(self.interval) is not int or not 1 <= self.interval <= MAX_INTERVAL:
             raise ValueError(
-                f"Save interval must be between 1 and {MAX_INTERVAL} steps."
+                f"Recording interval must be between 1 and {MAX_INTERVAL} steps."
             )
 
 

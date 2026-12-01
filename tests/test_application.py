@@ -179,7 +179,9 @@ def test_desktop_workflow(
         assert window.controller.running
         assert not window._step_action.isEnabled()
         assert not radius.isEnabled()
-        assert window._record_next.isEnabled()
+        assert not window._record_next.isEnabled()
+        assert not window._sample_interval.isEnabled()
+        assert window._save_recording_action.isEnabled()
         assert all(not button.isEnabled() for button in controls)
         assert not seed_button.isEnabled()
         QTest.qWait(1150)
@@ -189,6 +191,8 @@ def test_desktop_workflow(
         assert paused_step > 0
         assert window._step_action.isEnabled()
         assert radius.isEnabled()
+        assert window._record_next.isEnabled()
+        assert window._sample_interval.isEnabled()
         assert all(button.isEnabled() for button in controls)
         assert seed_button.isEnabled()
         QTest.qWait(100)
