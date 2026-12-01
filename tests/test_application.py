@@ -114,10 +114,12 @@ def test_desktop_workflow(
         gutter = window.viewport.x()
         assert gutter > 0
         assert header.x() + header_icon.x() == gutter
+        monitor = window._monitor
+        assert monitor.y() >= window.viewport.y() + window.viewport.height()
+        assert monitor.x() == gutter
+        assert monitor.width() == window.viewport.width()
         assert (
-            window.viewport.parentWidget().height()
-            - (window.viewport.y() + window.viewport.height())
-            == gutter
+            monitor.parentWidget().height() - (monitor.y() + monitor.height()) == gutter
         )
         initial = window.controller.simulation.snapshot
         radius = window.editor._controls["repulsion_radius"]
@@ -384,3 +386,43 @@ def test_run_recording_workflow(
         assert save_dialog.call_args.args[2] == "shoalsim-recording.json"
     finally:
         restored.close()
+
+
+def test_live_readings_clear_on_run_actions(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Clear all card values until the next scheduled sample, including same-config loads.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for isolated preferences and the preset.
+    :param monkeypatch: Fixture to supply the preset and accept resets.
+    """
+    preferences = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    path = tmp_path / "defaults.json"
+    path.write_text(DEFAULTS.to_json(), encoding="utf-8")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(path), "JSON"))
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Discard
+    )
+    window = MainWindow(preferences)
+    try:
+        cards = window._monitor._cards
+        assert all(not card.value.text() for card in cards)
+        window.controller.set_measurement_options(2, 1.5)
+        window._step_action.trigger()
+        assert all(not card.value.text() for card in cards)
+        buttons = {button.text(): button for button in window.findChildren(QPushButton)}
+        for clear_readings in (
+            buttons["Load"].click,
+            buttons["Defaults"].click,
+            window._reset_action.trigger,
+        ):
+            for _ in range(2):
+                window._step_action.trigger()
+            assert all(card.value.text() for card in cards)
+            clear_readings()
+            assert window.controller.measurements is None
+            assert all(not card.value.text() for card in cards)
+    finally:
+        window.close()

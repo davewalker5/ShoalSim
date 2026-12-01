@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -41,6 +42,8 @@ from shoalsim.configuration import (
     Configuration,
 )
 from shoalsim.controller import Controller
+from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE, DEFAULT_MEASUREMENT_INTERVAL
+from shoalsim.monitor import LiveMonitor
 from shoalsim.parameters import ParameterEditor
 from shoalsim.preset import MAX_INTERVAL, Preset, RecordingSettings
 from shoalsim.viewport import DISPLAY_RATES, Viewport
@@ -48,6 +51,8 @@ from shoalsim.viewport import DISPLAY_RATES, Viewport
 ICON_SIZE = 48
 PRESET_PREFERENCE = "active_preset"
 SPLITTER_PREFERENCE = "simulation_settings_splitter"
+MEASUREMENT_INTERVAL_PREFERENCE = "measurement_interval"
+ENCOUNTER_DISTANCE_PREFERENCE = "encounter_distance"
 PLAYBACK_RATES = (0.25, 0.5, 1.0, 2.0, 4.0)
 
 
@@ -92,6 +97,7 @@ class MainWindow(QMainWindow):
         self.controller = Controller(DEFAULTS, self)
         self.editor = ParameterEditor()
         self.viewport = Viewport(DEFAULTS, self.controller.simulation.snapshot)
+        self._monitor = LiveMonitor()
         self._run_info = QLabel()
         self._run_info.setWordWrap(True)
         self._run_info.setTextFormat(Qt.TextFormat.PlainText)
@@ -169,6 +175,47 @@ class MainWindow(QMainWindow):
         self._record_next.toggled.connect(self._recording_settings_changed)
         self._sample_interval.valueChanged.connect(self._recording_settings_changed)
         return card
+
+    def _build_monitoring_card(self) -> QGroupBox:
+        """
+        Create independent live measurement controls.
+
+        :return: Card containing sampling and encounter settings.
+        """
+        card = QGroupBox("Live Monitoring")
+        layout = QFormLayout(card)
+        self._measurement_interval = QSpinBox()
+        self._measurement_interval.setRange(1, MAX_INTERVAL)
+        self._measurement_interval.setValue(DEFAULT_MEASUREMENT_INTERVAL)
+        self._measurement_interval.setKeyboardTracking(False)
+        self._measurement_interval.setSuffix(" steps")
+        self._measurement_interval.setToolTip(
+            "Simulation steps between live measurement samples."
+        )
+        layout.addRow("Measurement interval", self._measurement_interval)
+
+        self._encounter_distance = QDoubleSpinBox()
+        self._encounter_distance.setRange(
+            0, NUMERIC_CONTROLS["width"].maximum + NUMERIC_CONTROLS["height"].maximum
+        )
+        self._encounter_distance.setDecimals(3)
+        self._encounter_distance.setValue(DEFAULT_ENCOUNTER_DISTANCE)
+        self._encounter_distance.setKeyboardTracking(False)
+        self._encounter_distance.setSuffix(" BL")
+        self._encounter_distance.setToolTip(
+            "Count distinct fish pairs strictly closer than this distance."
+        )
+        layout.addRow("Encounter threshold", self._encounter_distance)
+
+        self._measurement_interval.valueChanged.connect(self._set_measurement_options)
+        self._encounter_distance.valueChanged.connect(self._set_measurement_options)
+        return card
+
+    def _set_measurement_options(self) -> None:
+        """Apply the current live monitoring controls."""
+        self.controller.set_measurement_options(
+            self._measurement_interval.value(), self._encounter_distance.value()
+        )
 
     def _recording_settings_changed(self) -> None:
         """Mark the preset as edited and apply the recording selection."""
@@ -263,6 +310,7 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(self.editor, 1)
         self._recording_card = self._build_recording_card()
         self.editor.add_card(self._recording_card)
+        self.editor.add_card(self._build_monitoring_card())
         self._preset_controls = QWidget()
         settings_controls = QHBoxLayout(self._preset_controls)
         settings_controls.setContentsMargins(0, 0, 0, 0)
@@ -298,6 +346,7 @@ class MainWindow(QMainWindow):
         )
         display_layout.addWidget(header)
         display_layout.addWidget(self.viewport, 1)
+        display_layout.addWidget(self._monitor)
         self._main_splitter.addWidget(display)
         self._main_splitter.addWidget(self._settings_panel)
         self._main_splitter.setChildrenCollapsible(False)
@@ -331,6 +380,20 @@ class MainWindow(QMainWindow):
 
     def _restore_preferences(self) -> None:
         """Restore layout and playback preferences from Qt settings."""
+        with QSignalBlocker(self._measurement_interval), QSignalBlocker(
+            self._encounter_distance
+        ):
+            self._measurement_interval.setValue(
+                self._preferences.value(
+                    MEASUREMENT_INTERVAL_PREFERENCE, DEFAULT_MEASUREMENT_INTERVAL, type=int
+                )
+            )
+            self._encounter_distance.setValue(
+                self._preferences.value(
+                    ENCOUNTER_DISTANCE_PREFERENCE, DEFAULT_ENCOUNTER_DISTANCE, type=float
+                )
+            )
+        self._set_measurement_options()
         geometry = self._preferences.value("window_geometry")
         if isinstance(geometry, QByteArray):
             self.restoreGeometry(geometry)
@@ -366,6 +429,12 @@ class MainWindow(QMainWindow):
         :param event: Qt window close event.
         """
         self.controller.pause()
+        self._preferences.setValue(
+            MEASUREMENT_INTERVAL_PREFERENCE, self._measurement_interval.value()
+        )
+        self._preferences.setValue(
+            ENCOUNTER_DISTANCE_PREFERENCE, self._encounter_distance.value()
+        )
         self._preferences.setValue("window_geometry", self.saveGeometry())
         self._preferences.setValue(SPLITTER_PREFERENCE, self._main_splitter.saveState())
         self._preferences.setValue("playback", self._playback.currentText())
@@ -393,6 +462,7 @@ class MainWindow(QMainWindow):
         """Restore and apply the illustrative defaults."""
         if not self._apply_configuration(DEFAULTS):
             return
+        self.controller.clear_measurements()
         self._preset_path = None
         self._load_recording_settings(RecordingSettings())
         with QSignalBlocker(self.editor):
@@ -486,6 +556,7 @@ class MainWindow(QMainWindow):
         """
         if not self._apply_configuration(preset.config):
             return
+        self.controller.clear_measurements()
         with QSignalBlocker(self.editor):
             self.editor.load(preset.config)
         self._load_recording_settings(preset.recording)
@@ -533,6 +604,7 @@ class MainWindow(QMainWindow):
         snapshot = simulation.snapshot
         running = self.controller.running
         self.viewport.display(config, snapshot, running)
+        self._monitor.display(self.controller.measurements)
         self.editor.set_model_controls_enabled(not running)
         self._recording_card.setEnabled(not running)
         self._preset_controls.setEnabled(not running)

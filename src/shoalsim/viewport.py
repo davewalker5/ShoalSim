@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Configuration
-from shoalsim.model import Snapshot
+from shoalsim.state import Snapshot
 
 BACKGROUND = QColor("#10242e")
 DOMAIN = QColor("#163642")

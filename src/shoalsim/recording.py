@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from shoalsim.configuration import MODEL_VERSION, Configuration
-from shoalsim.model import Snapshot
+from shoalsim.state import Snapshot
 
 FILE_TYPE = "shoalsim-run-recording"
 SCHEMA_VERSION = 1
