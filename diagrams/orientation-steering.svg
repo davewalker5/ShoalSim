@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580" role="img" aria-labelledby="title desc">
+<title id="title">Orientation steering in ShoalSim</title><desc id="desc">Three neighbours contribute heading vectors. Their normalised sum defines the desired heading in the absence of repulsion and attraction. The focal fish turns towards the desired heading, subject to noise and the turning rate limit.</desc>
+<defs>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#243e50;font-size:14px}.heading{font-size:18px;font-weight:bold}.title{font-size:23px;font-weight:bold}.small{font-size:13px;fill:#526775}.panel{fill:white;stroke:#c9d4dc;stroke-width:1.3}.navy{stroke:#243e50;stroke-width:2.7;fill:none;marker-end:url(#navy)}.teal{stroke:#318d88;stroke-width:2.7;fill:none;marker-end:url(#teal)}.blue{stroke:#5881b6;stroke-width:2.5;fill:none;marker-end:url(#blue)}.orange{stroke:#be6647;stroke-width:2.5;fill:none;marker-end:url(#orange)}</style>
+<marker id="navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#243e50"/></marker><marker id="teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#318d88"/></marker><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#5881b6"/></marker><marker id="orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#be6647"/></marker><g id="fish"><path d="M18 0 Q0 -13 -17 0 L-29 -10 L-29 10 L-17 0 Q0 13 18 0Z" fill="currentColor"/><circle cx="9" cy="-2" r="1.8" fill="white"/></g></defs>
+<rect width="960" height="580" rx="10" fill="#f8fafb"/>
+<text x="24" y="34" class="title">Orientation steering</text>
+<text x="24" y="58" class="small">How neighbouring headings influence the direction of an individual fish.</text>
+<rect x="24" y="80" width="448" height="438" rx="8" class="panel"/>
+<rect x="488" y="80" width="448" height="438" rx="8" class="panel"/>
+<text x="44" y="110" class="heading">1. Neighbour headings</text>
+<text x="508" y="110" class="heading">2. Desired heading and steering</text>
+<!-- dedicated diagram region: y 130 to 369 -->
+<circle cx="248" cy="248" r="112" fill="#dce8f8" stroke="#5881b6" stroke-width="1.5"/>
+<circle cx="248" cy="248" r="29" fill="#f8fafb" stroke="#9aa8b4" stroke-dasharray="4 4"/>
+<use href="#fish" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#fish" transform="translate(248 248)" color="#243e50"/>
+<path class="navy" d="M270 248 H324"/>
+<g transform="translate(196 197) rotate(-70)"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#fish" transform="scale(.65)" color="#5881b6"/><path class="blue" d="M15 0 H55"/></g><g transform="translate(310 205) rotate(-98)"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#fish" transform="scale(.65)" color="#5881b6"/><path class="blue" d="M15 0 H55"/></g><g transform="translate(275 312) rotate(-55)"><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#fish" transform="scale(.65)" color="#5881b6"/><path class="blue" d="M15 0 H55"/></g><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#fish" transform="translate(658 270)" color="#243e50"/>
+<path class="navy" d="M679 270 H766"/>
+<path class="teal" d="M663.71 249.79 L687.35 166.07"/>
+<path class="orange" d="M723 270 A65 65 0 0 0 675.67 207.45"/>
+<text x="699.35" y="157.07" style="fill:#318d88;font-weight:bold">Desired heading</text>
+<text x="775" y="275" style="font-weight:bold">Current heading</text>
+<text x="746" y="214" style="fill:#be6647;font-weight:bold">Turn towards</text>
+<text x="746" y="232" style="fill:#be6647;font-weight:bold">desired heading</text>
+<!-- all explanatory text below diagrams -->
+<line x1="44" x2="452" y1="380" y2="380" stroke="#d6dee5"/>
+<line x1="508" x2="916" y1="380" y2="380" stroke="#d6dee5"/>
+<rect x="44" y="397" width="13" height="13" fill="#dce8f8" stroke="#5881b6"/><text x="67" y="408">Orientation zone</text>
+<path class="blue" d="M44 429 H57"/><text x="67" y="434">Neighbour heading (unit vector)</text>
+<path class="navy" d="M44 455 H57"/><text x="67" y="460">Focal fish's current heading</text>
+<text x="44" y="486" class="small">Sum the three neighbour heading vectors.</text>
+<text x="508" y="408">1. Normalise the non-negligible resultant.</text>
+<text x="508" y="434">2. Use its direction as the desired heading.</text>
+<text x="508" y="460">3. Apply angular noise and the turning-rate limit.</text>
+<text x="508" y="486" class="small">The orange arc shows the desired turn, not a single step.</text>
+<text x="24" y="544" class="small">Illustrative orientation-only example. If attraction also contributes, its normalised vector is combined</text>
+<text x="24" y="562" class="small">with the normalised orientation vector. Repulsion takes priority over both.</text>
+</svg>

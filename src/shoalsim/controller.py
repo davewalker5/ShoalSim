@@ -1,0 +1,104 @@
+"""Bounded wall-clock scheduling for fixed simulation steps."""
+
+from time import perf_counter
+
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+
+from shoalsim.configuration import Configuration
+from shoalsim.model import Simulation
+
+SCHEDULER_INTERVAL_MS = 16
+MAX_STEPS_PER_TICK = 8
+TICK_BUDGET_SECONDS = 0.012
+
+
+class Controller(QObject):
+    """Drive the model on the GUI thread with no queued physics backlog."""
+
+    updated = Signal()
+
+    def __init__(self, config: Configuration, parent: QObject) -> None:
+        """
+        Start with a paused model and an inactive timer.
+
+        :param config: Initial model settings.
+        :param parent: Qt object owning the controller.
+        """
+        super().__init__(parent)
+        self.simulation = Simulation(config)
+        self._playback = 1.0
+        self._last_tick = 0.0
+        self._credit = 0.0
+        self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._timer.setInterval(SCHEDULER_INTERVAL_MS)
+        self._timer.timeout.connect(self._tick)
+
+    @property
+    def running(self) -> bool:
+        """Return whether the simulation is playing."""
+        return self._timer.isActive()
+
+    def start(self) -> None:
+        """Start accumulating elapsed time for physics steps."""
+        if not self.running:
+            self._last_tick = perf_counter()
+            self._timer.start()
+            self.updated.emit()
+
+    def pause(self) -> None:
+        """Stop automatic stepping and discard fractional playback time."""
+        self._timer.stop()
+        self._credit = 0.0
+        self.updated.emit()
+
+    def step(self) -> None:
+        """Advance exactly one step if paused."""
+        if not self.running:
+            self.simulation.advance()
+            self.updated.emit()
+
+    def reset(self, config: Configuration) -> None:
+        """
+        Replace the current simulation with a paused seeded initial state.
+
+        :param config: Settings to apply.
+        """
+        self._timer.stop()
+        self._credit = 0.0
+        self.simulation = Simulation(config)
+        self.updated.emit()
+
+    def set_playback(self, multiplier: float) -> None:
+        """
+        Change wall-clock pacing without altering the fixed physics step.
+
+        :param multiplier: Positive simulated seconds per wall-clock second.
+        :raises ValueError: The multiplier is outside the supported range.
+        """
+        if not 0.25 <= multiplier <= 4:
+            raise ValueError("Playback must be between 0.25× and 4×.")
+        self._last_tick = perf_counter()
+        self._credit = 0.0
+        self._playback = multiplier
+
+    def _tick(self) -> None:
+        """Process due steps within a bounded budget and publish at most once."""
+        now = perf_counter()
+        time_step = self.simulation.config.time_step
+        self._credit = min(
+            self._credit + (now - self._last_tick) * self._playback,
+            time_step * MAX_STEPS_PER_TICK,
+        )
+        self._last_tick = now
+        advanced = False
+        while self._credit >= time_step:
+            self.simulation.advance()
+            self._credit -= time_step
+            advanced = True
+            # Drop expired whole steps of wall-clock credit to protect UI latency.
+            if perf_counter() - now >= TICK_BUDGET_SECONDS:
+                self._credit %= time_step
+                break
+        if advanced:
+            self.updated.emit()

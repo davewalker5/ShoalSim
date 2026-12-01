@@ -1,0 +1,399 @@
+"""ShoalSim desktop window and application entry point."""
+
+import sys
+import tomllib
+from importlib.metadata import version
+from pathlib import Path
+from secrets import randbelow
+
+from PySide6.QtCore import QByteArray, QIODevice, QSaveFile, QSettings, Qt
+from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QSplitter,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
+)
+
+from shoalsim.configuration import (
+    DEFAULTS,
+    MODEL_VERSION,
+    NUMERIC_CONTROLS,
+    Configuration,
+)
+from shoalsim.controller import Controller
+from shoalsim.parameters import ParameterEditor
+from shoalsim.viewport import DISPLAY_RATES, Viewport
+
+ICON_SIZE = 48
+PRESET_PREFERENCE = "active_preset"
+SPLITTER_PREFERENCE = "simulation_settings_splitter"
+PLAYBACK_RATES = (0.25, 0.5, 1.0, 2.0, 4.0)
+
+
+def _application_version() -> str:
+    """
+    Read the project version from source or the installed distribution metadata.
+
+    :return: ShoalSim version declared by the project.
+    """
+    project_file = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    if project_file.is_file():
+        with project_file.open("rb") as stream:
+            return tomllib.load(stream)["project"]["version"]
+    return version("shoal-sim")
+
+
+def _application_icon() -> QIcon:
+    """
+    Load the vector icon packaged with the application.
+
+    :return: ShoalSim icon suitable for the header and application window.
+    """
+    return QIcon(str(Path(__file__).with_name("assets") / "shoalsim.svg"))
+
+
+class MainWindow(QMainWindow):
+    """Coordinate simulation settings, transport and live display."""
+
+    def __init__(self, preferences: QSettings) -> None:
+        """
+        Build and restore the desktop window.
+
+        :param preferences: Storage for local interface preferences.
+        """
+        super().__init__()
+        self.setWindowTitle("ShoalSim")
+        self.setWindowIcon(_application_icon())
+        self.resize(1130, 760)
+        self._preferences = preferences
+        self._preset_path: Path | None = None
+        self._preset_modified = False
+        self.controller = Controller(DEFAULTS, self)
+        self.editor = ParameterEditor()
+        self.viewport = Viewport(DEFAULTS, self.controller.simulation.snapshot)
+        self._run_info = QLabel()
+        self._run_info.setWordWrap(True)
+        self._run_info.setTextFormat(Qt.TextFormat.PlainText)
+        self._active_status = QLabel()
+        self._settings_panel = QWidget()
+        self._main_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._layout_panels()
+
+        toolbar = QToolBar("Transport", self)
+        toolbar.setMovable(False)
+        self.addToolBar(toolbar)
+        self._start_action = toolbar.addAction("Start", self._start)
+        self._pause_action = toolbar.addAction("Pause", self.controller.pause)
+        self._step_action = toolbar.addAction("Step", self.controller.step)
+        self._reset_action = toolbar.addAction("Reset", self._reset)
+        self._reset_action.setToolTip(
+            "Restart with the active settings and pause at time zero."
+        )
+        toolbar.addSeparator()
+        toolbar.addWidget(QLabel("Playback "))
+        self._playback = QComboBox()
+        self._playback.setToolTip(
+            "Change playback pacing while keeping the physics step fixed."
+        )
+        for rate in PLAYBACK_RATES:
+            self._playback.addItem(f"{rate:g}×", rate)
+        self._playback.setCurrentIndex(PLAYBACK_RATES.index(1.0))
+        self._playback.currentIndexChanged.connect(self._set_playback)
+        toolbar.addWidget(self._playback)
+        toolbar.addSeparator()
+        toolbar.addWidget(QLabel("Display "))
+        self._display_rate = QComboBox()
+        self._display_rate.setToolTip("Target viewport refresh rate during playback.")
+        for rate in DISPLAY_RATES:
+            self._display_rate.addItem(f"{rate} fps", rate)
+        self._display_rate.setCurrentIndex(len(DISPLAY_RATES) - 1)
+        self._display_rate.currentIndexChanged.connect(self._set_display_rate)
+        toolbar.addWidget(self._display_rate)
+
+        self.statusBar().addWidget(self._active_status)
+        self.editor.changed.connect(self._apply_settings)
+        self.editor.new_seed_requested.connect(self._new_seed)
+        self.controller.updated.connect(self._refresh)
+        self.viewport.rate_changed.connect(self._update_status)
+        self._restore_preferences()
+        self._restore_preset()
+        self._refresh()
+
+    def _layout_panels(self) -> None:
+        """Place the simulation and its header to the left of the settings."""
+        settings_layout = QVBoxLayout(self._settings_panel)
+        settings_layout.addWidget(self.editor, 1)
+        settings_controls = QHBoxLayout()
+        load_settings = QPushButton("Load")
+        load_settings.setToolTip("Load and apply simulation settings from JSON.")
+        load_settings.setShortcut(QKeySequence(QKeySequence.StandardKey.Open))
+        load_settings.clicked.connect(self._load_configuration)
+        settings_controls.addWidget(load_settings)
+
+        save_settings = QPushButton("Save")
+        save_settings.setToolTip("Save the active simulation settings to JSON.")
+        save_settings.setShortcut(QKeySequence(QKeySequence.StandardKey.Save))
+        save_settings.clicked.connect(self._save_settings)
+        settings_controls.addWidget(save_settings)
+
+        defaults = QPushButton("Defaults")
+        defaults.setToolTip("Restore the default simulation settings.")
+        defaults.clicked.connect(self._restore_defaults)
+        settings_controls.addWidget(defaults)
+        settings_layout.addLayout(settings_controls)
+
+        self._settings_panel.setMinimumWidth(265)
+
+        display = QWidget()
+        display_layout = QVBoxLayout(display)
+        header = self._build_header()
+        header_layout = header.layout()
+        margins = header_layout.contentsMargins()
+        gutter = margins.left()
+        display_layout.setContentsMargins(gutter, 0, 0, gutter)
+        header_layout.setContentsMargins(
+            0, margins.top(), margins.right(), margins.bottom()
+        )
+        display_layout.addWidget(header)
+        display_layout.addWidget(self.viewport, 1)
+        self._main_splitter.addWidget(display)
+        self._main_splitter.addWidget(self._settings_panel)
+        self._main_splitter.setChildrenCollapsible(False)
+        self._main_splitter.setStretchFactor(0, 1)
+        self._main_splitter.setSizes([825, 305])
+        self.setCentralWidget(self._main_splitter)
+
+    def _build_header(self) -> QWidget:
+        """
+        Create the application branding and active-run strapline.
+
+        :return: Header widget for the simulation panel.
+        """
+        header = QWidget()
+        row = QHBoxLayout(header)
+        icon = QLabel()
+        icon.setPixmap(self.windowIcon().pixmap(ICON_SIZE, ICON_SIZE))
+        row.addWidget(icon)
+
+        title = QLabel(f"ShoalSim {_application_version()}")
+        font = title.font()
+        font.setBold(True)
+        font.setPointSizeF(font.pointSizeF() * 1.45)
+        title.setFont(font)
+        labels = QVBoxLayout()
+        labels.setSpacing(2)
+        labels.addWidget(title)
+        labels.addWidget(self._run_info)
+        row.addLayout(labels, 1)
+        return header
+
+    def _restore_preferences(self) -> None:
+        """Restore layout and playback preferences from Qt settings."""
+        geometry = self._preferences.value("window_geometry")
+        if isinstance(geometry, QByteArray):
+            self.restoreGeometry(geometry)
+        state = self._preferences.value(SPLITTER_PREFERENCE)
+        if isinstance(state, QByteArray):
+            self._main_splitter.restoreState(state)
+        playback = self._preferences.value("playback", "1×", type=str)
+        index = self._playback.findText(playback)
+        if index >= 0:
+            self._playback.setCurrentIndex(index)
+        display_rate = self._preferences.value("display_rate", "60 fps", type=str)
+        index = self._display_rate.findText(display_rate)
+        if index >= 0:
+            self._display_rate.setCurrentIndex(index)
+
+    def _restore_preset(self) -> None:
+        """Load the last active preset if its file is still accessible."""
+        filename = self._preferences.value(PRESET_PREFERENCE, "", type=str)
+        if not filename:
+            return
+        path = Path(filename)
+        try:
+            config = Configuration.load(path)
+        except OSError, ValueError:
+            self.statusBar().showMessage(f"Could not restore preset {path.stem}.", 5000)
+            return
+        self._use_preset(path, config)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """
+        Stop playback and save local interface preferences.
+
+        :param event: Qt window close event.
+        """
+        self.controller.pause()
+        self._preferences.setValue("window_geometry", self.saveGeometry())
+        self._preferences.setValue(SPLITTER_PREFERENCE, self._main_splitter.saveState())
+        self._preferences.setValue("playback", self._playback.currentText())
+        self._preferences.setValue("display_rate", self._display_rate.currentText())
+        if self._preset_path is None or self._preset_modified:
+            self._preferences.remove(PRESET_PREFERENCE)
+        else:
+            self._preferences.setValue(PRESET_PREFERENCE, str(self._preset_path))
+        super().closeEvent(event)
+
+    def _set_playback(self) -> None:
+        """Apply the selected playback multiplier immediately."""
+        self.controller.set_playback(self._playback.currentData())
+
+    def _set_display_rate(self) -> None:
+        """Apply the viewport cadence immediately."""
+        self.viewport.set_display_rate(self._display_rate.currentData())
+
+    def _new_seed(self) -> None:
+        """Apply a random seed distinct from the current seed in the editor."""
+        limit = int(NUMERIC_CONTROLS["seed"].maximum)
+        self.editor.set_seed((self.editor.seed + 1 + randbelow(limit)) % (limit + 1))
+
+    def _restore_defaults(self) -> None:
+        """Restore and apply the illustrative defaults."""
+        self._preset_path = None
+        self.editor.load(DEFAULTS)
+        self._update_run_info()
+
+    def _apply_settings(self) -> None:
+        """Start a fresh paused simulation when a valid setting changes."""
+        try:
+            config = self.editor.configuration()
+        except ValueError as error:
+            self.statusBar().showMessage(str(error))
+            return
+
+        self.statusBar().clearMessage()
+        if config != self.controller.simulation.config:
+            self._preset_modified = True
+            self.controller.reset(config)
+
+    def _start(self) -> None:
+        """Commit any focused input before disabling the settings panel."""
+        focused = self.focusWidget()
+        if focused is not None and self._settings_panel.isAncestorOf(focused):
+            focused.clearFocus()
+        self.controller.start()
+
+    def _reset(self) -> None:
+        """Replay the active settings from time zero, paused."""
+        self.controller.reset(self.controller.simulation.config)
+
+    def _load_configuration(self) -> None:
+        """Validate a selected JSON file before applying its settings."""
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Load settings", "", "JSON (*.json)"
+        )
+        if not filename:
+            return
+        try:
+            config = Configuration.load(Path(filename))
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "Could not load configuration", str(error))
+            return
+        self._use_preset(Path(filename), config)
+
+    def _use_preset(self, path: Path, config: Configuration) -> None:
+        """
+        Apply validated settings and associate them with the preset file.
+
+        :param path: Preset file that supplied the settings.
+        :param config: Validated preset settings.
+        """
+        self.editor.load(config)
+        self._preset_path = path.absolute()
+        self._preset_modified = False
+        self._update_run_info()
+
+    def _save_settings(self) -> None:
+        """Save the active simulation settings atomically."""
+        config = self.controller.simulation.config
+        suggested_path = str(self._preset_path or "shoalsim-settings.json")
+        filename, _ = QFileDialog.getSaveFileName(
+            self, "Save settings", suggested_path, "JSON (*.json)"
+        )
+        if not filename:
+            return
+        path = Path(filename)
+        if not path.suffix:
+            path = path.with_suffix(".json")
+        output = QSaveFile(str(path))
+        data = config.to_json().encode("utf-8")
+        if not output.open(QIODevice.OpenModeFlag.WriteOnly):
+            QMessageBox.warning(
+                self, "Could not save configuration", output.errorString()
+            )
+            return
+        if output.write(data) != len(data):
+            output.cancelWriting()
+            QMessageBox.warning(
+                self, "Could not save configuration", output.errorString()
+            )
+        elif not output.commit():
+            QMessageBox.warning(
+                self, "Could not save configuration", output.errorString()
+            )
+        else:
+            self._preset_path = path.absolute()
+            self._preset_modified = False
+            self._update_run_info()
+
+    def _refresh(self) -> None:
+        """Publish the latest snapshot and update live run diagnostics."""
+        simulation = self.controller.simulation
+        config = simulation.config
+        snapshot = simulation.snapshot
+        running = self.controller.running
+        self.viewport.display(config, snapshot, running)
+        self._settings_panel.setEnabled(not running)
+        self._start_action.setEnabled(not running)
+        self._pause_action.setEnabled(running)
+        self._step_action.setEnabled(not running)
+        self._update_run_info()
+        self._update_status()
+
+    def _update_run_info(self) -> None:
+        """Show the active preset name and simulation settings in the strapline."""
+        config = self.controller.simulation.config
+        preset = ""
+        if self._preset_path is not None and not self._preset_modified:
+            preset = f"{self._preset_path.stem} · "
+        self._run_info.setText(
+            f"{preset}Model v{MODEL_VERSION} · Seed {config.seed} · "
+            f"{config.width:g} × {config.height:g} BL · {config.boundary.value} boundary · "
+            f"Fixed step {config.time_step:g} s"
+        )
+
+    def _update_status(self) -> None:
+        """Display current transport, model clock and measured rendering rate."""
+        simulation = self.controller.simulation
+        config = simulation.config
+        snapshot = simulation.snapshot
+        fps = self.viewport.render_rate
+        rate = "—" if fps is None else f"{fps:.1f} fps"
+        state = "Running" if self.controller.running else "Paused"
+        self._active_status.setText(
+            f"{state}  |  t = {snapshot.step * config.time_step:.3f} s  |  "
+            f"Step {snapshot.step}  |  {config.population} fish  |  Render {rate}"
+        )
+
+
+def main() -> int:
+    """
+    Launch ShoalSim.
+
+    :return: Qt process exit status.
+    """
+    application = QApplication(sys.argv)
+    application.setApplicationName("ShoalSim")
+    application.setWindowIcon(_application_icon())
+    window = MainWindow(QSettings("ShoalSim", "ShoalSim"))
+    window.show()
+    return application.exec()

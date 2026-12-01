@@ -1,0 +1,196 @@
+"""Validated model settings and the portable run configuration format."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from enum import StrEnum
+from pathlib import Path
+
+MODEL_VERSION = 1
+UNITS = {
+    "distance": "BL",
+    "speed": "BL/s",
+    "angle": "degrees",
+    "turn_rate": "degrees/s",
+    "time": "s",
+}
+
+
+class Boundary(StrEnum):
+    """Supported domain edge rules."""
+
+    PERIODIC = "Periodic"
+    ENCLOSED = "Enclosed"
+
+
+class Headings(StrEnum):
+    """Supported initial heading distributions."""
+
+    RANDOM = "Random"
+    ALIGNED = "Aligned"
+
+
+@dataclass(frozen=True)
+class NumericControl:
+    """Range, precision and description shared by validation and the editor."""
+
+    label: str
+    minimum: int | float
+    maximum: int | float
+    decimals: int
+    tooltip: str
+
+
+NUMERIC_CONTROLS = {
+    "population": NumericControl("Fish", 1, 500, 0, "Number of simulated fish."),
+    "repulsion_radius": NumericControl(
+        "Repulsion (BL)", 0, 1000, 3, "Outer radius of omnidirectional avoidance."
+    ),
+    "orientation_radius": NumericControl(
+        "Orientation (BL)", 0, 1000, 3, "Outer radius of heading alignment."
+    ),
+    "attraction_radius": NumericControl(
+        "Attraction (BL)", 0, 1000, 3, "Outer radius of movement towards neighbours."
+    ),
+    "speed": NumericControl("Speed (BL/s)", 0, 100, 3, "Constant swimming speed."),
+    "turn_rate": NumericControl(
+        "Max turn (°/s)", 0, 3600, 3, "Maximum steering rate before wall reflections."
+    ),
+    "field_of_view": NumericControl(
+        "Field of view (°)",
+        0,
+        360,
+        3,
+        "Full viewing angle for alignment and attraction. Repulsion sees all directions.",
+    ),
+    "noise": NumericControl(
+        "Noise (°)",
+        0,
+        180,
+        3,
+        "Gaussian angular standard deviation per square root second, before turn limiting.",
+    ),
+    "width": NumericControl("Width (BL)", 1, 1000, 3, "Horizontal domain extent."),
+    "height": NumericControl("Height (BL)", 1, 1000, 3, "Vertical domain extent."),
+    "seed": NumericControl(
+        "Seed", 0, 2**31 - 1, 0, "Seed for initial state and noise."
+    ),
+    "time_step": NumericControl(
+        "Time step (s)", 0.01, 1, 3, "Fixed interval advanced by each model step."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Configuration:
+    """Illustrative settings in BL, seconds and degrees."""
+
+    population: int = 200
+    repulsion_radius: float = 1.0
+    orientation_radius: float = 5.0
+    attraction_radius: float = 10.0
+    speed: float = 2.0
+    turn_rate: float = 90.0
+    field_of_view: float = 270.0
+    noise: float = 5.0
+    width: float = 100.0
+    height: float = 65.0
+    boundary: Boundary = Boundary.PERIODIC
+    headings: Headings = Headings.RANDOM
+    seed: int = 42
+    time_step: float = 0.05
+
+    def __post_init__(self) -> None:
+        """
+        Validate bounds, editor precision and ordered zone radii.
+
+        :raises ValueError: A setting falls outside the supported model inputs.
+        """
+        for name, control in NUMERIC_CONTROLS.items():
+            value = getattr(self, name)
+            valid_types = (int, float) if control.decimals else (int,)
+            if (
+                type(value) not in valid_types
+                or not control.minimum <= value <= control.maximum
+            ):
+                raise ValueError(
+                    f"{control.label} must be between {control.minimum} and "
+                    f"{control.maximum}."
+                )
+            if round(value, control.decimals) != value:
+                raise ValueError(
+                    f"{control.label} supports {control.decimals} decimal places."
+                )
+        if (
+            not self.repulsion_radius
+            <= self.orientation_radius
+            <= self.attraction_radius
+        ):
+            raise ValueError("Zone radii must increase from repulsion to attraction.")
+        if not isinstance(self.boundary, Boundary) or not isinstance(
+            self.headings, Headings
+        ):
+            raise ValueError("Choose a supported boundary and initial heading mode.")
+
+    def to_json(self) -> str:
+        """
+        Encode this configuration with its model version and units.
+
+        :return: JSON text.
+        """
+        return (
+            json.dumps(
+                {
+                    "model_version": MODEL_VERSION,
+                    "units": UNITS,
+                    "parameters": asdict(self),
+                },
+                indent=2,
+            )
+            + "\n"
+        )
+
+    @classmethod
+    def from_json(cls, content: str) -> Configuration:
+        """
+        Decode a complete configuration for this version of the model.
+
+        :param content: JSON text.
+        :return: Validated model settings.
+        :raises ValueError: The document or its settings are invalid.
+        """
+        data = json.loads(content)
+        if (
+            not isinstance(data, dict)
+            or type(data.get("model_version")) is not int
+            or data["model_version"] != MODEL_VERSION
+            or data.get("units") != UNITS
+        ):
+            raise ValueError("Unsupported model version or units.")
+        parameters = data.get("parameters")
+        if (
+            not isinstance(parameters, dict)
+            or parameters.keys() != asdict(DEFAULTS).keys()
+        ):
+            raise ValueError(
+                "The configuration must contain the complete parameter set."
+            )
+        parameters["boundary"] = Boundary(parameters["boundary"])
+        parameters["headings"] = Headings(parameters["headings"])
+        return cls(**parameters)
+
+    @classmethod
+    def load(cls, path: Path) -> Configuration:
+        """
+        Read and validate a JSON run configuration.
+
+        :param path: Configuration file.
+        :return: Validated model settings.
+        :raises OSError: Reading fails.
+        :raises ValueError: The file is invalid.
+        """
+        return cls.from_json(path.read_text(encoding="utf-8"))
+
+
+DEFAULTS = Configuration()
