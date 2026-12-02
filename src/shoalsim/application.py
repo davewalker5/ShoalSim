@@ -42,7 +42,10 @@ from shoalsim.configuration import (
     Configuration,
 )
 from shoalsim.controller import Controller
-from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE, DEFAULT_MEASUREMENT_INTERVAL
+from shoalsim.measurement import (
+    DEFAULT_ENCOUNTER_DISTANCE,
+    DEFAULT_MEASUREMENT_INTERVAL,
+)
 from shoalsim.monitor import LiveMonitor
 from shoalsim.parameters import ParameterEditor
 from shoalsim.preset import MAX_INTERVAL, Preset, RecordingSettings
@@ -66,6 +69,7 @@ def _application_version() -> str:
     if project_file.is_file():
         with project_file.open("rb") as stream:
             return tomllib.load(stream)["project"]["version"]
+
     return version("shoal-sim")
 
 
@@ -125,6 +129,7 @@ class MainWindow(QMainWindow):
         )
         for rate in PLAYBACK_RATES:
             self._playback.addItem(f"{rate:g}×", rate)
+
         self._playback.setCurrentIndex(PLAYBACK_RATES.index(1.0))
         self._playback.currentIndexChanged.connect(self._set_playback)
         toolbar.addWidget(self._playback)
@@ -134,6 +139,7 @@ class MainWindow(QMainWindow):
         self._display_rate.setToolTip("Target viewport refresh rate during playback.")
         for rate in DISPLAY_RATES:
             self._display_rate.addItem(f"{rate} fps", rate)
+
         self._display_rate.setCurrentIndex(len(DISPLAY_RATES) - 1)
         self._display_rate.currentIndexChanged.connect(self._set_display_rate)
         toolbar.addWidget(self._display_rate)
@@ -242,6 +248,7 @@ class MainWindow(QMainWindow):
         with QSignalBlocker(self._record_next), QSignalBlocker(self._sample_interval):
             self._record_next.setChecked(settings.enabled)
             self._sample_interval.setValue(settings.interval)
+
         self._set_recording_interval()
 
     def _set_recording_interval(self) -> None:
@@ -256,6 +263,7 @@ class MainWindow(QMainWindow):
         recording = self.controller.recording
         if recording is None:
             return
+
         filename, _ = QFileDialog.getSaveFileName(
             self,
             "Save Run Recording",
@@ -270,6 +278,7 @@ class MainWindow(QMainWindow):
         )
         if not filename:
             return
+
         path = Path(filename)
         if not path.suffix:
             path = path.with_suffix(".json")
@@ -285,22 +294,27 @@ class MainWindow(QMainWindow):
                 != QMessageBox.StandardButton.Yes
             ):
                 return
+
         output = QSaveFile(str(path))
         try:
             if not output.open(QIODevice.OpenModeFlag.WriteOnly):
                 raise OSError(output.errorString())
+
             for chunk in recording.json_chunks():
                 if output.write(chunk) != len(chunk):
                     raise OSError(output.errorString())
+
             if not output.commit():
                 raise OSError(output.errorString())
         except (OSError, ValueError) as error:
             if output.isOpen():
                 output.cancelWriting()
+
             QMessageBox.warning(
                 self, "Could not save run recording", f"{path}\n{error}"
             )
             return
+
         recording.unsaved = False
         self.statusBar().showMessage(f"Saved run recording to {path}", 5000)
 
@@ -380,30 +394,39 @@ class MainWindow(QMainWindow):
 
     def _restore_preferences(self) -> None:
         """Restore layout and playback preferences from Qt settings."""
-        with QSignalBlocker(self._measurement_interval), QSignalBlocker(
-            self._encounter_distance
+        with (
+            QSignalBlocker(self._measurement_interval),
+            QSignalBlocker(self._encounter_distance),
         ):
             self._measurement_interval.setValue(
                 self._preferences.value(
-                    MEASUREMENT_INTERVAL_PREFERENCE, DEFAULT_MEASUREMENT_INTERVAL, type=int
+                    MEASUREMENT_INTERVAL_PREFERENCE,
+                    DEFAULT_MEASUREMENT_INTERVAL,
+                    type=int,
                 )
             )
             self._encounter_distance.setValue(
                 self._preferences.value(
-                    ENCOUNTER_DISTANCE_PREFERENCE, DEFAULT_ENCOUNTER_DISTANCE, type=float
+                    ENCOUNTER_DISTANCE_PREFERENCE,
+                    DEFAULT_ENCOUNTER_DISTANCE,
+                    type=float,
                 )
             )
+
         self._set_measurement_options()
         geometry = self._preferences.value("window_geometry")
         if isinstance(geometry, QByteArray):
             self.restoreGeometry(geometry)
+
         state = self._preferences.value(SPLITTER_PREFERENCE)
         if isinstance(state, QByteArray):
             self._main_splitter.restoreState(state)
+
         playback = self._preferences.value("playback", "1×", type=str)
         index = self._playback.findText(playback)
         if index >= 0:
             self._playback.setCurrentIndex(index)
+
         display_rate = self._preferences.value("display_rate", "60 fps", type=str)
         index = self._display_rate.findText(display_rate)
         if index >= 0:
@@ -414,12 +437,14 @@ class MainWindow(QMainWindow):
         filename = self._preferences.value(PRESET_PREFERENCE, "", type=str)
         if not filename:
             return
+
         path = Path(filename)
         try:
             preset = Preset.load(path)
         except OSError, ValueError:
             self.statusBar().showMessage(f"Could not restore preset {path.stem}.", 5000)
             return
+
         self._use_preset(path, preset)
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -443,6 +468,7 @@ class MainWindow(QMainWindow):
             self._preferences.remove(PRESET_PREFERENCE)
         else:
             self._preferences.setValue(PRESET_PREFERENCE, str(self._preset_path))
+
         super().closeEvent(event)
 
     def _set_playback(self) -> None:
@@ -462,11 +488,13 @@ class MainWindow(QMainWindow):
         """Restore and apply the illustrative defaults."""
         if not self._apply_configuration(DEFAULTS):
             return
+
         self.controller.clear_measurements()
         self._preset_path = None
         self._load_recording_settings(RecordingSettings())
         with QSignalBlocker(self.editor):
             self.editor.load(DEFAULTS)
+
         self._update_run_info()
 
     def _apply_settings(self) -> None:
@@ -491,8 +519,10 @@ class MainWindow(QMainWindow):
         self.statusBar().clearMessage()
         if config == self.controller.simulation.config:
             return True
+
         if not self._confirm_recording_reset():
             return False
+
         self._preset_modified = True
         self.controller.reset(config)
         return True
@@ -510,6 +540,7 @@ class MainWindow(QMainWindow):
             or not recording.unsaved
         ):
             return True
+
         return (
             QMessageBox.question(
                 self,
@@ -526,6 +557,7 @@ class MainWindow(QMainWindow):
         focused = self.focusWidget()
         if focused is not None and self._settings_panel.isAncestorOf(focused):
             focused.clearFocus()
+
         self.controller.start()
 
     def _reset(self) -> None:
@@ -540,11 +572,13 @@ class MainWindow(QMainWindow):
         )
         if not filename:
             return
+
         try:
             preset = Preset.load(Path(filename))
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "Could not load configuration", str(error))
             return
+
         self._use_preset(Path(filename), preset)
 
     def _use_preset(self, path: Path, preset: Preset) -> None:
@@ -556,9 +590,11 @@ class MainWindow(QMainWindow):
         """
         if not self._apply_configuration(preset.config):
             return
+
         self.controller.clear_measurements()
         with QSignalBlocker(self.editor):
             self.editor.load(preset.config)
+
         self._load_recording_settings(preset.recording)
         self._preset_path = path.absolute()
         self._preset_modified = False
@@ -573,9 +609,11 @@ class MainWindow(QMainWindow):
         )
         if not filename:
             return
+
         path = Path(filename)
         if not path.suffix:
             path = path.with_suffix(".json")
+
         output = QSaveFile(str(path))
         data = Preset(config, self._recording_settings()).to_json().encode("utf-8")
         if not output.open(QIODevice.OpenModeFlag.WriteOnly):
@@ -583,6 +621,7 @@ class MainWindow(QMainWindow):
                 self, "Could not save configuration", output.errorString()
             )
             return
+
         if output.write(data) != len(data):
             output.cancelWriting()
             QMessageBox.warning(
@@ -616,6 +655,7 @@ class MainWindow(QMainWindow):
         save_tooltip = "Save the run recording"
         if recording is not None and recording.interrupted:
             save_tooltip += " (recording limit reached)"
+
         self._save_recording_action.setToolTip(save_tooltip)
         self._update_run_info()
         self._update_status()
@@ -626,6 +666,7 @@ class MainWindow(QMainWindow):
         preset = ""
         if self._preset_path is not None and not self._preset_modified:
             preset = f"{self._preset_path.stem} · "
+
         self._run_info.setText(
             f"{preset}Model v{MODEL_VERSION} · Seed {config.seed} · "
             f"{config.width:g} × {config.height:g} BL · {config.boundary.value} boundary · "

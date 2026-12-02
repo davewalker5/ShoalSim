@@ -1,7 +1,14 @@
 """Compact live views of population measurements."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from shoalsim.measurement import Measurements
 
@@ -77,7 +84,8 @@ class LiveMonitor(QWidget):
             "Root mean square distance from the group centre in body lengths.",
         )
         self._speed = _MetricCard(
-            "Mean speed", "Mean swimming speed in body lengths per second. "
+            "Mean speed",
+            "Mean swimming speed in body lengths per second. "
             "The current model uses the configured constant speed.",
         )
         self._encounters = _MetricCard(
@@ -85,11 +93,16 @@ class LiveMonitor(QWidget):
         )
         self._encounter_tooltip = self._encounters.toolTip()
         self._cards = (
-            self._polarisation, self._rotation, self._spacing,
-            self._spread, self._speed, self._encounters,
+            self._polarisation,
+            self._rotation,
+            self._spacing,
+            self._spread,
+            self._speed,
+            self._encounters,
         )
         for card in self._cards:
             row.addWidget(card, 1)
+
         self._displayed: Measurements | None = None
 
     def display(self, measurements: Measurements | None) -> None:
@@ -100,12 +113,15 @@ class LiveMonitor(QWidget):
         """
         if measurements is self._displayed:
             return
+
         self._displayed = measurements
         if measurements is None:
             for card in self._cards:
                 card.value.clear()
+
             self._encounters.setToolTip(self._encounter_tooltip)
             return
+
         self._polarisation.display(measurements.polarisation, 3)
         self._rotation.display(measurements.rotational_order, 3)
         self._spacing.display(measurements.mean_nearest_neighbour_distance, 2, "BL")

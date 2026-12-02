@@ -73,10 +73,13 @@ class Simulation:
             raise ValueError(
                 "Positions must contain one finite coordinate pair per fish."
             )
+
         if headings.shape != (config.population,) or not np.all(np.isfinite(headings)):
             raise ValueError("Headings must contain one finite angle per fish.")
+
         if np.any(positions < 0) or np.any(positions > self._size):
             raise ValueError("Initial positions must lie within the domain.")
+
         if config.boundary is Boundary.PERIODIC:
             positions = self._wrap(positions)
 
@@ -90,7 +93,6 @@ class Simulation:
 
         :return: Current read-only snapshot.
         """
-
         # The steering equations read p_i(t) and theta_i(t) from the same step.
         return self._snapshot
 
@@ -104,7 +106,6 @@ class Simulation:
         :param step: Completed step count.
         :return: Coherent snapshot.
         """
-
         # Keep the published state fixed so a synchronous update cannot mix
         # p_i(t + dt) from one fish with p_j(t) from another.
         positions.setflags(write=False)
@@ -196,7 +197,6 @@ class Simulation:
         :param positions: Unwrapped agent positions in BL.
         :return: Wrapped positions in BL.
         """
-
         # Map each coordinate to x mod L in [0, L). Floating-point rounding
         # can put a tiny negative input at L, which represents the same point as 0.
         wrapped = positions % self._size
@@ -209,7 +209,6 @@ class Simulation:
         :param headings: Steering-limited angles in radians.
         :return: Updated positions and post-boundary headings.
         """
-
         # Advance the position by p_new = p_old + speed * dt * h_new,
         # where h_new = (cos(theta_new), sin(theta_new)).
         velocities = np.column_stack((np.cos(headings), np.sin(headings)))
@@ -235,6 +234,7 @@ class Simulation:
         if self.config.speed > 0:
             velocities[reflect] *= -1
             headings = np.arctan2(velocities[:, 1], velocities[:, 0])
+
         return positions, headings
 
     def advance(self) -> Snapshot:

@@ -67,8 +67,10 @@ class ParameterEditor(QScrollArea):
                     form.addRow(label, self._seed_row(control))
                 else:
                     form.addRow(label, control)
+
             self._model_groups.append(group)
             self._cards.addWidget(group)
+
         self._cards.addStretch()
         self.setWidget(panel)
         self.setWidgetResizable(True)
@@ -129,6 +131,7 @@ class ParameterEditor(QScrollArea):
             choices = QComboBox()
             for value in enum_type:
                 choices.addItem(value.value)
+
             choices.setToolTip(tooltip)
             choices.currentIndexChanged.connect(self.changed)
             return label, choices
@@ -142,6 +145,7 @@ class ParameterEditor(QScrollArea):
         else:
             control = QSpinBox()
             control.setRange(int(spec.minimum), int(spec.maximum))
+
         control.setToolTip(spec.tooltip)
         control.setKeyboardTracking(False)
         control.valueChanged.connect(self.changed)
@@ -160,7 +164,9 @@ class ParameterEditor(QScrollArea):
                 control.setCurrentText(value.value)
             else:
                 control.setValue(value)
+
             control.blockSignals(False)
+
         self.changed.emit()
 
     @property
@@ -196,4 +202,5 @@ class ParameterEditor(QScrollArea):
                 values[name] = CHOICES[name][1](control.currentText())
             else:
                 values[name] = control.value()
+
         return Configuration(**values)

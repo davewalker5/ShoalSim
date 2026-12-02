@@ -118,16 +118,19 @@ class Configuration:
                     f"{control.label} must be between {control.minimum} and "
                     f"{control.maximum}."
                 )
+
             if round(value, control.decimals) != value:
                 raise ValueError(
                     f"{control.label} supports {control.decimals} decimal places."
                 )
+
         if (
             not self.repulsion_radius
             <= self.orientation_radius
             <= self.attraction_radius
         ):
             raise ValueError("Zone radii must increase from repulsion to attraction.")
+
         if not isinstance(self.boundary, Boundary) or not isinstance(
             self.headings, Headings
         ):
@@ -168,6 +171,7 @@ class Configuration:
             or data.get("units") != UNITS
         ):
             raise ValueError("Unsupported model version or units.")
+
         parameters = data.get("parameters")
         if (
             not isinstance(parameters, dict)
@@ -176,6 +180,7 @@ class Configuration:
             raise ValueError(
                 "The configuration must contain the complete parameter set."
             )
+
         parameters["boundary"] = Boundary(parameters["boundary"])
         parameters["headings"] = Headings(parameters["headings"])
         return cls(**parameters)

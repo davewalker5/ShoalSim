@@ -44,18 +44,22 @@ class RunRecording:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("file_type") != FILE_TYPE:
             raise ValueError("A ShoalSim run recording is required.")
+
         if (
             type(data.get("schema_version")) is not int
             or data["schema_version"] != SCHEMA_VERSION
         ):
             raise ValueError("Unsupported run recording schema version.")
+
         if (
             type(data.get("model_version")) is not int
             or data["model_version"] != MODEL_VERSION
         ):
             raise ValueError("Unsupported run recording model version.")
+
         if data.get("snapshot_units") != SNAPSHOT_UNITS:
             raise ValueError("Unsupported snapshot units.")
+
         config = Configuration.from_json(json.dumps(data.get("configuration")))
         coverage = data.get("coverage")
         samples = data.get("samples")
@@ -65,6 +69,7 @@ class RunRecording:
             or not samples
         ):
             raise ValueError("Recording coverage and samples are required.")
+
         interval = coverage.get("interval_steps")
         interrupted = coverage.get("interrupted")
         last_step = (len(samples) - 1) * interval if type(interval) is int else None
@@ -102,6 +107,7 @@ def _decode_snapshot(sample: object, step: int, population: int) -> Snapshot:
         or sample["step"] != step
     ):
         raise ValueError(f"Expected a snapshot at step {step}.")
+
     fish = sample.get("fish")
     if (
         not isinstance(fish, list)
@@ -114,12 +120,15 @@ def _decode_snapshot(sample: object, step: int, population: int) -> Snapshot:
         )
     ):
         raise ValueError(f"Invalid fish states at step {step}.")
+
     try:
         states = np.asarray(fish, dtype=np.float64)
     except OverflowError as error:
         raise ValueError(f"Invalid fish states at step {step}.") from error
+
     if not np.all(np.isfinite(states)):
         raise ValueError(f"Invalid fish states at step {step}.")
+
     states.setflags(write=False)
     return Snapshot(states[:, :2], states[:, 2], step)
 
@@ -137,6 +146,7 @@ class Recorder:
         """
         if type(interval) is not int or interval < 1 or initial.step != 0:
             raise ValueError("Recording requires step zero and a positive interval.")
+
         self.config = config
         self.interval = interval
         self._samples = [initial]
@@ -163,10 +173,12 @@ class Recorder:
         """
         if self.interrupted or snapshot.step % self.interval:
             return
+
         self.unsaved = True
         if self.sample_count >= self._capacity:
             self.interrupted = True
             return
+
         self._samples.append(snapshot)
 
     def json_chunks(self) -> Iterator[bytes]:
@@ -200,4 +212,5 @@ class Recorder:
             )
             prefix = ",\n" if index else ""
             yield (prefix + "    " + sample).encode("utf-8")
+
         yield b"\n  ]\n}\n"

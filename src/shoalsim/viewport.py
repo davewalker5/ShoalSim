@@ -84,6 +84,7 @@ class Viewport(QWidget):
         """
         if frames_per_second not in DISPLAY_RATES:
             raise ValueError("Choose a supported display rate.")
+
         self._timer.setInterval(round(1000 / frames_per_second))
 
     def display(self, config: Configuration, snapshot: Snapshot, running: bool) -> None:
@@ -102,6 +103,7 @@ class Viewport(QWidget):
                 self._timer.start()
             else:
                 self._timer.stop()
+
         self._running = running
         self._config = config
         self._snapshot = snapshot
@@ -166,6 +168,7 @@ class Viewport(QWidget):
             painter.scale(glyph_size, glyph_size)
             painter.drawPath(FISH_GLYPH)
             painter.restore()
+
         painter.restore()
         self._draw_scale(painter, domain, scale)
         painter.end()
