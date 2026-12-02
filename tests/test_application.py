@@ -19,15 +19,18 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QTabWidget,
     QToolBar,
     QToolButton,
 )
 
 from shoalsim import controller
+from shoalsim.analysis_window import AnalysisWindow
 from shoalsim.application import MainWindow
 from shoalsim.configuration import DEFAULTS, Configuration
 from shoalsim.preset import Preset, RecordingSettings
-from shoalsim.recording import RunRecording
+from shoalsim.recording import Recorder, RunRecording
+from shoalsim.state import Snapshot
 
 
 @pytest.fixture(scope="module")
@@ -426,3 +429,135 @@ def test_live_readings_clear_on_run_actions(
             assert all(not card.value.text() for card in cards)
     finally:
         window.close()
+
+
+def test_run_analysis_workspace(application: QApplication, tmp_path: Path) -> None:
+    """
+    Analyse a saved run, edit its threshold and keep it across a live reset.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for an isolated recording and preferences.
+    """
+    config = replace(DEFAULTS, population=2, seed=91, time_step=0.1)
+    headings = np.zeros(2)
+    initial = Snapshot(np.array([[1.0, 1.0], [1.0, 1.0]]), headings, 0)
+    later = Snapshot(np.array([[1.0, 1.0], [3.0, 1.0]]), headings, 2)
+    recorder = Recorder(config, 2, initial)
+    recorder.capture(later)
+    recorder.interrupted = True
+    source = tmp_path / "recorded-run.json"
+    original = b"".join(recorder.json_chunks())
+    source.write_bytes(original)
+
+    preferences = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    main_window = MainWindow(preferences)
+    main_window.show()
+    try:
+        toolbar = main_window.findChild(QToolBar)
+        command = next(
+            action for action in toolbar.actions() if action.text() == "Analysis"
+        )
+        command.trigger()
+        analysis = main_window._analysis_window
+        assert analysis is not None
+        assert analysis.isVisible()
+        assert not analysis.isModal()
+        tabs = analysis.findChild(QTabWidget)
+        assert not tabs.isEnabled()
+
+        main_window.controller.set_recording_interval(None)
+        main_window.controller.start()
+        analysis._file_dialog.fileSelected.emit(str(source))
+        _wait_for_analysis(application, analysis)
+
+        assert main_window.controller.running
+        assert tabs.isEnabled()
+        assert tabs.tabText(tabs.indexOf(analysis._settings)) == "Simulation Settings"
+        metadata = analysis._metadata
+        assert tabs.tabText(tabs.indexOf(metadata)) == "Recording Metadata"
+        metadata_rows = {
+            metadata.item(row, 0).text(): row for row in range(metadata.rowCount())
+        }
+        assert metadata.item(metadata_rows["Filename"], 1).text() == source.name
+        assert metadata.item(metadata_rows["Seed"], 1).text() == "91"
+        assert metadata.item(metadata_rows["Recorded time (s)"], 1).text() == "0–0.2"
+        assert (
+            "Recording interrupted"
+            in metadata.item(metadata_rows["Coverage"], 1).text()
+        )
+        settings = {
+            analysis._settings.item(row, 0).text(): analysis._settings.item(
+                row, 1
+            ).text()
+            for row in range(analysis._settings.rowCount())
+        }
+        assert settings["Fish"] == "2"
+        assert settings["Seed"] == "91"
+        assert settings["Time step (s)"] == "0.1"
+        assert settings["Boundary"] == config.boundary.value
+        samples = analysis._samples
+        assert samples.rowCount() == 2
+        assert samples.data(samples.index(1, 0)) == "2"
+        assert samples.data(samples.index(1, 1)) == "0.2"
+        assert samples.data(samples.index(0, 3)) == "Unavailable"
+        assert samples.data(samples.index(1, 7)) == "0"
+        assert analysis._summary.item(5, 5).text() == "0.5"
+        assert analysis._summary.item(5, 7).text() == "0.5"
+        assert not analysis._chart.grab().isNull()
+
+        assert analysis._cancel.isVisible()
+        assert not analysis._cancel.isEnabled()
+        layout = analysis.centralWidget().layout()
+        layout.activate()
+        idle_geometry = tabs.geometry()
+        analysis._threshold.setValue(3.0)
+        layout.activate()
+        assert analysis._cancel.isEnabled()
+        assert tabs.geometry() == idle_geometry
+        _wait_for_analysis(application, analysis)
+        assert analysis._cancel.isVisible()
+        assert not analysis._cancel.isEnabled()
+        assert analysis._progress.isVisible()
+        assert analysis._progress.value() == 100
+        assert analysis._status.text() == "Analysis complete."
+        assert tabs.geometry() == idle_geometry
+        assert samples.data(samples.index(1, 7)) == "1"
+        assert metadata.item(metadata_rows["Encounter threshold (BL)"], 1).text() == "3"
+        assert analysis._summary.item(5, 5).text() == "1"
+        assert analysis._summary.item(5, 7).text() == "0"
+        assert source.read_bytes() == original
+
+        main_window._reset()
+        assert samples.rowCount() == 2
+        assert samples.data(samples.index(1, 7)) == "1"
+
+        invalid = tmp_path / "preset.json"
+        invalid.write_text(config.to_json(), encoding="utf-8")
+        analysis._file_dialog.fileSelected.emit(str(invalid))
+        _wait_for_analysis(application, analysis)
+        assert "A ShoalSim run recording is required." in analysis._status.text()
+        assert analysis._progress.isVisible()
+        assert analysis._progress.value() == 0
+        assert samples.rowCount() == 2
+    finally:
+        if main_window._analysis_window is not None:
+            main_window._analysis_window.close()
+
+        main_window.close()
+
+
+def _wait_for_analysis(application: QApplication, window: AnalysisWindow) -> None:
+    """
+    Process Qt events until the background analysis result has been handled.
+
+    :param application: Shared Qt application.
+    :param window: Workspace executing the analysis.
+    """
+    for _ in range(200):
+        if window._job is None:
+            return
+
+        QTest.qWait(10)
+        application.processEvents()
+
+    pytest.fail("The run analysis did not finish.")
