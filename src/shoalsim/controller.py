@@ -105,14 +105,20 @@ class Controller(QObject):
         """
         if type(interval) is not int or interval < 1:
             raise ValueError("Measurement interval must be a positive integer.")
+
         if not isfinite(encounter_distance) or encounter_distance < 0:
             raise ValueError("Encounter distance must be finite and non-negative.")
+
         if encounter_distance != self._encounter_distance:
             if self._measurement_snapshot is not None:
                 self.measurements = measure(
-                    self._measurement_snapshot, self.simulation.config, encounter_distance
+                    self._measurement_snapshot,
+                    self.simulation.config,
+                    encounter_distance,
                 )
+
             self._encounter_distance = encounter_distance
+
         self.measurement_interval = interval
         self.updated.emit()
 
@@ -131,10 +137,12 @@ class Controller(QObject):
         """
         if interval == self.recording_interval:
             return
+
         self.recording_interval = interval
         if self.simulation.snapshot.step == 0:
             self.recording = None
             self._begin_recording()
+
         self.updated.emit()
 
     def _begin_recording(self) -> None:
@@ -155,6 +163,7 @@ class Controller(QObject):
         snapshot = self.simulation.advance()
         if snapshot.step % self.measurement_interval == 0:
             self._sample_measurements()
+
         if self.recording is not None:
             self.recording.capture(snapshot)
 
@@ -167,6 +176,7 @@ class Controller(QObject):
         """
         if not 0.25 <= multiplier <= 4:
             raise ValueError("Playback must be between 0.25× and 4×.")
+
         self._last_tick = perf_counter()
         self._credit = 0.0
         self._playback = multiplier
@@ -189,5 +199,6 @@ class Controller(QObject):
             if perf_counter() - now >= TICK_BUDGET_SECONDS:
                 self._credit %= time_step
                 break
+
         if advanced:
             self.updated.emit()

@@ -21,6 +21,7 @@ class RecordingSettings:
         """Reject recording options that the application cannot apply."""
         if type(self.enabled) is not bool:
             raise ValueError("Record run must be true or false.")
+
         if type(self.interval) is not int or not 1 <= self.interval <= MAX_INTERVAL:
             raise ValueError(
                 f"Recording interval must be between 1 and {MAX_INTERVAL} steps."
@@ -51,6 +52,7 @@ class Preset:
             or settings.keys() - asdict(RecordingSettings()).keys()
         ):
             raise ValueError("Invalid recording settings.")
+
         return cls(config, RecordingSettings(**settings))
 
     def to_json(self) -> str:

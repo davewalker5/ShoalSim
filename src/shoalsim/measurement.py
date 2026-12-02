@@ -49,6 +49,7 @@ def _periodic_centre(coordinates: FloatArray) -> float | None:
     tied = variances - variances[best] <= _PERIODIC_VARIANCE_TOLERANCE
     if np.count_nonzero(tied) > 1:
         return None
+
     return float(means[best] % 1.0)
 
 
@@ -71,6 +72,7 @@ def _centre_offsets(
     centre_y = _periodic_centre(fractions[:, 1])
     if centre_x is None or centre_y is None:
         return None
+
     offsets = fractions - np.array([centre_x, centre_y])
     return (offsets - np.rint(offsets)) * periodic_size
 
@@ -87,6 +89,7 @@ def _centre_metrics(
     """
     if offsets is None:
         return None, None
+
     radii = np.hypot(offsets[:, 0], offsets[:, 1])
     radius_of_gyration = float(np.sqrt(np.mean(radii**2)))
     off_centre = radii > _CENTRE_TOLERANCE
@@ -112,9 +115,11 @@ def _pair_metrics(
     """
     if len(positions) < 2:
         return None, 0
+
     offsets = positions[:, None, :] - positions[None, :, :]
     if periodic_size is not None:
         offsets -= periodic_size * np.rint(offsets / periodic_size)
+
     distances = np.hypot(offsets[..., 0], offsets[..., 1])
     np.fill_diagonal(distances, np.inf)
     # The matrix includes each distinct pair twice.
@@ -146,12 +151,16 @@ def measure(
         raise ValueError(
             "A snapshot must have an (N, 2) position and an (N,) heading array."
         )
+
     if not np.isfinite(headings).all() or not np.isfinite(positions).all():
         raise ValueError("Snapshot positions and headings must be finite.")
+
     if np.any(positions < 0) or np.any(positions > arena_size):
         raise ValueError("Snapshot positions must lie within the arena.")
+
     if type(snapshot.step) is not int or snapshot.step < 0:
         raise ValueError("The snapshot step must be a non-negative integer.")
+
     if not len(positions):
         return Measurements(
             snapshot.step, encounter_distance, None, None, None, None, None, 0
