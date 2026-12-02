@@ -38,6 +38,7 @@ shoalsim = ["assets/*.svg"]
 
 [tool.ruff]
 line-length = 88
+target-version = "py314"
 indent-width = 4
 
 [tool.ruff.lint]

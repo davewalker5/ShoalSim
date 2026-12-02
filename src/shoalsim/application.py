@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from shoalsim.analysis_window import AnalysisWindow
 from shoalsim.configuration import (
     DEFAULTS,
     MODEL_VERSION,
@@ -96,6 +97,7 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(_application_icon())
         self.resize(1130, 760)
         self._preferences = preferences
+        self._analysis_window: AnalysisWindow | None = None
         self._preset_path: Path | None = None
         self._preset_modified = False
         self.controller = Controller(DEFAULTS, self)
@@ -143,6 +145,8 @@ class MainWindow(QMainWindow):
         self._display_rate.setCurrentIndex(len(DISPLAY_RATES) - 1)
         self._display_rate.currentIndexChanged.connect(self._set_display_rate)
         toolbar.addWidget(self._display_rate)
+        toolbar.addSeparator()
+        toolbar.addAction("Analysis", self._open_analysis)
 
         self.statusBar().addWidget(self._active_status)
         self.editor.changed.connect(self._apply_settings)
@@ -153,6 +157,15 @@ class MainWindow(QMainWindow):
         self._set_recording_interval()
         self._restore_preset()
         self._refresh()
+
+    def _open_analysis(self) -> None:
+        """Open or activate the independent run analysis workspace."""
+        if self._analysis_window is None:
+            self._analysis_window = AnalysisWindow(self)
+
+        self._analysis_window.show()
+        self._analysis_window.raise_()
+        self._analysis_window.activateWindow()
 
     def _build_recording_card(self) -> QGroupBox:
         """

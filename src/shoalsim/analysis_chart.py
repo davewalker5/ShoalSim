@@ -1,0 +1,290 @@
+"""Interactive time-series plot for the recorded behavioural measurements."""
+
+from typing import override
+
+import numpy as np
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QWheelEvent,
+)
+from PySide6.QtWidgets import QToolTip, QWidget
+
+from shoalsim.analysis import METRICS, RunAnalysis, format_value
+
+_TICK_COUNT = 5
+
+
+class AnalysisChart(QWidget):
+    """Plot compatible series with zoom, pan and nearest-sample inspection."""
+
+    def __init__(self) -> None:
+        """Initialise an empty chart."""
+        super().__init__()
+        self.setMinimumSize(420, 270)
+        self.setMouseTracking(True)
+        self._analysis: RunAnalysis | None = None
+        self._columns: tuple[int, ...] = ()
+        self._full_range = (0.0, 1.0)
+        self._time_range = self._full_range
+        self._value_range = (0.0, 1.0)
+        self._drag_x: float | None = None
+
+    def display(self, analysis: RunAnalysis, columns: tuple[int, ...]) -> None:
+        """
+        Choose the series to plot and restore the recorded time range.
+
+        :param analysis: Recorded measurements.
+        :param columns: Indices of compatible metric columns.
+        """
+        self._analysis = analysis
+        self._columns = columns
+        first, last = float(analysis.times[0]), float(analysis.times[-1])
+        padding = analysis.recording.config.time_step / 2 if first == last else 0.0
+        self._full_range = (first - padding, last + padding)
+        values = analysis.values[:, columns]
+        valid = values[np.isfinite(values)]
+        if METRICS[columns[0]].unit == "unitless" or not valid.size:
+            self._value_range = (0.0, 1.0)
+        else:
+            low, high = float(valid.min()), float(valid.max())
+            padding = (high - low) * 0.05 or max(abs(high) * 0.05, 0.1)
+            self._value_range = (max(0.0, low - padding), high + padding)
+
+        self.reset_range()
+
+    def reset_range(self) -> None:
+        """Restore the full recorded time range."""
+        self._time_range = self._full_range
+        self.update()
+
+    def _plot_area(self) -> QRectF:
+        """
+        Reserve space for tick labels, axis titles and the legend.
+
+        :return: Plot rectangle in widget pixels.
+        """
+        return QRectF(self.rect()).adjusted(96, 32, -28, -58)
+
+    def _series_colour(self, index: int) -> QColor:
+        """
+        Choose a palette-aware colour for one displayed series.
+
+        :param index: Position in the plot legend.
+        :return: Series colour.
+        """
+        if index == 0:
+            return self.palette().highlight().color()
+
+        return self.palette().text().color()
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """
+        Draw axes, labels and the recorded series.
+
+        :param event: Qt paint request.
+        """
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), self.palette().base())
+        if self._analysis is None:
+            painter.drawText(
+                self.rect(), Qt.AlignmentFlag.AlignCenter, "Open a run recording."
+            )
+            return
+
+        area = self._plot_area()
+        self._draw_axes(painter, area)
+        self._draw_series(painter, area)
+
+    def _draw_axes(self, painter: QPainter, area: QRectF) -> None:
+        """
+        Draw axis ticks, grid and legend using the current view ranges.
+
+        :param painter: Active widget painter.
+        :param area: Plot rectangle in widget pixels.
+        """
+        palette = self.palette()
+        centre = Qt.AlignmentFlag.AlignCenter
+        for tick in range(_TICK_COUNT):
+            fraction = tick / (_TICK_COUNT - 1)
+            x = area.left() + area.width() * fraction
+            y = area.bottom() - area.height() * fraction
+            painter.setPen(palette.midlight().color())
+            painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
+            painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
+            painter.setPen(palette.text().color())
+            start, end = self._time_range
+            painter.drawText(
+                QRectF(x - 36, area.bottom() + 4, 72, 20),
+                centre,
+                f"{start + (end - start) * fraction:.6g}",
+            )
+            low, high = self._value_range
+            painter.drawText(
+                QRectF(area.left() - 72, y - 10, 66, 20),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                f"{low + (high - low) * fraction:.6g}",
+            )
+
+        painter.drawText(
+            QRectF(area.left(), area.bottom() + 28, area.width(), 22),
+            centre,
+            "Simulation time (s)",
+        )
+        painter.save()
+        painter.translate(9, area.bottom())
+        painter.rotate(-90)
+        painter.drawText(
+            QRectF(0, 0, area.height(), 18), centre, METRICS[self._columns[0]].unit
+        )
+        painter.restore()
+
+        legend_x = area.left()
+        for index, column in enumerate(self._columns):
+            painter.setPen(self._series_colour(index))
+            label = METRICS[column].label
+            painter.drawText(QPointF(legend_x, 20), label)
+            legend_x += painter.fontMetrics().horizontalAdvance(label) + 20
+
+    def _draw_series(self, painter: QPainter, area: QRectF) -> None:
+        """
+        Draw visible sample segments, breaking the path at unavailable values.
+
+        :param painter: Active widget painter.
+        :param area: Plot rectangle in widget pixels.
+        """
+        analysis = self._analysis
+        start, end = self._time_range
+        low, high = self._value_range
+        first = max(0, analysis.times.searchsorted(start) - 1)
+        last = analysis.times.searchsorted(end, side="right") + 1
+        x = area.left() + (analysis.times[first:last] - start) * (
+            area.width() / (end - start)
+        )
+        painter.setClipRect(area.adjusted(-1, -1, 1, 1))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for index, column in enumerate(self._columns):
+            values = analysis.values[first:last, column]
+            available = np.isfinite(values)
+            y = area.bottom() - (values - low) * (area.height() / (high - low))
+            painter.setPen(QPen(self._series_colour(index), 1.5))
+            path = QPainterPath()
+            # Find contiguous finite segments, including isolated observations.
+            edges = np.flatnonzero(np.diff(available, prepend=False, append=False))
+            for left, right in edges.reshape(-1, 2):
+                path.moveTo(x[left], y[left])
+                for sample in range(left + 1, right):
+                    path.lineTo(x[sample], y[sample])
+
+                if right == left + 1:
+                    painter.drawPoint(QPointF(x[left], y[left]))
+
+            painter.drawPath(path)
+
+    def _set_range(self, start: float, width: float) -> None:
+        """
+        Set a time range constrained to the full plot extent.
+
+        :param start: Requested start time in seconds.
+        :param width: Requested duration in seconds.
+        """
+        first, last = self._full_range
+        width = min(width, last - first)
+        start = max(first, min(start, last - width))
+        self._time_range = (start, start + width)
+        self.update()
+
+    @override
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        """
+        Zoom around the pointer, down to one recorded interval.
+
+        :param event: Qt scroll event.
+        """
+        area = self._plot_area()
+        if self._analysis is None or not area.contains(event.position()):
+            event.ignore()
+            return
+
+        steps = event.angleDelta().y()
+        if not steps:
+            event.ignore()
+            return
+
+        start, end = self._time_range
+        width = end - start
+        fraction = (event.position().x() - area.left()) / area.width()
+        interval = self._analysis.recording.interval
+        minimum_span = interval * self._analysis.recording.config.time_step
+        zoomed = max(minimum_span, width * 0.8 ** (steps / 120))
+        self._set_range(start + fraction * (width - zoomed), zoomed)
+        event.accept()
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """
+        Begin panning when the primary mouse button is pressed inside the plot.
+
+        :param event: Qt mouse press event.
+        """
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._analysis is not None
+            and self._plot_area().contains(event.position())
+        ):
+            self._drag_x = event.position().x()
+            QToolTip.hideText()
+        else:
+            event.ignore()
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        """
+        End the current pan gesture.
+
+        :param event: Qt mouse release event.
+        """
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_x = None
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        """
+        Pan while dragging or inspect the nearest actual recorded sample.
+
+        :param event: Qt pointer motion event.
+        """
+        analysis = self._analysis
+        area = self._plot_area()
+        x = event.position().x()
+        start, end = self._time_range
+        if self._drag_x is not None:
+            shift = (self._drag_x - x) * (end - start) / area.width()
+            self._drag_x = x
+            self._set_range(start + shift, end - start)
+            return
+
+        if analysis is None or not area.contains(event.position()):
+            QToolTip.hideText()
+            return
+
+        time = start + (x - area.left()) * (end - start) / area.width()
+        after = min(len(analysis.times) - 1, analysis.times.searchsorted(time))
+        before = max(0, after - 1)
+        index = min(
+            (before, after), key=lambda sample: abs(analysis.times[sample] - time)
+        )
+        step = analysis.recording.samples[index].step
+        lines = [f"Step {step} · {format_value(analysis.times[index])} s"]
+        for column in self._columns:
+            metric = METRICS[column]
+            reading = format_value(analysis.values[index, column])
+            lines.append(f"{metric.heading}  {reading}")
+
+        QToolTip.showText(event.globalPosition().toPoint(), "\n".join(lines), self)
