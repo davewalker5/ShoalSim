@@ -6,6 +6,7 @@ from math import isfinite
 import numpy as np
 
 from shoalsim.configuration import Boundary, Configuration
+from shoalsim.spatial import pair_distances
 from shoalsim.state import FloatArray, Snapshot
 
 METRIC_VERSION = 2
@@ -133,13 +134,7 @@ def _pair_metrics(
     if len(positions) < 2:
         return None, 0
 
-    offsets = positions[:, None, :] - positions[None, :, :]
-
-    # In a wraparound arena, fish at opposite edges may be close neighbours.
-    if periodic_size is not None:
-        offsets -= periodic_size * np.rint(offsets / periodic_size)
-
-    distances = np.hypot(offsets[..., 0], offsets[..., 1])
+    distances = pair_distances(positions, periodic_size)
 
     # A fish cannot be its own nearest neighbour or encounter partner.
     np.fill_diagonal(distances, np.inf)

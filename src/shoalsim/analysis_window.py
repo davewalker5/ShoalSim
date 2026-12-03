@@ -10,8 +10,11 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
+    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -46,6 +49,7 @@ from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.recording import RunRecording
 from shoalsim.replay import ReplayController
 from shoalsim.replay_controls import ReplayControls
+from shoalsim.spatial import DEFAULT_GROUP_DISTANCE, SpatialGroupSettings
 from shoalsim.viewport import Viewport
 
 
@@ -63,6 +67,24 @@ def _details_table(label: str) -> QTableWidget:
     table.verticalHeader().hide()
     table.horizontalHeader().setStretchLastSection(True)
     return table
+
+
+def _distance_control(distance: float) -> QDoubleSpinBox:
+    """
+    Create an editor for an analytical distance in body lengths.
+
+    :param distance: Initial distance in BL.
+    :return: Editor that publishes a typed value when the edit is committed.
+    """
+    control = QDoubleSpinBox()
+    control.setRange(
+        0, NUMERIC_CONTROLS["width"].maximum + NUMERIC_CONTROLS["height"].maximum
+    )
+    control.setDecimals(3)
+    control.setSuffix(" BL")
+    control.setValue(distance)
+    control.setKeyboardTracking(False)
+    return control
 
 
 class _SampleTable(QAbstractTableModel):
@@ -171,6 +193,7 @@ class AnalysisWindow(QMainWindow):
         self._job: Future[RunAnalysis] | None = None
         self._export_job: Future[None] | None = None
         self._cancelled = Event()
+        self._restart_analysis = False
         self._progress_updates: SimpleQueue[int] = SimpleQueue()
         self._poller = QTimer(self)
         self._poller.setInterval(50)
@@ -192,17 +215,17 @@ class AnalysisWindow(QMainWindow):
         self._export_button.setEnabled(False)
         self._export_button.clicked.connect(self._choose_export_destination)
 
-        self._threshold = QDoubleSpinBox()
-        self._threshold.setRange(
-            0, NUMERIC_CONTROLS["width"].maximum + NUMERIC_CONTROLS["height"].maximum
-        )
-        self._threshold.setDecimals(3)
-        self._threshold.setSuffix(" BL")
-        self._threshold.setValue(DEFAULT_ENCOUNTER_DISTANCE)
-
-        # Recalculate only after the threshold edit is committed.
-        self._threshold.setKeyboardTracking(False)
+        self._threshold = _distance_control(DEFAULT_ENCOUNTER_DISTANCE)
         self._threshold.valueChanged.connect(self._recalculate)
+        self._group_distance = _distance_control(DEFAULT_GROUP_DISTANCE)
+        self._group_distance.valueChanged.connect(self._apply_group_distance)
+        self._original_distances = (
+            self._threshold.value(),
+            self._group_distance.value(),
+        )
+        self._settings_dialog = self._build_settings_dialog()
+        self._settings_button = QPushButton("Settings")
+        self._settings_button.clicked.connect(self._open_settings)
 
         self._status = QLabel("Open a recording to begin analysis.")
         self._status.setWordWrap(True)
@@ -216,7 +239,7 @@ class AnalysisWindow(QMainWindow):
 
         self._replay = ReplayController(self)
         self._replay_controls = ReplayControls(self._replay)
-        self._replay_view = Viewport(None, None)
+        self._replay_view = Viewport(None, None, show_group_outlines=True)
         self._chart = AnalysisChart()
         self._chart.time_selected.connect(self._replay.seek_time)
         self._replay_readings = QLabel()
@@ -252,11 +275,7 @@ class AnalysisWindow(QMainWindow):
         controls.addWidget(self._export_button)
         controls.addStretch()
 
-        # The encounter threshold applies to the recording across all views.
-        label = QLabel("Encounter threshold")
-        label.setBuddy(self._threshold)
-        controls.addWidget(label)
-        controls.addWidget(self._threshold)
+        controls.addWidget(self._settings_button)
         layout.addLayout(controls)
 
         # The tabs show behavioural patterns, individual observations, run
@@ -292,6 +311,48 @@ class AnalysisWindow(QMainWindow):
         activity.addWidget(self._cancel)
         layout.addLayout(activity)
         self.setCentralWidget(central)
+
+    def _build_settings_dialog(self) -> QDialog:
+        """
+        Build the editors for the independent analytical distance thresholds.
+
+        :return: Settings dialog owned by this analysis window.
+        """
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Settings")
+        layout = QFormLayout(dialog)
+        layout.addRow("Encounter threshold", self._threshold)
+        layout.addRow("Group distance", self._group_distance)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        dialog.rejected.connect(self._restore_settings)
+        layout.addRow(buttons)
+        return dialog
+
+    def _open_settings(self) -> None:
+        """Remember the applied settings before opening the live editors."""
+        self._original_distances = (
+            self._threshold.value(),
+            self._group_distance.value(),
+        )
+        self._settings_dialog.open()
+
+    def _restore_settings(self) -> None:
+        """Reapply the settings from before the dialog was opened."""
+        encounter_distance, group_distance = self._original_distances
+        self._threshold.setValue(encounter_distance)
+        self._group_distance.setValue(group_distance)
+
+    def _apply_group_distance(self, distance: float) -> None:
+        """
+        Update the group outlines at the current replay position.
+
+        :param distance: Inclusive spatial connection threshold in BL.
+        """
+        self._replay_view.set_group_settings(SpatialGroupSettings(distance))
 
     def _chart_tab(self) -> QWidget:
         """
@@ -373,7 +434,7 @@ class AnalysisWindow(QMainWindow):
         # Keep the displayed recording and threshold tied to the dataset
         # being exported until the workbook has been written.
         self._open.setEnabled(False)
-        self._threshold.setEnabled(False)
+        self._settings_button.setEnabled(False)
         self._export_button.setEnabled(False)
         self._progress.setRange(0, 0)
         self._status.setText("Exporting analytical data…")
@@ -396,7 +457,7 @@ class AnalysisWindow(QMainWindow):
         self._export_job = None
         self._poller.stop()
         self._open.setEnabled(True)
-        self._threshold.setEnabled(True)
+        self._settings_button.setEnabled(True)
         self._export_button.setEnabled(True)
         self._progress.setRange(0, 100)
         try:
@@ -410,8 +471,17 @@ class AnalysisWindow(QMainWindow):
 
     def _recalculate(self) -> None:
         """Apply the edited threshold to the currently loaded recording."""
-        if self._analysis is not None:
-            self._start_job(self._analysis.source, self._analysis.recording)
+        if self._analysis is None:
+            return
+
+        if self._job is not None:
+            # A newer threshold supersedes work still running for an older
+            # one. Wait for that worker to exit before analysing again.
+            self._restart_analysis = True
+            self._cancelled.set()
+            return
+
+        self._start_job(self._analysis.source, self._analysis.recording)
 
     def _start_job(self, source: Path, recording: RunRecording | None) -> None:
         """
@@ -429,7 +499,7 @@ class AnalysisWindow(QMainWindow):
         self._cancelled = Event()
         self._progress_updates = SimpleQueue()
         self._open.setEnabled(False)
-        self._threshold.setEnabled(False)
+        self._settings_button.setEnabled(False)
         self._export_button.setEnabled(False)
         self._cancel.setEnabled(True)
         self._progress.setRange(0, 0)
@@ -450,6 +520,7 @@ class AnalysisWindow(QMainWindow):
 
     def _cancel_job(self) -> None:
         """Request cancellation without disturbing the last published result."""
+        self._restart_analysis = False
         self._cancelled.set()
         self._cancel.setEnabled(False)
         self._status.setText("Cancelling analysis…")
@@ -471,11 +542,16 @@ class AnalysisWindow(QMainWindow):
             return
 
         job, self._job = self._job, None
+        if self._restart_analysis:
+            self._restart_analysis = False
+            self._recalculate()
+            return
+
         self._poller.stop()
         self._progress.setRange(0, 100)
         self._cancel.setEnabled(False)
         self._open.setEnabled(True)
-        self._threshold.setEnabled(True)
+        self._settings_button.setEnabled(True)
         try:
             result = job.result()
             if self._cancelled.is_set():

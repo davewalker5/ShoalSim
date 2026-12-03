@@ -1,0 +1,156 @@
+"""Boundary-aware distances and spatial connectivity for simulation snapshots."""
+
+from dataclasses import dataclass
+from math import isfinite
+
+import numpy as np
+
+from shoalsim.configuration import Boundary, Configuration
+from shoalsim.state import FloatArray, Snapshot
+
+# Illustrative analysis setting in body lengths.
+DEFAULT_GROUP_DISTANCE = 5.0
+
+
+@dataclass(frozen=True)
+class SpatialGroupSettings:
+    """Analytical settings for spatial connectivity, independent of model rules."""
+
+    group_distance: float = DEFAULT_GROUP_DISTANCE
+
+    def __post_init__(self) -> None:
+        """
+        Validate the inclusive connection distance in body lengths.
+
+        :raises ValueError: The group distance is negative or non-finite.
+        """
+        if not isfinite(self.group_distance) or self.group_distance < 0:
+            raise ValueError("Group distance must be finite and non-negative.")
+
+
+@dataclass(frozen=True)
+class SpatialGroups:
+    """Spatial connectivity at one simulation step.
+
+    Membership maps fish indices to component IDs, which index components.
+    Components contain fish indices in ascending order and are ordered by their
+    lowest fish index. IDs are local to this snapshot. Connections contain
+    each directly connected pair once, indexed by fish.
+    """
+
+    step: int
+    settings: SpatialGroupSettings
+    membership: tuple[int, ...]
+    components: tuple[tuple[int, ...], ...]
+    connections: tuple[tuple[int, int], ...]
+
+    @property
+    def component_sizes(self) -> tuple[int, ...]:
+        """
+        Give the size of every component, including isolated fish.
+
+        :return: Sizes indexed by snapshot-local component ID.
+        """
+        return tuple(len(component) for component in self.components)
+
+    @property
+    def group_count(self) -> int:
+        """
+        Count spatial groups containing at least two fish.
+
+        :return: Number of multi-individual groups.
+        """
+        return sum(size > 1 for size in self.component_sizes)
+
+    @property
+    def singleton_count(self) -> int:
+        """
+        Count fish with no direct spatial connections.
+
+        :return: Number of single-individual components.
+        """
+        return len(self.components) - self.group_count
+
+
+def pair_distances(
+    positions: FloatArray, periodic_size: FloatArray | None
+) -> FloatArray:
+    """
+    Calculate distances between all pairs of fish in the arena.
+
+    :param positions: Cartesian positions in BL.
+    :param periodic_size: Arena extents in BL, or None for enclosed boundaries.
+    :return: Symmetric distance matrix in BL, including zero self-distances.
+    """
+    offsets = positions[:, None, :] - positions[None, :, :]
+
+    # The nearest periodic image may be across one or both arena edges.
+    if periodic_size is not None:
+        offsets -= periodic_size * np.rint(offsets / periodic_size)
+
+    return np.hypot(offsets[..., 0], offsets[..., 1])
+
+
+def identify_groups(
+    snapshot: Snapshot,
+    config: Configuration,
+    settings: SpatialGroupSettings = SpatialGroupSettings(),
+) -> SpatialGroups:
+    """
+    Identify connected components from the positions in a snapshot.
+
+    :param snapshot: Snapshot with Cartesian positions in BL.
+    :param config: Simulation settings defining the arena and its boundaries.
+    :param settings: Analytical settings defining the inclusive connection distance.
+    :return: Snapshot-local membership, components and direct connections.
+    :raises ValueError: Positions are malformed or outside the arena, or the step
+        is invalid.
+    """
+    positions = np.asarray(snapshot.positions, dtype=float)
+    arena_size = np.array([config.width, config.height], dtype=float)
+    if positions.ndim != 2 or positions.shape[1] != 2:
+        raise ValueError("A snapshot must have an (N, 2) position array.")
+
+    if not np.isfinite(positions).all():
+        raise ValueError("Snapshot positions must be finite.")
+
+    if np.any(positions < 0) or np.any(positions > arena_size):
+        raise ValueError("Snapshot positions must lie within the arena.")
+
+    if type(snapshot.step) is not int or snapshot.step < 0:
+        raise ValueError("The snapshot step must be a non-negative integer.")
+
+    periodic_size = arena_size if config.boundary is Boundary.PERIODIC else None
+    connected = pair_distances(positions, periodic_size) <= settings.group_distance
+    np.fill_diagonal(connected, False)
+    connections = tuple(
+        (int(first), int(second))
+        for first, second in np.argwhere(np.triu(connected, 1))
+    )
+
+    membership = [-1] * len(positions)
+    components = []
+    for fish in range(len(positions)):
+        if membership[fish] != -1:
+            continue
+
+        # A chain of neighbours can bridge two concentrations of fish, even
+        # when the fish at its ends are beyond each other's connection distance.
+        component_id = len(components)
+        membership[fish] = component_id
+        pending = [fish]
+        members = []
+        while pending:
+            member = pending.pop()
+            members.append(member)
+            for neighbour_index in np.flatnonzero(connected[member]):
+                neighbour = int(neighbour_index)
+                if membership[neighbour] == -1:
+                    membership[neighbour] = component_id
+                    pending.append(neighbour)
+
+        components.append(tuple(sorted(members)))
+
+    return SpatialGroups(
+        snapshot.step, settings, tuple(membership), tuple(components), connections
+    )
