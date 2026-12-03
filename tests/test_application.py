@@ -9,8 +9,8 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QSettings, QTimer
-from PySide6.QtGui import QKeySequence
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -30,6 +30,7 @@ from shoalsim.application import MainWindow
 from shoalsim.configuration import DEFAULTS, Configuration
 from shoalsim.preset import Preset, RecordingSettings
 from shoalsim.recording import Recorder, RunRecording
+from shoalsim.replay import PlaybackDirection
 from shoalsim.state import Snapshot
 
 
@@ -40,7 +41,7 @@ def application() -> QApplication:
 
     :return: Test-owned application instance.
     """
-    return QApplication([])
+    return QApplication.instance() or QApplication([])
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS save dialog behaviour")
@@ -561,3 +562,140 @@ def _wait_for_analysis(application: QApplication, window: AnalysisWindow) -> Non
         application.processEvents()
 
     pytest.fail("The run analysis did not finish.")
+
+
+def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -> None:
+    """
+    Navigate between the recorded scene and measurements on a shared clock.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for a recording with known observation times.
+    """
+    config = replace(DEFAULTS, population=2, time_step=0.1)
+    headings = np.zeros(2)
+    initial = Snapshot(np.ones((2, 2)), headings, 0)
+    recorder = Recorder(config, 10, initial)
+    for step in (10, 20, 30):
+        recorder.capture(Snapshot(np.array([[1.0, 1.0], [step, 1.0]]), headings, step))
+
+    source = tmp_path / "replay.json"
+    source.write_bytes(b"".join(recorder.json_chunks()))
+    window = AnalysisWindow()
+    window.show()
+    replay = window._replay
+    chart = window._chart
+    controls = window._replay_controls
+    tabs = window._tabs
+    replay_view = window._replay_view
+    now = 0.0
+    replay._clock = lambda: now
+    try:
+        transport_buttons = controls.findChildren(QToolButton)
+        assert len(transport_buttons) == 8
+        for button in transport_buttons:
+            assert not button.icon().isNull()
+            assert button.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+            assert button.accessibleName() == button.toolTip()
+            assert button.accessibleName()
+
+        assert not controls.isEnabled()
+        assert not tabs.isEnabled()
+        assert replay_view._snapshot is None
+        assert chart._marker_position(chart._plot_area()) is None
+
+        window._load(str(source))
+        _wait_for_analysis(application, window)
+        time_series_tab = tabs.currentWidget()
+        assert controls._play.isEnabled()
+        assert not controls._rewind.isEnabled()
+        assert not controls._pause.isEnabled()
+        assert "Rotational order (unitless)  Unavailable" in chart.replay_readings()
+
+        tabs.setCurrentWidget(replay_view)
+        assert replay_view._snapshot is replay.sample
+        assert not replay_view.grab().isNull()
+        controls._play.click()
+        now = 1.1
+        replay.advance()
+        assert replay_view._snapshot is replay.sample
+        assert replay.sample.step == 10
+        assert controls._scrubber.value() == 1
+        tabs.setCurrentWidget(time_series_tab)
+        chart.grab()
+        plot = chart._plot
+        now = 2.1
+        replay.advance()
+        assert replay.direction == PlaybackDirection.FORWARD
+        assert chart._replay_index == 2
+        assert replay_view._snapshot.step == 10
+        chart.grab()
+        assert chart._plot is plot
+
+        window._metric_choice.setCurrentIndex(3)
+        assert chart._replay_index == 2
+        assert replay.direction == PlaybackDirection.FORWARD
+        area = chart._plot_area()
+        target = area.center().toPoint()
+        target.setX(round(area.left() + area.width() / 3))
+        QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=target)
+        assert replay.direction == PlaybackDirection.PAUSED
+        assert replay.time == 1
+        assert controls._scrubber.value() == 1
+        assert chart._marker_position(area) == pytest.approx(
+            area.left() + area.width() / 3
+        )
+        tabs.setCurrentWidget(replay_view)
+        assert replay_view._snapshot is replay.sample
+
+        controls._scrubber.setValue(2)
+        assert replay_view._snapshot.step == 20
+        window._threshold.setValue(3.0)
+        _wait_for_analysis(application, window)
+        assert replay.time == 2
+        assert replay_view._snapshot is replay.sample
+        assert chart._replay_index == 2
+
+        tabs.setCurrentWidget(time_series_tab)
+        area = chart._plot_area()
+        centre = area.center()
+        wheel = QWheelEvent(
+            centre,
+            chart.mapToGlobal(centre.toPoint()).toPointF(),
+            QPoint(),
+            QPoint(0, 480),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        QApplication.sendEvent(chart, wheel)
+        zoomed = chart._time_range
+        assert zoomed[1] - zoomed[0] < 3
+        assert chart._marker_position(area) is not None
+
+        start = centre.toPoint()
+        finish = start + QPoint(80, 0)
+        QTest.mousePress(chart, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(chart, finish)
+        QTest.mouseRelease(chart, Qt.MouseButton.LeftButton, pos=finish)
+        assert replay.index == 2
+        assert chart._time_range != zoomed
+        panned = chart._time_range
+        controls._end.click()
+        assert replay.time == 3
+        assert chart._marker_position(area) is None
+        assert chart._time_range == panned
+
+        chart.reset_range()
+        window.resize(window.width() + 120, window.height())
+        application.processEvents()
+        assert chart._marker_position(chart._plot_area()) == chart._plot_area().right()
+        controls._rewind.click()
+        now = 3.15
+        replay.advance()
+        assert chart._replay_index == 2
+        window.close()
+        assert replay.direction == PlaybackDirection.PAUSED
+        assert not replay._timer.isActive()
+    finally:
+        window.close()

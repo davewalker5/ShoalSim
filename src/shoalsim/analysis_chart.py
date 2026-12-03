@@ -3,17 +3,19 @@
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QMouseEvent,
     QPainter,
     QPainterPath,
     QPaintEvent,
     QPen,
+    QPixmap,
     QWheelEvent,
 )
-from PySide6.QtWidgets import QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QToolTip, QWidget
 
 from shoalsim.analysis import METRICS, RunAnalysis, format_value
 
@@ -22,6 +24,8 @@ _TICK_COUNT = 5
 
 class AnalysisChart(QWidget):
     """Plot compatible series with zoom, pan and nearest-sample inspection."""
+
+    time_selected = Signal(float)
 
     def __init__(self) -> None:
         """Initialise an empty chart."""
@@ -33,15 +37,25 @@ class AnalysisChart(QWidget):
         self._full_range = (0.0, 1.0)
         self._time_range = self._full_range
         self._value_range = (0.0, 1.0)
+        self._press: QPointF | None = None
         self._drag_x: float | None = None
+        self._replay_index: int | None = None
+        self._plot: QPixmap | None = None
+        self._plot_key: tuple[QSize, float, int, QFont, tuple[float, float]] | None = (
+            None
+        )
 
     def display(self, analysis: RunAnalysis, columns: tuple[int, ...]) -> None:
         """
-        Choose the series to plot and restore the recorded time range.
+        Plot the chosen metrics, resetting the time range for a new recording.
 
         :param analysis: Recorded measurements.
         :param columns: Indices of compatible metric columns.
         """
+        same_recording = (
+            self._analysis is not None
+            and self._analysis.recording is analysis.recording
+        )
         self._analysis = analysis
         self._columns = columns
         first, last = float(analysis.times[0]), float(analysis.times[-1])
@@ -56,7 +70,37 @@ class AnalysisChart(QWidget):
             padding = (high - low) * 0.05 or max(abs(high) * 0.05, 0.1)
             self._value_range = (max(0.0, low - padding), high + padding)
 
-        self.reset_range()
+        if not same_recording:
+            self._time_range = self._full_range
+            self._replay_index = None
+
+        self._plot = None
+        self.update()
+
+    def set_replay_position(self, index: int | None) -> None:
+        """
+        Move the marker to a recorded sample without changing the plotted range.
+
+        :param index: Recorded sample index, or None to hide the marker.
+        """
+        if index != self._replay_index:
+            self._replay_index = index
+            self.update()
+
+    def replay_readings(self) -> str:
+        """
+        Report the selected metrics at the replay position.
+
+        :return: Formatted readings, including unavailable values.
+        """
+        if self._analysis is None or self._replay_index is None:
+            return ""
+
+        values = self._analysis.values[self._replay_index]
+        return " · ".join(
+            f"{METRICS[column].heading}  {format_value(values[column])}"
+            for column in self._columns
+        )
 
     def reset_range(self) -> None:
         """Restore the full recorded time range."""
@@ -91,16 +135,91 @@ class AnalysisChart(QWidget):
         :param event: Qt paint request.
         """
         painter = QPainter(self)
-        painter.fillRect(self.rect(), self.palette().base())
         if self._analysis is None:
+            painter.fillRect(self.rect(), self.palette().base())
             painter.drawText(
                 self.rect(), Qt.AlignmentFlag.AlignCenter, "Open a run recording."
             )
             return
 
         area = self._plot_area()
-        self._draw_axes(painter, area)
-        self._draw_series(painter, area)
+        ratio = self.devicePixelRatioF()
+        key = (
+            self.size(),
+            ratio,
+            self.palette().cacheKey(),
+            self.font(),
+            self._time_range,
+        )
+
+        # The recorded series stays fixed during replay. Reuse its painted
+        # image until the chart data, view range or display geometry changes.
+        if self._plot is None or key != self._plot_key:
+            plot = QPixmap(self.size() * ratio)
+            plot.setDevicePixelRatio(ratio)
+            plot.fill(self.palette().base().color())
+            with QPainter(plot) as plot_painter:
+                plot_painter.setFont(self.font())
+                self._draw_axes(plot_painter, area)
+                self._draw_series(plot_painter, area)
+
+            self._plot = plot
+            self._plot_key = key
+
+        painter.drawPixmap(0, 0, self._plot)
+        self._draw_replay_marker(painter, area)
+
+    def _marker_position(self, area: QRectF) -> float | None:
+        """
+        Locate the replay time within the visible horizontal axis.
+
+        :param area: Plot rectangle in widget pixels.
+        :return: Marker x coordinate, or None when outside the visible range.
+        """
+        if self._analysis is None or self._replay_index is None:
+            return None
+
+        time = self._analysis.times[self._replay_index]
+        start, end = self._time_range
+        if start <= time <= end:
+            return area.left() + (time - start) * area.width() / (end - start)
+
+        return None
+
+    def _draw_replay_marker(self, painter: QPainter, area: QRectF) -> None:
+        """
+        Mark the recorded time and highlight each available reading.
+
+        :param painter: Active widget painter.
+        :param area: Plot rectangle in widget pixels.
+        """
+        analysis, row = self._analysis, self._replay_index
+        x = self._marker_position(area)
+        if analysis is None or row is None or x is None:
+            return
+
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(self.palette().text().color(), 1, Qt.PenStyle.DashLine))
+        painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
+        low, high = self._value_range
+        painter.setPen(QPen(self.palette().base().color(), 1.5))
+        for index, column in enumerate(self._columns):
+            value = analysis.values[row, column]
+            if np.isfinite(value):
+                y = area.bottom() - (value - low) * area.height() / (high - low)
+                painter.setBrush(self._series_colour(index))
+                painter.drawEllipse(QPointF(x, y), 4, 4)
+
+    def _time_at(self, x: float, area: QRectF) -> float:
+        """
+        Convert a horizontal chart coordinate to simulation time.
+
+        :param x: Pointer position in widget pixels.
+        :param area: Plot rectangle in widget pixels.
+        :return: Simulation time at the pointer in seconds.
+        """
+        start, end = self._time_range
+        return start + (x - area.left()) * (end - start) / area.width()
 
     def _draw_axes(self, painter: QPainter, area: QRectF) -> None:
         """
@@ -148,7 +267,7 @@ class AnalysisChart(QWidget):
         )
         painter.restore()
 
-        # Draw a lengend for the plotted metrics
+        # Identify each metric by the colour of its recorded series.
         legend_x = area.left()
         for index, column in enumerate(self._columns):
             painter.setPen(self._series_colour(index))
@@ -242,7 +361,7 @@ class AnalysisChart(QWidget):
     @override
     def mousePressEvent(self, event: QMouseEvent) -> None:
         """
-        Begin panning when the primary mouse button is pressed inside the plot.
+        Track a primary-button gesture that starts inside the plot.
 
         :param event: Qt mouse press event.
         """
@@ -251,7 +370,7 @@ class AnalysisChart(QWidget):
             and self._analysis is not None
             and self._plot_area().contains(event.position())
         ):
-            self._drag_x = event.position().x()
+            self._press = event.position()
             QToolTip.hideText()
         else:
             event.ignore()
@@ -259,12 +378,21 @@ class AnalysisChart(QWidget):
     @override
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         """
-        End the current pan gesture.
+        Select a replay time on a click and finish a pan without seeking.
 
         :param event: Qt mouse release event.
         """
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._drag_x = None
+        if event.button() != Qt.MouseButton.LeftButton or self._press is None:
+            event.ignore()
+            return
+
+        area = self._plot_area()
+        distance = (event.position() - self._press).manhattanLength()
+        selecting = self._drag_x is None and distance < QApplication.startDragDistance()
+        self._press = None
+        self._drag_x = None
+        if selecting and area.contains(event.position()):
+            self.time_selected.emit(self._time_at(event.position().x(), area))
 
     @override
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
@@ -277,8 +405,16 @@ class AnalysisChart(QWidget):
         area = self._plot_area()
         x = event.position().x()
         start, end = self._time_range
-        if self._drag_x is not None:
-            # Drag the time series across the chart at the current zoom.
+        if self._press is not None:
+            # Small pointer movements are part of a click. Panning starts
+            # only after the platform's drag threshold has been crossed.
+            if self._drag_x is None:
+                distance = (event.position() - self._press).manhattanLength()
+                if distance < QApplication.startDragDistance():
+                    return
+
+                self._drag_x = self._press.x()
+
             shift = (self._drag_x - x) * (end - start) / area.width()
             self._drag_x = x
             self._set_range(start + shift, end - start)
@@ -290,7 +426,7 @@ class AnalysisChart(QWidget):
 
         # Hover reports the closest recorded snapshot, so the tooltip shows
         # measured values even where the line joins two observations.
-        time = start + (x - area.left()) * (end - start) / area.width()
+        time = self._time_at(x, area)
         after = min(len(analysis.times) - 1, analysis.times.searchsorted(time))
         before = max(0, after - 1)
         index = min(

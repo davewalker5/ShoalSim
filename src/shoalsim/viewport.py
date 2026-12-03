@@ -1,6 +1,7 @@
 """Aspect-preserving Qt painting for model snapshots."""
 
 from time import perf_counter
+from typing import override
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
@@ -46,12 +47,12 @@ class Viewport(QWidget):
 
     rate_changed = Signal()
 
-    def __init__(self, config: Configuration, snapshot: Snapshot) -> None:
+    def __init__(self, config: Configuration | None, snapshot: Snapshot | None) -> None:
         """
         Initialise the display.
 
-        :param config: Active domain settings.
-        :param snapshot: Initial model state.
+        :param config: Active domain settings, or None for an empty viewport.
+        :param snapshot: Initial model state, or None before a recording is loaded.
         """
         super().__init__()
         self.setMinimumSize(240, 180)
@@ -140,6 +141,7 @@ class Viewport(QWidget):
             (self.width() - width) / 2, (self.height() - height) / 2 - 8, width, height
         ), scale
 
+    @override
     def paintEvent(self, event: QPaintEvent) -> None:
         """
         Paint the domain, directional glyphs and scale.
@@ -148,6 +150,9 @@ class Viewport(QWidget):
         """
         painter = QPainter(self)
         painter.fillRect(event.rect(), BACKGROUND)
+        if self._config is None or self._snapshot is None:
+            return
+
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         domain, scale = self._domain_geometry()
         painter.setPen(QPen(BOUNDARY))
