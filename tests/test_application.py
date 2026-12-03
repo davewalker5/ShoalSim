@@ -31,6 +31,7 @@ from shoalsim.configuration import DEFAULTS, Configuration
 from shoalsim.preset import Preset, RecordingSettings
 from shoalsim.recording import Recorder, RunRecording
 from shoalsim.replay import PlaybackDirection
+from shoalsim.spatial import DEFAULT_GROUP_DISTANCE
 from shoalsim.state import Snapshot
 
 
@@ -698,4 +699,63 @@ def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -
         assert replay.direction == PlaybackDirection.PAUSED
         assert not replay._timer.isActive()
     finally:
+        window.close()
+
+
+def test_analysis_settings_preview_and_cancel(
+    application: QApplication, tmp_path: Path
+) -> None:
+    """
+    Preview both thresholds and restore the opening values on cancellation.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for a recording with a known fish separation.
+    """
+    config = replace(DEFAULTS, population=2)
+    separation = DEFAULT_GROUP_DISTANCE + 1.0
+    positions = np.array([[5.0, 5.0], [5.0 + separation, 5.0]])
+    headings = np.zeros(2)
+    recorder = Recorder(config, 10, Snapshot(positions, headings, 0))
+    recorder.capture(Snapshot(positions, headings, 10))
+    source = tmp_path / "settings.json"
+    source.write_bytes(b"".join(recorder.json_chunks()))
+
+    window = AnalysisWindow()
+    window.show()
+    try:
+        window._load(str(source))
+        _wait_for_analysis(application, window)
+        window._replay.seek(1)
+        sample = window._replay.sample
+        view = window._replay_view
+        window._tabs.setCurrentWidget(view)
+        view.grab()
+        assert view._group_outlines.isEmpty()
+
+        window._settings_button.click()
+        assert window._settings_dialog.isVisible()
+        window._group_distance.setValue(separation)
+        view.grab()
+        assert not view._group_outlines.isEmpty()
+        window._threshold.setValue(3.5)
+        window._threshold.setValue(4.0)
+        _wait_for_analysis(application, window)
+        assert window._analysis.encounter_distance == 4.0
+        assert window._replay.sample is sample
+
+        window._threshold.setValue(5.0)
+        window._settings_dialog.reject()
+        _wait_for_analysis(application, window)
+        view.grab()
+        assert view._group_outlines.isEmpty()
+        assert window._analysis.encounter_distance == 1.0
+        assert window._replay.sample is sample
+
+        window._settings_button.click()
+        window._group_distance.setValue(separation)
+        window._settings_dialog.accept()
+        window._settings_button.click()
+        assert window._group_distance.value() == separation
+    finally:
+        window._settings_dialog.reject()
         window.close()

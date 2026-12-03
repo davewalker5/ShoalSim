@@ -1,5 +1,6 @@
 """Aspect-preserving Qt painting for model snapshots."""
 
+from itertools import product
 from time import perf_counter
 from typing import override
 
@@ -8,13 +9,16 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
-from shoalsim.configuration import Configuration
+from shoalsim.configuration import Boundary, Configuration
+from shoalsim.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.state import Snapshot
 
 BACKGROUND = QColor("#10242e")
 DOMAIN = QColor("#163642")
 BOUNDARY = QColor("#52747e")
 FISH = QColor("#8ddacc")
+GROUP_OUTLINE = QColor("#c6e6df")
+GROUP_OUTLINE_PADDING = 2.0
 LABEL = QColor("#d2e8e8")
 VIEW_MARGIN = 16
 DISPLAY_RATES = (30, 60)
@@ -47,17 +51,28 @@ class Viewport(QWidget):
 
     rate_changed = Signal()
 
-    def __init__(self, config: Configuration | None, snapshot: Snapshot | None) -> None:
+    def __init__(
+        self,
+        config: Configuration | None,
+        snapshot: Snapshot | None,
+        *,
+        show_group_outlines: bool = False,
+    ) -> None:
         """
         Initialise the display.
 
         :param config: Active domain settings, or None for an empty viewport.
         :param snapshot: Initial model state, or None before a recording is loaded.
+        :param show_group_outlines: Draw spatial extent around multi-fish groups.
         """
         super().__init__()
         self.setMinimumSize(240, 180)
         self._config = config
         self._snapshot = snapshot
+        self._show_group_outlines = show_group_outlines
+        self._group_settings = SpatialGroupSettings()
+        self._group_outlines: QPainterPath | None = None
+        self._outline_domain = QRectF()
         self._running = False
         self._frame_count = 0
         self._rate_start = perf_counter()
@@ -105,10 +120,24 @@ class Viewport(QWidget):
             else:
                 self._timer.stop()
 
+        if snapshot is not self._snapshot or config != self._config:
+            self._group_outlines = None
+
         self._running = running
         self._config = config
         self._snapshot = snapshot
         if not running:
+            self.update()
+
+    def set_group_settings(self, settings: SpatialGroupSettings) -> None:
+        """
+        Redraw spatial outlines using the current snapshot.
+
+        :param settings: Analytical group identification settings.
+        """
+        if settings != self._group_settings:
+            self._group_settings = settings
+            self._group_outlines = None
             self.update()
 
     def _draw_scale(self, painter: QPainter, domain: QRectF, scale: float) -> None:
@@ -141,6 +170,70 @@ class Viewport(QWidget):
             (self.width() - width) / 2, (self.height() - height) / 2 - 8, width, height
         ), scale
 
+    def _build_group_outlines(
+        self, domain: QRectF, scale: float, glyph_size: float
+    ) -> QPainterPath:
+        """
+        Trace the extent of each multi-fish group in viewport coordinates.
+
+        :param domain: Arena rectangle in pixels.
+        :param scale: Pixels per body length.
+        :param glyph_size: Radius used to scale fish glyphs in pixels.
+        :return: Combined outlines, including periodic copies at visible edges.
+        """
+        groups = identify_groups(self._snapshot, self._config, self._group_settings)
+        periodic = self._config.boundary is Boundary.PERIODIC
+
+        # Overlapping discs join connected fish, even in pairs or straight
+        # chains. Extra clearance keeps the dotted outline outside the glyphs.
+        radius = max(groups.settings.group_distance * scale / 2, glyph_size)
+        radius += GROUP_OUTLINE_PADDING
+        visible_centres = domain.adjusted(-radius, -radius, radius, radius)
+        x_shifts = (-domain.width(), 0.0, domain.width()) if periodic else (0.0,)
+        y_shifts = (-domain.height(), 0.0, domain.height()) if periodic else (0.0,)
+        shifts = tuple(product(x_shifts, y_shifts))
+        outlines = QPainterPath()
+        for members in groups.components:
+            if len(members) < 2:
+                continue
+
+            extent = QPainterPath()
+            extent.setFillRule(Qt.FillRule.WindingFill)
+            for fish in members:
+                x, y = self._snapshot.positions[fish]
+                centre_x = domain.left() + x * scale
+                centre_y = domain.bottom() - y * scale
+
+                # Let the same outline continue on the opposite edge instead
+                # of drawing a bridge through the middle of the arena.
+                for shift_x, shift_y in shifts:
+                    centre = QPointF(centre_x + shift_x, centre_y + shift_y)
+                    if visible_centres.contains(centre):
+                        extent.addEllipse(centre, radius, radius)
+
+            outlines.addPath(extent.simplified())
+
+        return outlines
+
+    def _draw_group_outlines(
+        self, painter: QPainter, domain: QRectF, scale: float, glyph_size: float
+    ) -> None:
+        """
+        Draw dotted extents for the current frame and viewport size.
+
+        :param painter: Active painter clipped to the arena.
+        :param domain: Arena rectangle in pixels.
+        :param scale: Pixels per body length.
+        :param glyph_size: Radius used to scale fish glyphs in pixels.
+        """
+        if self._group_outlines is None or domain != self._outline_domain:
+            self._group_outlines = self._build_group_outlines(domain, scale, glyph_size)
+            self._outline_domain = domain
+
+        painter.setPen(QPen(GROUP_OUTLINE, 1.5, Qt.PenStyle.DotLine))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(self._group_outlines)
+
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
         """
@@ -160,9 +253,12 @@ class Viewport(QWidget):
         painter.drawRect(domain)
         painter.save()
         painter.setClipRect(domain)
+        glyph_size = max(2.5, min(8, scale))
+        if self._show_group_outlines:
+            self._draw_group_outlines(painter, domain, scale, glyph_size)
+
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(FISH)
-        glyph_size = max(2.5, min(8, scale))
         for (x, y), heading in zip(
             self._snapshot.positions, np.rad2deg(self._snapshot.headings)
         ):
