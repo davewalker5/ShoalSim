@@ -1,8 +1,6 @@
 """ShoalSim desktop window and application entry point."""
 
 import sys
-import tomllib
-from importlib.metadata import version
 from pathlib import Path
 from secrets import randbelow
 
@@ -50,6 +48,7 @@ from shoalsim.measurement import (
 from shoalsim.monitor import LiveMonitor
 from shoalsim.parameters import ParameterEditor
 from shoalsim.preset import MAX_INTERVAL, Preset, RecordingSettings
+from shoalsim.version import application_version
 from shoalsim.viewport import DISPLAY_RATES, Viewport
 
 ICON_SIZE = 48
@@ -58,20 +57,6 @@ SPLITTER_PREFERENCE = "simulation_settings_splitter"
 MEASUREMENT_INTERVAL_PREFERENCE = "measurement_interval"
 ENCOUNTER_DISTANCE_PREFERENCE = "encounter_distance"
 PLAYBACK_RATES = (0.25, 0.5, 1.0, 2.0, 4.0)
-
-
-def _application_version() -> str:
-    """
-    Read the project version from source or the installed distribution metadata.
-
-    :return: ShoalSim version declared by the project.
-    """
-    project_file = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    if project_file.is_file():
-        with project_file.open("rb") as stream:
-            return tomllib.load(stream)["project"]["version"]
-
-    return version("shoal-sim")
 
 
 def _application_icon() -> QIcon:
@@ -393,7 +378,7 @@ class MainWindow(QMainWindow):
         icon.setPixmap(self.windowIcon().pixmap(ICON_SIZE, ICON_SIZE))
         row.addWidget(icon)
 
-        title = QLabel(f"ShoalSim {_application_version()}")
+        title = QLabel(f"ShoalSim {application_version()}")
         font = title.font()
         font.setBold(True)
         font.setPointSizeF(font.pointSizeF() * 1.45)

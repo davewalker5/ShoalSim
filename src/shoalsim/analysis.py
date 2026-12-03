@@ -35,6 +35,11 @@ METRICS = (
     Metric("mean_speed", "Mean speed", "BL/s"),
     Metric("close_encounters", "Close encounters", "pairs"),
 )
+SAMPLE_HEADERS = (
+    "Simulation step",
+    "Simulation time (s)",
+    *(m.heading for m in METRICS),
+)
 
 
 @dataclass(frozen=True)
@@ -120,6 +125,8 @@ def analyse(
         if cancelled.is_set():
             raise CancelledError()
 
+        # Treat each snapshot as one observation. Use the original arena and
+        # model settings, and derive elapsed simulation time from the recorded step.
         measurement = measure(sample, recording.config, encounter_distance)
         times[index] = sample.step * recording.config.time_step
         values[index] = [getattr(measurement, metric.field) for metric in METRICS]
@@ -131,6 +138,8 @@ def analyse(
     if cancelled.is_set():
         raise CancelledError()
 
+    # Describe each metric across its available observations and count gaps
+    # separately so undefined readings do not contribute as zeroes.
     summaries = tuple(_summarise(column) for column in values.T)
     times.setflags(write=False)
     values.setflags(write=False)

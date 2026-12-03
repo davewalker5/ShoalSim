@@ -40,13 +40,19 @@ def _periodic_centre(coordinates: FloatArray) -> float | None:
     population = ordered.size
     split = np.arange(population)
     prefix = np.concatenate(([0.0], np.cumsum(ordered[:-1])))
-    # Each possible seam shifts the first entries by one full period.
-    # Prefix sums give the change in the first and second moments at each seam.
+
+    # Try each way of cutting the wraparound axis between successive fish.
+    # Unwrapping at each cut puts those fish on one line, where the ordinary
+    # mean minimises their mean squared distance to the centre. Running sums
+    # let us compare the spread for each cut without rebuilding the positions.
     means = ordered.mean() + split / population
     variances = (2 * prefix + split) / population - means**2
-    # The original second moment is common to every seam and cancels in comparisons.
+
+    # The original mean squared position is common to every cut, so only
+    # the terms that change are needed to rank the spreads.
     best = int(np.argmin(variances))
     tied = variances - variances[best] <= _PERIODIC_VARIANCE_TOLERANCE
+    # Equally compact arrangements leave no unique centre on this axis.
     if np.count_nonzero(tied) > 1:
         return None
 
@@ -63,16 +69,20 @@ def _centre_offsets(
     :param periodic_size: Arena extents in BL, or None for enclosed boundaries.
     :return: Centred offsets, or None if the periodic centre is ambiguous.
     """
+    # In an enclosed arena, the ordinary mean is the least-squares centre.
     if periodic_size is None:
         return positions - positions.mean(axis=0)
 
-    # Squared minimum-image distances separate into independent axis terms.
+    # Across wraparound boundaries, find the centre along each axis separately
+    # because squared distance is the sum of the squared offsets on those axes.
     fractions = positions / periodic_size
     centre_x = _periodic_centre(fractions[:, 0])
     centre_y = _periodic_centre(fractions[:, 1])
     if centre_x is None or centre_y is None:
         return None
 
+    # Use the shortest offset to the centre across each wraparound edge,
+    # then express those offsets in body lengths.
     offsets = fractions - np.array([centre_x, centre_y])
     return (offsets - np.rint(offsets)) * periodic_size
 
@@ -90,12 +100,18 @@ def _centre_metrics(
     if offsets is None:
         return None, None
 
+    # Radius of gyration measures spatial spread as the root mean square
+    # distance to the centre. A fish at the centre has no tangent, so it
+    # contributes zero to rotational order.
     radii = np.hypot(offsets[:, 0], offsets[:, 1])
     radius_of_gyration = float(np.sqrt(np.mean(radii**2)))
     off_centre = radii > _CENTRE_TOLERANCE
     if not np.any(off_centre):
         return None, radius_of_gyration
-    # The 2D cross product is the heading projected onto the CCW tangent.
+
+    # Project each heading onto its counterclockwise tangent. Opposite
+    # circulation directions cancel in the group average, whose magnitude
+    # measures how coherently the fish are circulating in either direction.
     cross = offsets[:, 0] * directions[:, 1] - offsets[:, 1] * directions[:, 0]
     contributions = np.divide(cross, radii, out=np.zeros_like(radii), where=off_centre)
     rotational_order = min(1.0, abs(float(contributions.mean())))
@@ -113,16 +129,23 @@ def _pair_metrics(
     :param encounter_distance: Strict upper bound for close encounters in BL.
     :return: Mean nearest-neighbour distance in BL and count of pairs.
     """
+    # A fish needs another fish to have a nearest neighbour or an encounter.
     if len(positions) < 2:
         return None, 0
 
     offsets = positions[:, None, :] - positions[None, :, :]
+
+    # In a wraparound arena, fish at opposite edges may be close neighbours.
     if periodic_size is not None:
         offsets -= periodic_size * np.rint(offsets / periodic_size)
 
     distances = np.hypot(offsets[..., 0], offsets[..., 1])
+
+    # A fish cannot be its own nearest neighbour or encounter partner.
     np.fill_diagonal(distances, np.inf)
-    # The matrix includes each distinct pair twice.
+
+    # Count each pair strictly inside the threshold once, regardless of
+    # which fish in the pair is considered first.
     encounters = int(np.count_nonzero(distances < encounter_distance)) // 2
     return float(distances.min(axis=1).mean()), encounters
 
@@ -166,13 +189,20 @@ def measure(
             snapshot.step, encounter_distance, None, None, None, None, None, 0
         )
 
+    # Use the same arena geometry for group spread and pair distances.
     periodic_size = arena_size if config.boundary is Boundary.PERIODIC else None
     directions = np.column_stack((np.cos(headings), np.sin(headings)))
+
+    # Aligned headings reinforce each other. Opposing headings cancel, making
+    # the length of the mean heading a measure of group-wide alignment.
     polarisation = min(1.0, float(np.linalg.norm(directions.mean(axis=0))))
     rotation, spread = _centre_metrics(
         _centre_offsets(positions, periodic_size), directions
     )
     spacing, encounters = _pair_metrics(positions, periodic_size, encounter_distance)
+
+    # Every fish swims at the configured speed, so that speed is also the
+    # population mean for this snapshot.
     return Measurements(
         snapshot.step,
         encounter_distance,

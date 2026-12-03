@@ -22,7 +22,22 @@ TICK_BUDGET_SECONDS = 0.012
 
 
 class Controller(QObject):
-    """Drive the model on the GUI thread with no queued physics backlog."""
+    """
+    Advance the model in fixed simulation steps on the Qt GUI thread.
+
+    A timer converts elapsed wall-clock time into simulation time at the
+    selected playback rate. Each callback advances the model directly, with
+    no worker or queue of pending steps. Live measurements and recording
+    capture happen at their respective step intervals during advancement.
+    The controller signals the GUI once after a batch that advanced the model.
+
+    Each callback can advance at most eight steps and checks a 12 ms
+    wall-clock budget after each step. A step already underway can finish
+    after that budget. Excess elapsed time is discarded so the GUI can
+    handle input and redraws between batches. Playback can therefore fall
+    behind the selected rate when the model is expensive to advance, while
+    each completed step still advances the same amount of simulation time.
+    """
 
     updated = Signal()
 
@@ -55,7 +70,7 @@ class Controller(QObject):
         return self._timer.isActive()
 
     def start(self) -> None:
-        """Start accumulating elapsed time for physics steps."""
+        """Start accumulating elapsed time for simulation steps."""
         if not self.running:
             self._last_tick = perf_counter()
             self._timer.start()
@@ -159,7 +174,7 @@ class Controller(QObject):
             )
 
     def _advance(self) -> None:
-        """Advance physics and capture any sample due at the new step."""
+        """Advance the simulation and capture any sample due at the new step."""
         snapshot = self.simulation.advance()
         if snapshot.step % self.measurement_interval == 0:
             self._sample_measurements()
@@ -169,7 +184,7 @@ class Controller(QObject):
 
     def set_playback(self, multiplier: float) -> None:
         """
-        Change wall-clock pacing without altering the fixed physics step.
+        Change wall-clock pacing without altering the fixed simulation step.
 
         :param multiplier: Positive simulated seconds per wall-clock second.
         :raises ValueError: The multiplier is outside the supported range.
@@ -185,6 +200,9 @@ class Controller(QObject):
         """Process due steps within a bounded budget and publish at most once."""
         now = perf_counter()
         time_step = self.simulation.config.time_step
+
+        # Give playback credit in simulated seconds. Cap it so a delayed
+        # callback cannot build up a backlog of steps to catch up on.
         self._credit = min(
             self._credit + (now - self._last_tick) * self._playback,
             time_step * MAX_STEPS_PER_TICK,
@@ -195,10 +213,15 @@ class Controller(QObject):
             self._advance()
             self._credit -= time_step
             advanced = True
-            # Drop expired whole steps of wall-clock credit to protect UI latency.
+
+            # When the callback has used its time budget, keep only the
+            # fraction of a step towards the next tick and give the GUI time
+            # to process input and redraw.
             if perf_counter() - now >= TICK_BUDGET_SECONDS:
                 self._credit %= time_step
                 break
 
+        # Refresh the GUI from the latest state once per batch. Measurements
+        # and recording still follow their own simulation-step intervals.
         if advanced:
             self.updated.emit()

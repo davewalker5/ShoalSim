@@ -3,6 +3,7 @@
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ SNAPSHOT_UNITS = {
     "heading": "counterclockwise radians from positive x",
 }
 DEFAULT_INTERVAL = 10
+
 # Bound both retained array data and per-snapshot overhead for small populations.
 MAX_SAMPLE_BYTES = 64 * 1024**2
 MAX_SNAPSHOTS = 100_000
@@ -30,6 +32,7 @@ class RunRecording:
     interval: int
     samples: tuple[Snapshot, ...]
     interrupted: bool
+    source_checksum: str = ""
 
     @classmethod
     def load(cls, path: Path) -> RunRecording:
@@ -41,7 +44,12 @@ class RunRecording:
         :raises OSError: Reading fails.
         :raises ValueError: The file is malformed or unsupported.
         """
-        data = json.loads(path.read_text(encoding="utf-8"))
+        # Identify the exact bytes that supplied these snapshots, even if the
+        # recording is edited or removed before the analysis is exported.
+        content = path.read_bytes()
+        data = json.loads(content.decode("utf-8"))
+        checksum = sha256(content).hexdigest()
+        del content
         if not isinstance(data, dict) or data.get("file_type") != FILE_TYPE:
             raise ValueError("A ShoalSim run recording is required.")
 
@@ -88,7 +96,7 @@ class RunRecording:
             _decode_snapshot(sample, index * interval, config.population)
             for index, sample in enumerate(samples)
         )
-        return cls(config, interval, snapshots, interrupted)
+        return cls(config, interval, snapshots, interrupted, checksum)
 
 
 def _decode_snapshot(sample: object, step: int, population: int) -> Snapshot:

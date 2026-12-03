@@ -111,6 +111,9 @@ class AnalysisChart(QWidget):
         """
         palette = self.palette()
         centre = Qt.AlignmentFlag.AlignCenter
+
+        # The time axis follows the visible interval, while the metric scale
+        # stays fixed as the reader zooms or pans.
         for tick in range(_TICK_COUNT):
             fraction = tick / (_TICK_COUNT - 1)
             x = area.left() + area.width() * fraction
@@ -145,6 +148,7 @@ class AnalysisChart(QWidget):
         )
         painter.restore()
 
+        # Draw a lengend for the plotted metrics
         legend_x = area.left()
         for index, column in enumerate(self._columns):
             painter.setPen(self._series_colour(index))
@@ -162,6 +166,9 @@ class AnalysisChart(QWidget):
         analysis = self._analysis
         start, end = self._time_range
         low, high = self._value_range
+
+        # Include the samples just outside the view so lines can reach its edges
+        # when the visible time range starts or ends between recorded samples.
         first = max(0, analysis.times.searchsorted(start) - 1)
         last = analysis.times.searchsorted(end, side="right") + 1
         x = area.left() + (analysis.times[first:last] - start) * (
@@ -175,7 +182,9 @@ class AnalysisChart(QWidget):
             y = area.bottom() - (values - low) * (area.height() / (high - low))
             painter.setPen(QPen(self._series_colour(index), 1.5))
             path = QPainterPath()
-            # Find contiguous finite segments, including isolated observations.
+
+            # Leave gaps where a metric is unavailable. A lone valid reading
+            # still represents a recorded observation and is drawn as a point.
             edges = np.flatnonzero(np.diff(available, prepend=False, append=False))
             for left, right in edges.reshape(-1, 2):
                 path.moveTo(x[left], y[left])
@@ -221,6 +230,10 @@ class AnalysisChart(QWidget):
         width = end - start
         fraction = (event.position().x() - area.left()) / area.width()
         interval = self._analysis.recording.interval
+
+        # The recording interval limits zoom because it sets the spacing between
+        # each observation. Keep the time under the pointer anchored where
+        # the recording bounds allow.
         minimum_span = interval * self._analysis.recording.config.time_step
         zoomed = max(minimum_span, width * 0.8 ** (steps / 120))
         self._set_range(start + fraction * (width - zoomed), zoomed)
@@ -265,6 +278,7 @@ class AnalysisChart(QWidget):
         x = event.position().x()
         start, end = self._time_range
         if self._drag_x is not None:
+            # Drag the time series across the chart at the current zoom.
             shift = (self._drag_x - x) * (end - start) / area.width()
             self._drag_x = x
             self._set_range(start + shift, end - start)
@@ -274,6 +288,8 @@ class AnalysisChart(QWidget):
             QToolTip.hideText()
             return
 
+        # Hover reports the closest recorded snapshot, so the tooltip shows
+        # measured values even where the line joins two observations.
         time = start + (x - area.left()) * (end - start) / area.width()
         after = min(len(analysis.times) - 1, analysis.times.searchsorted(time))
         before = max(0, after - 1)

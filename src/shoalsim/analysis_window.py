@@ -26,24 +26,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from shoalsim.analysis import METRICS, RunAnalysis, analyse, format_value
-from shoalsim.analysis_chart import AnalysisChart
-from shoalsim.configuration import MODEL_VERSION, NUMERIC_CONTROLS, Configuration
-from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
-from shoalsim.parameters import CHOICES, GROUPS
-from shoalsim.recording import SCHEMA_VERSION, RunRecording
-
-_SAMPLE_HEADERS = ("Step", "Simulation time (s)", *(m.heading for m in METRICS))
-_SUMMARY_HEADERS = (
-    "Metric",
-    "Valid",
-    "Unavailable",
-    "Minimum",
-    "Maximum",
-    "Mean",
-    "Median",
-    "SD",
+from shoalsim.analysis import (
+    METRICS,
+    SAMPLE_HEADERS,
+    RunAnalysis,
+    analyse,
+    format_value,
 )
+from shoalsim.analysis_chart import AnalysisChart
+from shoalsim.analysis_export import export_analysis
+from shoalsim.analysis_tables import (
+    SUMMARY_HEADERS,
+    metadata_rows,
+    settings_rows,
+    summary_rows,
+)
+from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
+from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
+from shoalsim.recording import RunRecording
 
 
 def _details_table(label: str) -> QTableWidget:
@@ -105,7 +105,7 @@ class _SampleTable(QAbstractTableModel):
         :param parent: Qt model index for a possible parent row.
         :return: Root column count.
         """
-        return 0 if parent.isValid() else len(_SAMPLE_HEADERS)
+        return 0 if parent.isValid() else len(SAMPLE_HEADERS)
 
     @override
     def headerData(
@@ -120,7 +120,7 @@ class _SampleTable(QAbstractTableModel):
         :return: Label for a horizontal display header.
         """
         if orientation == Qt.Orientation.Horizontal and role == Qt.DisplayRole:
-            return _SAMPLE_HEADERS[section]
+            return SAMPLE_HEADERS[section]
 
         return None
 
@@ -156,11 +156,17 @@ class AnalysisWindow(QMainWindow):
 
         :param parent: Optional window owner.
         """
+        # Give recording analysis its own window so it can be used alongside
+        # the live simulation.
         super().__init__(parent, Qt.WindowType.Window)
         self.setWindowTitle("ShoalSim — Analysis")
         self.resize(1060, 675)
         self._analysis: RunAnalysis | None = None
+
+        # Analysis runs in the background. The GUI checks for progress and
+        # results on its own timer so the window stays responsive.
         self._job: Future[RunAnalysis] | None = None
+        self._export_job: Future[None] | None = None
         self._cancelled = Event()
         self._progress_updates: SimpleQueue[int] = SimpleQueue()
         self._poller = QTimer(self)
@@ -171,8 +177,17 @@ class AnalysisWindow(QMainWindow):
         self._file_dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
         self._file_dialog.setNameFilter("Run recordings (*.json);;All files (*)")
         self._file_dialog.fileSelected.connect(self._load)
-        self._open = QPushButton("Open recording…")
+        self._open = QPushButton("Open Recording ...")
         self._open.clicked.connect(self._file_dialog.open)
+
+        self._export_dialog = QFileDialog(self, "Export analytical data")
+        self._export_dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        self._export_dialog.setNameFilter("Excel workbook (*.xlsx)")
+        self._export_dialog.setDefaultSuffix("xlsx")
+        self._export_dialog.fileSelected.connect(self._export)
+        self._export_button = QPushButton("Export")
+        self._export_button.setEnabled(False)
+        self._export_button.clicked.connect(self._choose_export_destination)
 
         self._threshold = QDoubleSpinBox()
         self._threshold.setRange(
@@ -181,6 +196,8 @@ class AnalysisWindow(QMainWindow):
         self._threshold.setDecimals(3)
         self._threshold.setSuffix(" BL")
         self._threshold.setValue(DEFAULT_ENCOUNTER_DISTANCE)
+
+        # Recalculate only after the threshold edit is committed.
         self._threshold.setKeyboardTracking(False)
         self._threshold.valueChanged.connect(self._recalculate)
 
@@ -199,12 +216,14 @@ class AnalysisWindow(QMainWindow):
         for index, metric in enumerate(METRICS):
             self._metric_choice.addItem(metric.heading, (index,))
 
+        # Both order measures use the same unitless scale, so they can be
+        # compared directly over simulation time.
         self._metric_choice.addItem("Polarisation and rotational order", (0, 1))
         self._metric_choice.setCurrentIndex(self._metric_choice.count() - 1)
         self._metric_choice.currentIndexChanged.connect(self._update_chart)
         self._reset_zoom = QPushButton("Reset View")
         self._reset_zoom.clicked.connect(self._chart.reset_range)
-        self._summary = QTableWidget(len(METRICS), len(_SUMMARY_HEADERS))
+        self._summary = QTableWidget(len(METRICS), len(SUMMARY_HEADERS))
         self._settings = _details_table("Setting")
         self._metadata = _details_table("Field")
         self._samples = _SampleTable(self)
@@ -219,12 +238,18 @@ class AnalysisWindow(QMainWindow):
         layout.setSpacing(4)
         controls = QHBoxLayout()
         controls.addWidget(self._open)
+        controls.addWidget(self._export_button)
         controls.addStretch()
+
+        # The encounter threshold applies to the recording across all views.
         label = QLabel("Encounter threshold")
         label.setBuddy(self._threshold)
         controls.addWidget(label)
         controls.addWidget(self._threshold)
         layout.addLayout(controls)
+
+        # The tabs show behavioural patterns, individual observations, run
+        # statistics and the settings and metadata needed to interpret them.
         tabs = self._tabs
         tabs.addTab(self._chart_tab(), "Time series")
 
@@ -235,17 +260,19 @@ class AnalysisWindow(QMainWindow):
         header = samples.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setStretchLastSection(True)
-        for column, heading in enumerate(_SAMPLE_HEADERS):
+        for column, heading in enumerate(SAMPLE_HEADERS):
             samples.setColumnWidth(
                 column, header.fontMetrics().horizontalAdvance(heading) + 24
             )
 
         tabs.addTab(samples, "Samples")
-        tabs.addTab(self._summary_tab(), "Summary statistics")
+        tabs.addTab(self._summary_tab(), "Summary Statistics")
         tabs.addTab(self._settings, "Simulation Settings")
         tabs.addTab(self._metadata, "Recording Metadata")
         layout.addWidget(tabs, 1)
 
+        # Keep progress and status visible so starting or finishing analysis
+        # leaves the tab area at the same size.
         activity = QHBoxLayout()
         activity.addWidget(self._status, 1)
         activity.addWidget(self._progress)
@@ -281,7 +308,7 @@ class AnalysisWindow(QMainWindow):
         """
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        self._summary.setHorizontalHeaderLabels(_SUMMARY_HEADERS)
+        self._summary.setHorizontalHeaderLabels(SUMMARY_HEADERS)
         self._summary.verticalHeader().hide()
         self._summary.setAlternatingRowColors(True)
         self._summary.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -306,6 +333,67 @@ class AnalysisWindow(QMainWindow):
         """
         self._start_job(Path(filename), None)
 
+    def _choose_export_destination(self) -> None:
+        """Suggest a workbook name based on the recording being analysed."""
+        if self._analysis is None:
+            return
+
+        source = self._analysis.source
+        self._export_dialog.setDirectory(str(source.parent))
+        self._export_dialog.selectFile(f"{source.stem}-analysis.xlsx")
+        self._export_dialog.open()
+
+    def _export(self, filename: str) -> None:
+        """
+        Save the displayed dataset while keeping the analysis window responsive.
+
+        :param filename: Workbook path selected in the save dialog.
+        """
+        if (
+            self._analysis is None
+            or self._job is not None
+            or self._export_job is not None
+        ):
+            return
+
+        # Keep the displayed recording and threshold tied to the dataset
+        # being exported until the workbook has been written.
+        self._open.setEnabled(False)
+        self._threshold.setEnabled(False)
+        self._export_button.setEnabled(False)
+        self._progress.setRange(0, 0)
+        self._status.setText("Exporting analytical data…")
+        executor = ThreadPoolExecutor(max_workers=1)
+        self._export_job = executor.submit(
+            export_analysis, self._analysis, Path(filename)
+        )
+        executor.shutdown(wait=False)
+        self._poller.start()
+
+    def _poll_export(self, job: Future[None]) -> None:
+        """
+        Show the export outcome and allow the same dataset to be exported again.
+
+        :param job: Background workbook write.
+        """
+        if not job.done():
+            return
+
+        self._export_job = None
+        self._poller.stop()
+        self._open.setEnabled(True)
+        self._threshold.setEnabled(True)
+        self._export_button.setEnabled(True)
+        self._progress.setRange(0, 100)
+        try:
+            job.result()
+        except (OSError, ValueError) as error:
+            self._progress.setValue(0)
+            self._status.setText(f"Could not export analytical data. {error}")
+        else:
+            self._progress.setValue(100)
+            self._status.setText("Analytical data exported.")
+
     def _recalculate(self) -> None:
         """Apply the edited threshold to the currently loaded recording."""
         if self._analysis is not None:
@@ -318,13 +406,14 @@ class AnalysisWindow(QMainWindow):
         :param source: Original recording path.
         :param recording: In-memory recording for recalculation, if available.
         """
-        if self._job is not None:
+        if self._job is not None or self._export_job is not None:
             return
 
         self._cancelled = Event()
         self._progress_updates = SimpleQueue()
         self._open.setEnabled(False)
         self._threshold.setEnabled(False)
+        self._export_button.setEnabled(False)
         self._cancel.setEnabled(True)
         self._progress.setRange(0, 0)
         self._status.setText(
@@ -349,7 +438,11 @@ class AnalysisWindow(QMainWindow):
         self._status.setText("Cancelling analysis…")
 
     def _poll(self) -> None:
-        """Update progress and publish only a completed, uncancelled dataset."""
+        """Update the status of the active analysis or export."""
+        if self._export_job is not None:
+            self._poll_export(self._export_job)
+            return
+
         while not self._progress_updates.empty():
             percent = self._progress_updates.get_nowait()
             if not self._cancelled.is_set():
@@ -381,6 +474,7 @@ class AnalysisWindow(QMainWindow):
             return
 
         self._progress.setValue(0)
+        self._export_button.setEnabled(self._analysis is not None)
         if self._analysis is not None:
             previous = self._threshold.blockSignals(True)
             self._threshold.setValue(self._analysis.encounter_distance)
@@ -396,22 +490,14 @@ class AnalysisWindow(QMainWindow):
         self._display_metadata(analysis)
         self._display_settings(analysis.recording.config)
         self._samples.display(analysis)
-        for row, (metric, summary) in enumerate(zip(METRICS, analysis.summaries)):
-            cells = (
-                metric.heading,
-                str(summary.valid),
-                str(summary.unavailable),
-                format_value(summary.minimum),
-                format_value(summary.maximum),
-                format_value(summary.mean),
-                format_value(summary.median),
-                format_value(summary.standard_deviation),
-            )
+        for row, cells in enumerate(summary_rows(analysis)):
             for column, value in enumerate(cells):
-                self._summary.setItem(row, column, QTableWidgetItem(value))
+                reading = value if isinstance(value, str) else format_value(value)
+                self._summary.setItem(row, column, QTableWidgetItem(reading))
 
         self._update_chart()
         self._tabs.setEnabled(True)
+        self._export_button.setEnabled(True)
 
     def _update_chart(self) -> None:
         """Plot the selected metric or compatible combination."""
@@ -424,38 +510,7 @@ class AnalysisWindow(QMainWindow):
 
         :param analysis: Successful recording analysis.
         """
-        recording = analysis.recording
-        config = recording.config
-        coverage = (
-            "Recording interrupted. Results cover the retained samples."
-            if recording.interrupted
-            else "Coverage ends at the last saved sample."
-        )
-        rows = (
-            ("Filename", analysis.source.name),
-            ("Population (fish)", str(config.population)),
-            ("Seed", str(config.seed)),
-            ("Timestep (s)", format_value(config.time_step)),
-            ("Sample interval (steps)", str(recording.interval)),
-            (
-                "Sample interval (s)",
-                format_value(recording.interval * config.time_step),
-            ),
-            (
-                "Recorded steps",
-                f"{recording.samples[0].step}–{recording.samples[-1].step}",
-            ),
-            (
-                "Recorded time (s)",
-                f"{format_value(analysis.times[0])}–{format_value(analysis.times[-1])}",
-            ),
-            ("Samples", f"{len(recording.samples):,}"),
-            ("Model version", str(MODEL_VERSION)),
-            ("Recording schema version", str(SCHEMA_VERSION)),
-            ("Metrics version", str(analysis.metric_version)),
-            ("Encounter threshold (BL)", format_value(analysis.encounter_distance)),
-            ("Coverage", coverage),
-        )
+        rows = metadata_rows(analysis)
         self._metadata.setRowCount(len(rows))
         for row, (label, value) in enumerate(rows):
             self._metadata.setItem(row, 0, QTableWidgetItem(label))
@@ -470,18 +525,11 @@ class AnalysisWindow(QMainWindow):
 
         :param config: Applied configuration stored in the recording.
         """
-        names = [name for _, group in GROUPS for name in group]
-        self._settings.setRowCount(len(names))
-        for row, name in enumerate(names):
-            value = getattr(config, name)
-            if name in CHOICES:
-                label = CHOICES[name][0]
-                reading = value.value
-            else:
-                label = NUMERIC_CONTROLS[name].label
-                reading = format_value(value)
-
+        rows = settings_rows(config)
+        self._settings.setRowCount(len(rows))
+        for row, (label, value) in enumerate(rows):
             self._settings.setItem(row, 0, QTableWidgetItem(label))
+            reading = value if isinstance(value, str) else format_value(value)
             self._settings.setItem(row, 1, QTableWidgetItem(reading))
 
         self._settings.resizeColumnToContents(0)
