@@ -44,6 +44,9 @@ from shoalsim.analysis_tables import (
 from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.recording import RunRecording
+from shoalsim.replay import ReplayController
+from shoalsim.replay_controls import ReplayControls
+from shoalsim.viewport import Viewport
 
 
 def _details_table(label: str) -> QTableWidget:
@@ -211,7 +214,13 @@ class AnalysisWindow(QMainWindow):
         self._cancel.clicked.connect(self._cancel_job)
         self._cancel.setEnabled(False)
 
+        self._replay = ReplayController(self)
+        self._replay_controls = ReplayControls(self._replay)
+        self._replay_view = Viewport(None, None)
         self._chart = AnalysisChart()
+        self._chart.time_selected.connect(self._replay.seek_time)
+        self._replay_readings = QLabel()
+        self._replay_readings.setWordWrap(True)
         self._metric_choice = QComboBox()
         for index, metric in enumerate(METRICS):
             self._metric_choice.addItem(metric.heading, (index,))
@@ -230,6 +239,8 @@ class AnalysisWindow(QMainWindow):
         self._tabs = QTabWidget()
         self._tabs.setEnabled(False)
         self._build_layout()
+        self._replay.changed.connect(self._sync_replay)
+        self._tabs.currentChanged.connect(self._sync_replay_view)
 
     def _build_layout(self) -> None:
         """Arrange recording controls above the chart, samples and statistics."""
@@ -266,10 +277,12 @@ class AnalysisWindow(QMainWindow):
             )
 
         tabs.addTab(samples, "Samples")
+        tabs.addTab(self._replay_view, "Replay")
         tabs.addTab(self._summary_tab(), "Summary Statistics")
         tabs.addTab(self._settings, "Simulation Settings")
         tabs.addTab(self._metadata, "Recording Metadata")
         layout.addWidget(tabs, 1)
+        layout.addWidget(self._replay_controls)
 
         # Keep progress and status visible so starting or finishing analysis
         # leaves the tab area at the same size.
@@ -294,8 +307,9 @@ class AnalysisWindow(QMainWindow):
         controls.addStretch()
         layout.addLayout(controls)
         layout.addWidget(self._chart, 1)
+        layout.addWidget(self._replay_readings)
         instructions = QLabel(
-            "Scroll to zoom · Drag to pan · Hover to inspect a sample"
+            "Click to seek · Scroll to zoom · Drag to pan · Hover to inspect a sample"
         )
         layout.addWidget(instructions)
         return tab
@@ -409,6 +423,9 @@ class AnalysisWindow(QMainWindow):
         if self._job is not None or self._export_job is not None:
             return
 
+        if recording is None:
+            self._replay.pause()
+
         self._cancelled = Event()
         self._progress_updates = SimpleQueue()
         self._open.setEnabled(False)
@@ -495,7 +512,12 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
-        self._update_chart()
+        self._chart.display(analysis, self._metric_choice.currentData())
+        if self._replay.recording is not analysis.recording:
+            self._replay.load(analysis.recording)
+        else:
+            self._sync_replay_chart()
+
         self._tabs.setEnabled(True)
         self._export_button.setEnabled(True)
 
@@ -503,6 +525,28 @@ class AnalysisWindow(QMainWindow):
         """Plot the selected metric or compatible combination."""
         if self._analysis is not None:
             self._chart.display(self._analysis, self._metric_choice.currentData())
+            self._sync_replay_chart()
+
+    def _sync_replay(self) -> None:
+        """Publish the same recorded sample to the chart and replay viewport."""
+        self._sync_replay_chart()
+        self._sync_replay_view()
+
+    def _sync_replay_chart(self) -> None:
+        """Update the marker and selected readings using the published analysis."""
+        self._chart.set_replay_position(self._replay.index)
+        self._replay_readings.setText(self._chart.replay_readings())
+
+    def _sync_replay_view(self) -> None:
+        """Present the current snapshot when the replay tab is selected."""
+        recording = self._replay.recording
+        sample = self._replay.sample
+        if (
+            self._tabs.currentWidget() is self._replay_view
+            and recording is not None
+            and sample is not None
+        ):
+            self._replay_view.display(recording.config, sample, running=False)
 
     def _display_metadata(self, analysis: RunAnalysis) -> None:
         """
@@ -544,4 +588,5 @@ class AnalysisWindow(QMainWindow):
         if self._job is not None:
             self._cancel_job()
 
+        self._replay.pause()
         super().closeEvent(event)
