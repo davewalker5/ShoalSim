@@ -120,35 +120,53 @@ def identify_groups(
     if type(snapshot.step) is not int or snapshot.step < 0:
         raise ValueError("The snapshot step must be a non-negative integer.")
 
+    # Link two fish directly when their separation is at or below the threshold.
+    # In a periodic arena, use the shortest separation across the wrapping edges.
+    # Each link works in both directions, and a fish cannot link to itself.
     periodic_size = arena_size if config.boundary is Boundary.PERIODIC else None
     connected = pair_distances(positions, periodic_size) <= settings.group_distance
     np.fill_diagonal(connected, False)
+
+    # Keep both directions available for the search, but report each direct
+    # pair only once. Fish in the same group may have no direct link.
     connections = tuple(
         (int(first), int(second))
         for first, second in np.argwhere(np.triu(connected, 1))
     )
 
+    # Start each component from the lowest-index fish still unassigned.
+    # This makes component IDs repeatable for the same snapshot and threshold.
     membership = [-1] * len(positions)
     components = []
     for fish in range(len(positions)):
         if membership[fish] != -1:
             continue
 
-        # A chain of neighbours can bridge two concentrations of fish, even
-        # when the fish at its ends are beyond each other's connection distance.
         component_id = len(components)
         membership[fish] = component_id
         pending = [fish]
         members = []
+
+        # Explore the direct neighbours of every fish reached from the starting
+        # fish. If A links to B and B links to C, exploring B brings C into the
+        # group even when A and C are too far apart to link directly. A few
+        # bridging fish can therefore join two otherwise distinct concentrations.
         while pending:
             member = pending.pop()
             members.append(member)
             for neighbour_index in np.flatnonzero(connected[member]):
                 neighbour = int(neighbour_index)
+
+                # Assign membership as soon as a fish is found. Several fish
+                # may link to that same neighbour, but its own links need to
+                # be explored only once.
                 if membership[neighbour] == -1:
                     membership[neighbour] = component_id
                     pending.append(neighbour)
 
+        # Once there are no more links to follow, the component is complete.
+        # A starting fish with no links is retained as a singleton. List the
+        # members in snapshot order regardless of the path the search took.
         components.append(tuple(sorted(members)))
 
     return SpatialGroups(
