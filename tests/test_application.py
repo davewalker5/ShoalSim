@@ -11,12 +11,14 @@ import numpy as np
 import pytest
 from openpyxl import load_workbook
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QWheelEvent
+from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QDialogButtonBox,
     QFileDialog,
+    QGroupBox,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -569,12 +571,15 @@ def _wait_for_analysis(application: QApplication, window: AnalysisWindow) -> Non
     pytest.fail("The run analysis did not finish.")
 
 
-def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -> None:
+def test_analysis_replay_navigation(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     Navigate between the recorded scene and measurements on a shared clock.
 
     :param application: Shared Qt application.
     :param tmp_path: Directory for a recording with known observation times.
+    :param monkeypatch: Fixture for bypassing the platform save picker.
     """
     config = replace(DEFAULTS, population=2, time_step=0.1)
     headings = np.zeros(2)
@@ -616,9 +621,40 @@ def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -
         assert not controls._pause.isEnabled()
         assert "Rotational order (unitless)  Unavailable" in chart.replay_readings()
 
+        export_view = window._view_export_button
+        assert not export_view.isVisible()
         tabs.setCurrentWidget(replay_view)
+        assert export_view.isVisible()
         assert replay_view._snapshot is replay.sample
-        assert not replay_view.grab().isNull()
+        expected_view = replay_view.grab().toImage()
+        replay_destination = tmp_path / "replay-view.png"
+        with monkeypatch.context() as picker:
+            picker.setattr(QFileDialog, "open", Mock())
+            reactivate = Mock()
+            picker.setattr(window, "activateWindow", reactivate)
+            export_view.click()
+            dialog = next(
+                child
+                for child in window.findChildren(QFileDialog)
+                if child.windowTitle() == "Export View"
+            )
+            dialog.reject()
+            application.processEvents()
+            reactivate.assert_called_once_with()
+            assert not replay_destination.exists()
+
+            export_view.click()
+            dialog = next(
+                child
+                for child in window.findChildren(QFileDialog)
+                if child.windowTitle() == "Export View" and child is not dialog
+            )
+            dialog.fileSelected.emit(str(replay_destination))
+            dialog.done(QDialog.DialogCode.Accepted)
+
+        exported_view = QImage(str(replay_destination), "PNG")
+        assert not exported_view.isNull()
+        assert exported_view.convertToFormat(expected_view.format()) == expected_view
         controls._play.click()
         now = 1.1
         replay.advance()
@@ -636,7 +672,12 @@ def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -
         chart.grab()
         assert chart._plot is plot
 
-        window._metric_choice.setCurrentIndex(3)
+        window._select_charts.click()
+        dialog = window._chart_selection
+        dialog._options[(3,)].click()
+        dialog.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok
+        ).click()
         assert chart._replay_index == 2
         assert replay.direction == PlaybackDirection.FORWARD
         area = chart._plot_area()
@@ -677,6 +718,18 @@ def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -
         zoomed = chart._time_range
         assert zoomed[1] - zoomed[0] < 3
         assert chart._marker_position(area) is not None
+
+        picker = Mock()
+        monkeypatch.setattr(window._chart_export_dialog, "open", picker)
+        window._chart_export_button.click()
+        picker.assert_called_once_with()
+        destination = tmp_path / "zoomed-replay.png"
+        expected = chart.grab().toImage()
+        window._chart_export_dialog.fileSelected.emit(str(destination))
+        exported = QImage(str(destination), "PNG")
+        assert not exported.isNull()
+        assert exported.convertToFormat(expected.format()) == expected
+        assert chart._time_range == zoomed
 
         start = centre.toPoint()
         finish = start + QPoint(80, 0)
@@ -835,6 +888,81 @@ def test_groups_and_population_follow_replay_and_settings(
         window.close()
 
 
+def test_group_charts_follow_replay_and_group_distance(
+    application: QApplication, tmp_path: Path
+) -> None:
+    """
+    Plot differing weights, unavailable readings and revised connectivity.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for a recording with changing group membership.
+    """
+    config = replace(DEFAULTS, population=6)
+    headings = np.array([0, 0, 0, 0, np.pi, np.pi])
+    initial = np.array([[5, 5], [6, 5], [20, 5], [21, 5], [22, 5], [35, 5]])
+    separated = np.column_stack((5 + np.arange(6) * 6, np.full(6, 5)))
+    recorder = Recorder(config, 10, Snapshot(initial, headings, 0))
+    recorder.capture(Snapshot(separated, headings, 10))
+    source = tmp_path / "group-charts.json"
+    source.write_bytes(b"".join(recorder.json_chunks()))
+
+    window = AnalysisWindow()
+    window.show()
+    try:
+        window._load(str(source))
+        _wait_for_analysis(application, window)
+        chart = window._chart
+        assert chart._columns == (0, 1)
+        dialog = window._chart_selection
+        window._select_charts.click()
+        assert dialog.isVisible()
+        assert {group.title() for group in dialog.findChildren(QGroupBox)} == {
+            "Whole-population behaviour",
+            "Population spatial structure",
+            "Aggregate group behaviour and comparisons",
+        }
+        default = dialog._options[(0, 1)]
+        number_of_groups = dialog._options[(6,)]
+        assert default.isChecked()
+        number_of_groups.click()
+        assert [box for box in dialog._options.values() if box.isChecked()] == [
+            number_of_groups
+        ]
+        assert chart._columns == (0, 1)
+        buttons = dialog.findChild(QDialogButtonBox)
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).click()
+        assert not dialog.isVisible()
+        assert chart._columns == (0, 1)
+
+        window._select_charts.click()
+        assert default.isChecked()
+        number_of_groups.click()
+        buttons.button(QDialogButtonBox.StandardButton.Ok).click()
+        assert not dialog.isVisible()
+        np.testing.assert_array_equal(chart._values[:, 0], [2, 0])
+        window._select_charts.click()
+        assert number_of_groups.isChecked()
+        dialog._options[(0, 11, 12)].click()
+        buttons.button(QDialogButtonBox.StandardButton.Ok).click()
+        np.testing.assert_allclose(chart._values[0], [1 / 3, 2 / 3, 3 / 5])
+        assert np.isnan(chart._values[1, 1:]).all()
+
+        area = chart._plot_area()
+        target = area.center().toPoint()
+        target.setX(int(area.right()) - 1)
+        QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=target)
+        assert window._replay.index == 1
+        assert chart.replay_readings().count("Unavailable") == 2
+        assert not chart.grab().isNull()
+
+        window._group_distance.setValue(6)
+        _wait_for_analysis(application, window)
+        assert window._replay.index == 1
+        np.testing.assert_allclose(chart._values[1], [1 / 3] * 3)
+    finally:
+        window.close()
+
+
 def test_export_dialog_applies_dataset_and_group_distance(
     application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -856,6 +984,7 @@ def test_export_dialog_applies_dataset_and_group_distance(
         window._load(str(source))
         _wait_for_analysis(application, window)
         window._group_distance.setValue(2.0)
+        _wait_for_analysis(application, window)
         destination_picker = Mock()
         monkeypatch.setattr(window._export_dialog, "open", destination_picker)
 

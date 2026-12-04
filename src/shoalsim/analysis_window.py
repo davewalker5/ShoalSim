@@ -6,11 +6,18 @@ from queue import SimpleQueue
 from threading import Event
 from typing import override
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QIODevice,
+    QModelIndex,
+    QSaveFile,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+)
+from PySide6.QtGui import QCloseEvent, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -20,6 +27,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QTableView,
@@ -45,6 +53,7 @@ from shoalsim.analysis_tables import (
     settings_rows,
     summary_rows,
 )
+from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
 from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
@@ -244,7 +253,7 @@ class AnalysisWindow(QMainWindow):
         self._threshold = _distance_control(DEFAULT_ENCOUNTER_DISTANCE)
         self._threshold.valueChanged.connect(self._recalculate)
         self._group_distance = _distance_control(DEFAULT_GROUP_DISTANCE)
-        self._group_distance.valueChanged.connect(self._sync_sample_tab)
+        self._group_distance.valueChanged.connect(self._apply_group_distance)
         self._original_distances = (
             self._threshold.value(),
             self._group_distance.value(),
@@ -264,7 +273,10 @@ class AnalysisWindow(QMainWindow):
         self._cancel.setEnabled(False)
 
         self._replay = ReplayController(self)
-        self._replay_controls = ReplayControls(self._replay)
+        self._view_export_button = QPushButton("Export View")
+        self._view_export_button.hide()
+        self._view_export_button.clicked.connect(self._export_replay_view)
+        self._replay_controls = ReplayControls(self._replay, self._view_export_button)
         self._replay_view = Viewport(None, None)
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -274,17 +286,20 @@ class AnalysisWindow(QMainWindow):
         self._chart.time_selected.connect(self._replay.seek_time)
         self._replay_readings = QLabel()
         self._replay_readings.setWordWrap(True)
-        self._metric_choice = QComboBox()
-        for index, metric in enumerate(METRICS):
-            self._metric_choice.addItem(metric.heading, (index,))
-
-        # Both order measures use the same unitless scale, so they can be
-        # compared directly over simulation time.
-        self._metric_choice.addItem("Polarisation and rotational order", (0, 1))
-        self._metric_choice.setCurrentIndex(self._metric_choice.count() - 1)
-        self._metric_choice.currentIndexChanged.connect(self._update_chart)
+        self._chart_columns = DEFAULT_CHART_COLUMNS
+        self._chart_selection = ChartSelectionDialog(self)
+        self._chart_selection.accepted.connect(self._apply_chart_selection)
+        self._select_charts = QPushButton("Select Charts")
+        self._select_charts.clicked.connect(self._open_chart_selection)
         self._reset_zoom = QPushButton("Reset View")
         self._reset_zoom.clicked.connect(self._chart.reset_range)
+        self._chart_export_dialog = QFileDialog(self, "Export Chart")
+        self._chart_export_dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        self._chart_export_dialog.setNameFilter("PNG image (*.png)")
+        self._chart_export_dialog.setDefaultSuffix("png")
+        self._chart_export_dialog.fileSelected.connect(self._export_chart)
+        self._chart_export_button = QPushButton("Export Chart")
+        self._chart_export_button.clicked.connect(self._choose_chart_destination)
         self._summary = QTableWidget(len(METRICS), len(SUMMARY_HEADERS))
         self._settings = _details_table("Setting")
         self._metadata = _details_table("Field")
@@ -294,6 +309,11 @@ class AnalysisWindow(QMainWindow):
         self._build_layout()
         self._replay.changed.connect(self._sync_replay)
         self._tabs.currentChanged.connect(self._sync_sample_tab)
+        self._tabs.currentChanged.connect(
+            lambda: self._view_export_button.setVisible(
+                self._tabs.currentWidget() is self._replay_view
+            )
+        )
 
     def _build_layout(self) -> None:
         """Arrange recording controls above the chart, samples and statistics."""
@@ -375,8 +395,28 @@ class AnalysisWindow(QMainWindow):
     def _restore_settings(self) -> None:
         """Reapply the settings from before the dialog was opened."""
         encounter_distance, group_distance = self._original_distances
-        self._threshold.setValue(encounter_distance)
-        self._group_distance.setValue(group_distance)
+        if (self._threshold.value(), self._group_distance.value()) == (
+            encounter_distance,
+            group_distance,
+        ):
+            return
+
+        with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
+            self._threshold.setValue(encounter_distance)
+            self._group_distance.setValue(group_distance)
+
+        self._apply_group_distance()
+
+    def _open_chart_selection(self) -> None:
+        """Open the dialog with the chart currently shown already checked."""
+        self._chart_selection.open_for(self._chart_columns)
+
+    def _apply_chart_selection(self) -> None:
+        """Plot the accepted selection and update its current replay readings."""
+        self._chart_columns = self._chart_selection.selected_columns
+        if self._analysis is not None:
+            self._chart.display(self._analysis, self._chart_columns)
+            self._sync_replay_chart()
 
     def _chart_tab(self) -> QWidget:
         """
@@ -387,8 +427,9 @@ class AnalysisWindow(QMainWindow):
         tab = QWidget()
         layout = QVBoxLayout(tab)
         controls = QHBoxLayout()
-        controls.addWidget(self._metric_choice)
+        controls.addWidget(self._select_charts)
         controls.addWidget(self._reset_zoom)
+        controls.addWidget(self._chart_export_button)
         controls.addStretch()
         layout.addLayout(controls)
         layout.addWidget(self._chart, 1)
@@ -398,6 +439,75 @@ class AnalysisWindow(QMainWindow):
         )
         layout.addWidget(instructions)
         return tab
+
+    def _choose_chart_destination(self) -> None:
+        """Suggest a PNG filename based on the displayed recording."""
+        if self._analysis is None:
+            return
+
+        source = self._analysis.source
+        self._chart_export_dialog.setDirectory(str(source.parent))
+        self._chart_export_dialog.selectFile(f"{source.stem}-chart.png")
+        self._chart_export_dialog.open()
+
+    def _export_chart(self, filename: str) -> None:
+        """
+        Save the displayed plot, including its view range and replay marker.
+
+        :param filename: Destination selected in the PNG save dialog.
+        """
+        self._save_view_png(self._chart.grab(), filename, "Export Chart")
+
+    def _export_replay_view(self) -> None:
+        """Capture the visible replay frame and prompt for its PNG destination."""
+        analysis, sample = self._analysis, self._replay.sample
+        if analysis is None or sample is None:
+            return
+
+        # Capture before opening the picker so playback can continue while
+        # the chosen frame and its overlays stay fixed for export.
+        image = self._replay_view.grab()
+        source = analysis.source
+        dialog = QFileDialog(
+            self, "Export View", str(source.parent), "PNG image (*.png)"
+        )
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("png")
+        dialog.selectFile(f"{source.stem}-step-{sample.step}.png")
+        dialog.fileSelected.connect(
+            lambda filename: self._save_view_png(image, filename, "Export View")
+        )
+        dialog.finished.connect(dialog.deleteLater)
+        dialog.finished.connect(self._restore_analysis_focus)
+        dialog.open()
+
+    def _restore_analysis_focus(self) -> None:
+        """Return focus after the native save dialog finishes closing."""
+        QTimer.singleShot(0, self, self._activate_analysis_window)
+
+    def _activate_analysis_window(self) -> None:
+        """Bring the Analysis window forward if it is still visible."""
+        if self.isVisible():
+            self.raise_()
+            self.activateWindow()
+
+    def _save_view_png(self, image: QPixmap, filename: str, title: str) -> None:
+        """
+        Write a captured view without leaving a partial image on failure.
+
+        :param image: Rendered chart or replay viewport.
+        :param filename: Destination selected in the PNG save dialog.
+        :param title: Export action shown in the error dialog.
+        """
+        destination = QSaveFile(filename)
+        if (
+            destination.open(QIODevice.OpenModeFlag.WriteOnly)
+            and image.save(destination, "PNG")
+            and destination.commit()
+        ):
+            return
+
+        QMessageBox.critical(self, title, f"Could not save the PNG to {filename}.")
 
     def _summary_tab(self) -> QWidget:
         """
@@ -515,8 +625,13 @@ class AnalysisWindow(QMainWindow):
             self._progress.setValue(100)
             self._status.setText("Analytical data exported.")
 
+    def _apply_group_distance(self) -> None:
+        """Preview spatial connectivity and refresh the group chart readings."""
+        self._sync_sample_tab()
+        self._recalculate()
+
     def _recalculate(self) -> None:
-        """Apply the edited threshold to the currently loaded recording."""
+        """Apply the edited distances to the currently loaded recording."""
         if self._analysis is None:
             return
 
@@ -560,6 +675,7 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._cancelled,
             self._progress_updates.put,
+            group_settings=SpatialGroupSettings(self._group_distance.value()),
         )
         executor.shutdown(wait=False)
         self._poller.start()
@@ -615,9 +731,14 @@ class AnalysisWindow(QMainWindow):
         self._progress.setValue(0)
         self._export_button.setEnabled(self._analysis is not None)
         if self._analysis is not None:
-            previous = self._threshold.blockSignals(True)
-            self._threshold.setValue(self._analysis.encounter_distance)
-            self._threshold.blockSignals(previous)
+            with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
+                self._threshold.setValue(self._analysis.encounter_distance)
+                if self._analysis.group_settings is not None:
+                    self._group_distance.setValue(
+                        self._analysis.group_settings.group_distance
+                    )
+
+            self._sync_sample_tab()
 
     def _display(self, analysis: RunAnalysis) -> None:
         """
@@ -634,7 +755,7 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
-        self._chart.display(analysis, self._metric_choice.currentData())
+        self._chart.display(analysis, self._chart_columns)
         if self._replay.recording is not analysis.recording:
             self._replay.load(analysis.recording)
         else:
@@ -642,12 +763,6 @@ class AnalysisWindow(QMainWindow):
 
         self._tabs.setEnabled(True)
         self._export_button.setEnabled(True)
-
-    def _update_chart(self) -> None:
-        """Plot the selected metric or compatible combination."""
-        if self._analysis is not None:
-            self._chart.display(self._analysis, self._metric_choice.currentData())
-            self._sync_replay_chart()
 
     def _sync_replay(self) -> None:
         """Publish the same recorded sample to the chart and replay viewport."""

@@ -8,8 +8,10 @@ from threading import Event
 
 import numpy as np
 
+from shoalsim.group_measurement import GroupAnalysis, WeightedMeans, measure_groups
 from shoalsim.measurement import METRIC_VERSION, measure
 from shoalsim.recording import RunRecording
+from shoalsim.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.state import FloatArray
 
 
@@ -34,6 +36,29 @@ METRICS = (
     Metric("radius_of_gyration", "Radius of gyration", "BL"),
     Metric("mean_speed", "Mean speed", "BL/s"),
     Metric("close_encounters", "Close encounters", "pairs"),
+)
+STRUCTURE_METRICS = (
+    Metric("group_count", "Number of groups", "groups"),
+    Metric("singleton_count", "Number of singletons", "fish"),
+    Metric("grouped_fraction", "Fraction of fish in groups", "unitless"),
+    Metric("largest_group_size", "Largest group size", "fish"),
+    Metric("mean_group_size", "Mean group size", "fish"),
+)
+AGGREGATE_METRICS = tuple(
+    (
+        Metric(metric.field, f"Group-weighted {metric.label.lower()}", metric.unit),
+        Metric(
+            metric.field, f"Individual-weighted {metric.label.lower()}", metric.unit
+        ),
+    )
+    if metric.field != "close_encounters"
+    else (Metric(metric.field, "Within-group close encounters", metric.unit),)
+    for metric in METRICS
+)
+CHART_METRICS = (
+    *METRICS,
+    *STRUCTURE_METRICS,
+    *(metric for pair in AGGREGATE_METRICS for metric in pair),
 )
 SAMPLE_HEADERS = (
     "Simulation step",
@@ -66,6 +91,26 @@ class RunAnalysis:
     values: FloatArray
     summaries: tuple[Summary, ...]
     metric_version: int = METRIC_VERSION
+    group_settings: SpatialGroupSettings | None = None
+    group_values: FloatArray | None = None
+
+
+def _group_readings(analysis: GroupAnalysis) -> list[float | int | None]:
+    """
+    Collect chart readings in structure and aggregate metric order.
+
+    :param analysis: Group measurements from one recorded sample.
+    :return: Spatial and aggregate readings, including undefined means.
+    """
+    readings = [getattr(analysis, metric.field) for metric in STRUCTURE_METRICS]
+    for metric in METRICS:
+        value = getattr(analysis.aggregate, metric.field)
+        if isinstance(value, WeightedMeans):
+            readings.extend((value.group_weighted, value.individual_weighted))
+        else:
+            readings.append(value)
+
+    return readings
 
 
 def _summarise(values: FloatArray) -> Summary:
@@ -97,6 +142,8 @@ def analyse(
     encounter_distance: float,
     cancelled: Event,
     progress: Callable[[int], None],
+    *,
+    group_settings: SpatialGroupSettings | None = None,
 ) -> RunAnalysis:
     """
     Measure all recorded samples with their original simulation configuration.
@@ -106,6 +153,7 @@ def analyse(
     :param encounter_distance: Strict encounter threshold in body lengths.
     :param cancelled: Cancellation request checked between snapshots.
     :param progress: Callback receiving percentage completion.
+    :param group_settings: Connectivity settings, or None for population metrics only.
     :return: Recorded times, measurements and summaries.
     :raises CancelledError: Cancellation was requested.
     :raises OSError: The recording could not be read.
@@ -120,6 +168,11 @@ def analyse(
     count = len(recording.samples)
     times = np.empty(count)
     values = np.empty((count, len(METRICS)))
+    group_values = (
+        np.empty((count, len(CHART_METRICS) - len(METRICS)))
+        if group_settings is not None
+        else None
+    )
     last_percent = -1
     for index, sample in enumerate(recording.samples):
         if cancelled.is_set():
@@ -130,6 +183,13 @@ def analyse(
         measurement = measure(sample, recording.config, encounter_distance)
         times[index] = sample.step * recording.config.time_step
         values[index] = [getattr(measurement, metric.field) for metric in METRICS]
+        if group_values is not None and group_settings is not None:
+            groups = identify_groups(sample, recording.config, group_settings)
+            measured = measure_groups(
+                sample, recording.config, groups, encounter_distance
+            )
+            group_values[index] = _group_readings(measured)
+
         percent = (index + 1) * 100 // count
         if percent != last_percent:
             progress(percent)
@@ -143,7 +203,19 @@ def analyse(
     summaries = tuple(_summarise(column) for column in values.T)
     times.setflags(write=False)
     values.setflags(write=False)
-    return RunAnalysis(source, recording, encounter_distance, times, values, summaries)
+    if group_values is not None:
+        group_values.setflags(write=False)
+
+    return RunAnalysis(
+        source,
+        recording,
+        encounter_distance,
+        times,
+        values,
+        summaries,
+        group_settings=group_settings,
+        group_values=group_values,
+    )
 
 
 def format_value(value: float | int | None) -> str:

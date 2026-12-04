@@ -17,9 +17,11 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QToolTip, QWidget
 
-from shoalsim.analysis import METRICS, RunAnalysis, format_value
+from shoalsim.analysis import CHART_METRICS, METRICS, RunAnalysis, format_value
+from shoalsim.state import FloatArray
 
 _TICK_COUNT = 5
+_LEGEND_HEIGHT = 32
 
 
 class AnalysisChart(QWidget):
@@ -34,6 +36,7 @@ class AnalysisChart(QWidget):
         self.setMouseTracking(True)
         self._analysis: RunAnalysis | None = None
         self._columns: tuple[int, ...] = ()
+        self._values: FloatArray = np.empty((0, 0))
         self._full_range = (0.0, 1.0)
         self._time_range = self._full_range
         self._value_range = (0.0, 1.0)
@@ -51,7 +54,17 @@ class AnalysisChart(QWidget):
 
         :param analysis: Recorded measurements.
         :param columns: Indices of compatible metric columns.
+        :raises ValueError: The requested metrics are unavailable or use mixed units.
         """
+        group_values = analysis.group_values
+        column_count = len(METRICS) if group_values is None else len(CHART_METRICS)
+        if not columns or min(columns) < 0 or max(columns) >= column_count:
+            raise ValueError("Select at least one available chart metric.")
+
+        units = {CHART_METRICS[column].unit for column in columns}
+        if len(units) != 1:
+            raise ValueError("Chart metrics must share a unit.")
+
         same_recording = (
             self._analysis is not None
             and self._analysis.recording is analysis.recording
@@ -61,9 +74,13 @@ class AnalysisChart(QWidget):
         first, last = float(analysis.times[0]), float(analysis.times[-1])
         padding = analysis.recording.config.time_step / 2 if first == last else 0.0
         self._full_range = (first - padding, last + padding)
-        values = analysis.values[:, columns]
-        valid = values[np.isfinite(values)]
-        if METRICS[columns[0]].unit == "unitless" or not valid.size:
+        values = analysis.values
+        if group_values is not None and max(columns) >= len(METRICS):
+            values = np.column_stack((values, group_values))
+
+        self._values = values[:, columns]
+        valid = self._values[np.isfinite(self._values)]
+        if CHART_METRICS[columns[0]].unit == "unitless" or not valid.size:
             self._value_range = (0.0, 1.0)
         else:
             low, high = float(valid.min()), float(valid.max())
@@ -96,10 +113,10 @@ class AnalysisChart(QWidget):
         if self._analysis is None or self._replay_index is None:
             return ""
 
-        values = self._analysis.values[self._replay_index]
+        values = self._values[self._replay_index]
         return " · ".join(
-            f"{METRICS[column].heading}  {format_value(values[column])}"
-            for column in self._columns
+            f"{CHART_METRICS[column].heading}  {format_value(value)}"
+            for column, value in zip(self._columns, values, strict=True)
         )
 
     def reset_range(self) -> None:
@@ -113,7 +130,11 @@ class AnalysisChart(QWidget):
 
         :return: Plot rectangle in widget pixels.
         """
-        return QRectF(self.rect()).adjusted(96, 32, -28, -58)
+        legend_height = _LEGEND_HEIGHT
+        if len(self._columns) > 1 and max(self._columns) >= len(METRICS):
+            legend_height += (len(self._columns) - 1) * self.fontMetrics().height()
+
+        return QRectF(self.rect()).adjusted(96, legend_height, -28, -58)
 
     def _series_colour(self, index: int) -> QColor:
         """
@@ -125,7 +146,20 @@ class AnalysisChart(QWidget):
         if index == 0:
             return self.palette().highlight().color()
 
+        if index == 2:
+            return self.palette().link().color()
+
         return self.palette().text().color()
+
+    def _series_pen(self, index: int) -> QPen:
+        """
+        Distinguish the third comparison series with a dashed line.
+
+        :param index: Position in the plot legend.
+        :return: Pen shared by the series and its legend swatch.
+        """
+        style = Qt.PenStyle.DashLine if index == 2 else Qt.PenStyle.SolidLine
+        return QPen(self._series_colour(index), 1.5, style)
 
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
@@ -203,8 +237,7 @@ class AnalysisChart(QWidget):
         painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
         low, high = self._value_range
         painter.setPen(QPen(self.palette().base().color(), 1.5))
-        for index, column in enumerate(self._columns):
-            value = analysis.values[row, column]
+        for index, value in enumerate(self._values[row]):
             if np.isfinite(value):
                 y = area.bottom() - (value - low) * area.height() / (high - low)
                 painter.setBrush(self._series_colour(index))
@@ -263,17 +296,26 @@ class AnalysisChart(QWidget):
         painter.translate(9, area.bottom())
         painter.rotate(-90)
         painter.drawText(
-            QRectF(0, 0, area.height(), 18), centre, METRICS[self._columns[0]].unit
+            QRectF(0, 0, area.height(), 18),
+            centre,
+            CHART_METRICS[self._columns[0]].unit,
         )
         painter.restore()
 
-        # Identify each metric by the colour of its recorded series.
-        legend_x = area.left()
+        # Stack comparison labels vertically to fit long metric names.
+        legend_x, legend_y = area.left(), 20
+        stacked = area.top() > _LEGEND_HEIGHT
         for index, column in enumerate(self._columns):
-            painter.setPen(self._series_colour(index))
-            label = METRICS[column].label
-            painter.drawText(QPointF(legend_x, 20), label)
-            legend_x += painter.fontMetrics().horizontalAdvance(label) + 20
+            label = CHART_METRICS[column].label
+            painter.setPen(self._series_pen(index))
+            painter.drawLine(
+                QPointF(legend_x, legend_y - 4), QPointF(legend_x + 16, legend_y - 4)
+            )
+            painter.drawText(QPointF(legend_x + 22, legend_y), label)
+            if stacked:
+                legend_y += painter.fontMetrics().height()
+            else:
+                legend_x += painter.fontMetrics().horizontalAdvance(label) + 34
 
     def _draw_series(self, painter: QPainter, area: QRectF) -> None:
         """
@@ -295,11 +337,10 @@ class AnalysisChart(QWidget):
         )
         painter.setClipRect(area.adjusted(-1, -1, 1, 1))
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        for index, column in enumerate(self._columns):
-            values = analysis.values[first:last, column]
+        for index, values in enumerate(self._values[first:last].T):
             available = np.isfinite(values)
             y = area.bottom() - (values - low) * (area.height() / (high - low))
-            painter.setPen(QPen(self._series_colour(index), 1.5))
+            painter.setPen(self._series_pen(index))
             path = QPainterPath()
 
             # Leave gaps where a metric is unavailable. A lone valid reading
@@ -434,9 +475,9 @@ class AnalysisChart(QWidget):
         )
         step = analysis.recording.samples[index].step
         lines = [f"Step {step} · {format_value(analysis.times[index])} s"]
-        for column in self._columns:
-            metric = METRICS[column]
-            reading = format_value(analysis.values[index, column])
+        for column, value in zip(self._columns, self._values[index], strict=True):
+            metric = CHART_METRICS[column]
+            reading = format_value(value)
             lines.append(f"{metric.heading}  {reading}")
 
         QToolTip.showText(event.globalPosition().toPoint(), "\n".join(lines), self)
