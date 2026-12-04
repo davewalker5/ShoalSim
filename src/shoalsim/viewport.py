@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Boundary, Configuration
 from shoalsim.spatial import SpatialGroups
+from shoalsim.spatial import group_label as group_label
 from shoalsim.state import Snapshot
 
 BACKGROUND = QColor("#10242e")
@@ -32,16 +33,6 @@ def group_colour(component_id: int) -> QColor:
     :return: Bright colour distinguishable against the replay domain.
     """
     return QColor.fromHsv((component_id * GROUP_HUE_STEP) % 360, 135, 255)
-
-
-def group_label(component_id: int) -> str:
-    """
-    Format the sample-local component ID for display.
-
-    :param component_id: Zero-based component ID, including singleton slots.
-    :return: One-based group label.
-    """
-    return f"G{component_id + 1}"
 
 
 def _fish_glyph() -> QPainterPath:

@@ -70,6 +70,15 @@ class GroupAnalysis:
         """
         return len(self.groups)
 
+    @property
+    def grouped_count(self) -> int:
+        """
+        Count fish belonging to groups of at least two.
+
+        :return: Population size excluding singleton components.
+        """
+        return self.population_size - self.singleton_count
+
 
 def _weighted_means(groups: tuple[GroupMeasurement, ...], field: str) -> WeightedMeans:
     """

@@ -9,6 +9,7 @@ from typing import override
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -37,7 +38,7 @@ from shoalsim.analysis import (
     format_value,
 )
 from shoalsim.analysis_chart import AnalysisChart
-from shoalsim.analysis_export import export_analysis
+from shoalsim.analysis_export import DATASET_LABELS, ExportDataset, export_analysis
 from shoalsim.analysis_tables import (
     SUMMARY_HEADERS,
     metadata_rows,
@@ -219,9 +220,26 @@ class AnalysisWindow(QMainWindow):
         self._export_dialog.setNameFilter("Excel workbook (*.xlsx)")
         self._export_dialog.setDefaultSuffix("xlsx")
         self._export_dialog.fileSelected.connect(self._export)
+        self._export_options = QDialog(self)
+        self._export_options.setWindowTitle("Select export datasets")
+        options_layout = QVBoxLayout(self._export_options)
+        self._export_datasets = {
+            dataset: QCheckBox(label) for dataset, label in DATASET_LABELS
+        }
+        self._export_options_buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        for checkbox in self._export_datasets.values():
+            options_layout.addWidget(checkbox)
+            checkbox.toggled.connect(self._update_export_selection)
+
+        options_layout.addWidget(self._export_options_buttons)
+        self._export_options_buttons.accepted.connect(self._export_options.accept)
+        self._export_options_buttons.rejected.connect(self._export_options.reject)
+        self._export_options.accepted.connect(self._choose_export_destination)
         self._export_button = QPushButton("Export")
         self._export_button.setEnabled(False)
-        self._export_button.clicked.connect(self._choose_export_destination)
+        self._export_button.clicked.connect(self._choose_export_datasets)
 
         self._threshold = _distance_control(DEFAULT_ENCOUNTER_DISTANCE)
         self._threshold.valueChanged.connect(self._recalculate)
@@ -414,6 +432,22 @@ class AnalysisWindow(QMainWindow):
         """
         self._start_job(Path(filename), None)
 
+    def _choose_export_datasets(self) -> None:
+        """Offer all analytical datasets when starting a workbook export."""
+        for checkbox in self._export_datasets.values():
+            checkbox.setChecked(True)
+
+        self._export_options.open()
+
+    def _update_export_selection(self) -> None:
+        """Require an analytical dataset before choosing a workbook destination."""
+        proceed = self._export_options_buttons.button(
+            QDialogButtonBox.StandardButton.Ok
+        )
+        proceed.setEnabled(
+            any(checkbox.isChecked() for checkbox in self._export_datasets.values())
+        )
+
     def _choose_export_destination(self) -> None:
         """Suggest a workbook name based on the recording being analysed."""
         if self._analysis is None:
@@ -444,9 +478,15 @@ class AnalysisWindow(QMainWindow):
         self._export_button.setEnabled(False)
         self._progress.setRange(0, 0)
         self._status.setText("Exporting analytical data…")
+        datasets = ExportDataset(0)
+        for dataset, checkbox in self._export_datasets.items():
+            if checkbox.isChecked():
+                datasets |= dataset
+
+        group_settings = SpatialGroupSettings(self._group_distance.value())
         executor = ThreadPoolExecutor(max_workers=1)
         self._export_job = executor.submit(
-            export_analysis, self._analysis, Path(filename)
+            export_analysis, self._analysis, Path(filename), datasets, group_settings
         )
         executor.shutdown(wait=False)
         self._poller.start()

@@ -9,11 +9,13 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
+from openpyxl import load_workbook
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QDialogButtonBox,
     QFileDialog,
     QLabel,
     QLineEdit,
@@ -25,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from shoalsim import controller
+from shoalsim.analysis_export import ExportDataset
 from shoalsim.analysis_window import AnalysisWindow
 from shoalsim.application import MainWindow
 from shoalsim.configuration import DEFAULTS, Configuration
@@ -475,9 +478,9 @@ def test_run_analysis_workspace(application: QApplication, tmp_path: Path) -> No
 
         assert main_window.controller.running
         assert tabs.isEnabled()
-        assert tabs.tabText(tabs.indexOf(analysis._settings)) == "Simulation Settings"
+        assert tabs.tabText(tabs.indexOf(analysis._settings)) == "Settings"
         metadata = analysis._metadata
-        assert tabs.tabText(tabs.indexOf(metadata)) == "Recording Metadata"
+        assert tabs.tabText(tabs.indexOf(metadata)) == "Metadata"
         metadata_rows = {
             metadata.item(row, 0).text(): row for row in range(metadata.rowCount())
         }
@@ -828,5 +831,66 @@ def test_groups_and_population_follow_replay_and_settings(
         assert population_tab._comparison.item(5, 1).text() == "1"
         assert population_tab._comparison.item(5, 4).text() == "1"
         assert window._replay.index == 1
+    finally:
+        window.close()
+
+
+def test_export_dialog_applies_dataset_and_group_distance(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Export selected datasets through the window with the replay group distance.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for the recording and exported workbook.
+    :param monkeypatch: Fixture for bypassing the platform save picker.
+    """
+    config = replace(DEFAULTS, population=2)
+    initial = Snapshot(np.array([[1.0, 1.0], [3.0, 1.0]]), np.zeros(2), 0)
+    recorder = Recorder(config, 1, initial)
+    source = tmp_path / "replay.json"
+    source.write_bytes(b"".join(recorder.json_chunks()))
+    window = AnalysisWindow()
+    window.show()
+    try:
+        window._load(str(source))
+        _wait_for_analysis(application, window)
+        window._group_distance.setValue(2.0)
+        destination_picker = Mock()
+        monkeypatch.setattr(window._export_dialog, "open", destination_picker)
+
+        window._export_button.click()
+        assert window._export_options.isVisible()
+        checkboxes = window._export_datasets
+        assert all(checkbox.isChecked() for checkbox in checkboxes.values())
+        proceed = window._export_options_buttons.button(
+            QDialogButtonBox.StandardButton.Ok
+        )
+        for checkbox in checkboxes.values():
+            checkbox.setChecked(False)
+
+        assert not proceed.isEnabled()
+        destination_picker.assert_not_called()
+        checkboxes[ExportDataset.GROUPS].setChecked(True)
+        assert proceed.isEnabled()
+        proceed.click()
+        destination_picker.assert_called_once_with()
+        destination = tmp_path / "export.xlsx"
+        window._export_dialog.fileSelected.emit(str(destination))
+        for _ in range(200):
+            if window._export_job is None:
+                break
+
+            QTest.qWait(10)
+            application.processEvents()
+
+        assert window._status.text() == "Analytical data exported."
+        workbook = load_workbook(destination, read_only=True)
+        try:
+            assert workbook.sheetnames == ["Groups", "Settings", "Metadata"]
+            assert workbook["Groups"]["D2"].value == "G1"
+            assert dict(workbook["Metadata"].values)["Group distance (BL)"] == 2
+        finally:
+            workbook.close()
     finally:
         window.close()

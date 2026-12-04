@@ -12,8 +12,9 @@ from PySide6.QtWidgets import (
 
 from shoalsim.analysis import METRICS, format_value
 from shoalsim.group_measurement import GroupAnalysis
+from shoalsim.spatial import group_label
 from shoalsim.state import FloatArray
-from shoalsim.viewport import group_colour, group_label
+from shoalsim.viewport import group_colour
 
 
 def _measurement_table(headings: tuple[str, ...]) -> QTableWidget:

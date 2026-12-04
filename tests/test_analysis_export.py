@@ -2,18 +2,24 @@
 
 from dataclasses import replace
 from hashlib import sha256
+from itertools import combinations
 from pathlib import Path
 from threading import Event
 
+import numpy as np
 import pytest
 from openpyxl import load_workbook
 from xlsxwriter.exceptions import FileCreateError
 
 from shoalsim import analysis_export
-from shoalsim.analysis import RunAnalysis, analyse
+from shoalsim.analysis import METRICS, RunAnalysis, analyse
+from shoalsim.analysis_export import ExportDataset
 from shoalsim.configuration import DEFAULTS
+from shoalsim.group_measurement import measure_groups
 from shoalsim.model import Simulation
 from shoalsim.recording import Recorder
+from shoalsim.spatial import SpatialGroupSettings, group_label, identify_groups
+from shoalsim.state import Snapshot
 
 
 @pytest.fixture
@@ -49,9 +55,9 @@ def test_export_workbook_contents(run_analysis: RunAnalysis, tmp_path: Path) -> 
     try:
         assert workbook.sheetnames == [
             "Samples",
-            "Summary Statistics",
-            "Simulation Settings",
-            "Recording Metadata",
+            "Summary",
+            "Settings",
+            "Metadata",
         ]
         headers, initial, later = workbook["Samples"].values
         assert headers == (
@@ -63,16 +69,18 @@ def test_export_workbook_contents(run_analysis: RunAnalysis, tmp_path: Path) -> 
             "Radius of gyration (BL)",
             "Mean speed (BL/s)",
             "Close encounters (pairs)",
+            "Sample index",
         )
         assert initial[:2] == (0, 0)
         assert later[:2] == (2, pytest.approx(0.2))
+        assert (initial[-1], later[-1]) == (1, 2)
 
         # A lone fish has no nearest neighbour and forms no encounter pairs.
         assert initial[4] is None
         assert type(initial[7]) is int
         assert initial[7] == 0
 
-        headers, *rows = workbook["Summary Statistics"].values
+        headers, *rows = workbook["Summary"].values
         assert headers == (
             "Metric",
             "Valid",
@@ -95,13 +103,13 @@ def test_export_workbook_contents(run_analysis: RunAnalysis, tmp_path: Path) -> 
         )
         assert statistics["Close encounters (pairs)"] == (2, 0, 0, 0, 0, 0, 0)
 
-        headers, *rows = workbook["Simulation Settings"].values
+        headers, *rows = workbook["Settings"].values
         assert headers == ("Setting", "Value")
         settings = dict(rows)
         assert settings["Fish"] == 1
         assert settings["Seed"] == 91
 
-        headers, *rows = workbook["Recording Metadata"].values
+        headers, *rows = workbook["Metadata"].values
         assert headers == ("Field", "Value")
         metadata = dict(rows)
         assert metadata["Filename"] == run_analysis.source.name
@@ -129,12 +137,19 @@ def test_failed_export_preserves_files_and_can_be_retried(
     existing_workbook = destination.read_bytes()
     source_bytes = run_analysis.source.read_bytes()
 
-    def fail_write(analysis: RunAnalysis, path: Path) -> None:
+    def fail_write(
+        analysis: RunAnalysis,
+        path: Path,
+        datasets: analysis_export.ExportDataset,
+        group_settings: analysis_export.SpatialGroupSettings,
+    ) -> None:
         """
         Simulate a workbook write that fails after producing partial output.
 
         :param analysis: Completed recording analysis.
         :param path: Temporary workbook path.
+        :param datasets: Selected analytical datasets.
+        :param group_settings: Group connectivity settings.
         :raises FileCreateError: Simulated write failure.
         """
         assert analysis is run_analysis
@@ -158,3 +173,173 @@ def test_failed_export_preserves_files_and_can_be_retried(
         workbook.close()
 
     assert run_analysis.source.read_bytes() == source_bytes
+
+
+@pytest.fixture
+def grouped_analysis(tmp_path: Path) -> RunAnalysis:
+    """
+    Analyse a run spanning full grouping, isolation and periodic groups.
+
+    :param tmp_path: Directory for the source recording.
+    :return: Deterministic analysis with changing group sizes and membership.
+    """
+    config = replace(DEFAULTS, population=6, width=100, time_step=0.1)
+    positions = (
+        (99.5, 0.5, 20, 20, 20, 50),
+        (20, 30, 40, 50, 60, 70),
+        (20, 20, 21, 21, 22, 22),
+        (20, 21, 40, 41, 60, 61),
+    )
+    samples = [
+        Snapshot(
+            np.column_stack((x, np.ones(6))),
+            np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]),
+            step,
+        )
+        for step, x in enumerate(positions)
+    ]
+    recorder = Recorder(config, 1, samples[0])
+    for sample in samples[1:]:
+        recorder.capture(sample)
+
+    source = tmp_path / "groups.json"
+    source.write_bytes(b"".join(recorder.json_chunks()))
+    return analyse(source, None, 1.5, Event(), lambda _: None)
+
+
+def test_dataset_selections(run_analysis: RunAnalysis, tmp_path: Path) -> None:
+    """
+    Verify every non-empty selection and reject an export with no datasets.
+
+    :param run_analysis: Source analysis for all selection combinations.
+    :param tmp_path: Directory for the exported workbooks.
+    """
+    destination = tmp_path / "selected.xlsx"
+    expected_sheets = {
+        ExportDataset.WHOLE_POPULATION: ["Samples", "Summary"],
+        ExportDataset.GROUPS: ["Groups"],
+        ExportDataset.GROUP_AGGREGATES: ["Spatial Structure", "Group Aggregates"],
+    }
+    with pytest.raises(ValueError, match="at least one"):
+        analysis_export.export_analysis(run_analysis, destination, ExportDataset(0))
+
+    assert not destination.exists()
+    for count in range(1, len(expected_sheets) + 1):
+        for selection in combinations(expected_sheets, count):
+            datasets = ExportDataset(0)
+            sheets = []
+            for dataset in selection:
+                datasets |= dataset
+                sheets.extend(expected_sheets[dataset])
+
+            analysis_export.export_analysis(run_analysis, destination, datasets)
+            workbook = load_workbook(destination, read_only=True)
+            try:
+                assert workbook.sheetnames == [*sheets, "Settings", "Metadata"]
+                if ExportDataset.GROUPS in selection:
+                    assert len(list(workbook["Groups"].values)) == 1
+            finally:
+                workbook.close()
+
+
+def test_group_export_matches_replay_measurements(
+    grouped_analysis: RunAnalysis, tmp_path: Path
+) -> None:
+    """
+    Relate exported group rows to replay measurements across the complete run.
+
+    :param grouped_analysis: Analysis with changing connectivity across samples.
+    :param tmp_path: Directory for the exported workbook.
+    """
+    destination = tmp_path / "groups.xlsx"
+    settings = SpatialGroupSettings(1.0)
+    analysis_export.export_analysis(
+        grouped_analysis,
+        destination,
+        ExportDataset.WHOLE_POPULATION
+        | ExportDataset.GROUPS
+        | ExportDataset.GROUP_AGGREGATES,
+        settings,
+    )
+    workbook = load_workbook(destination, read_only=True)
+    try:
+        headings, *groups = workbook["Groups"].values
+        assert headings[3] == "Sample-local Group ID"
+        _, *population = workbook["Samples"].values
+        _, *structure = workbook["Spatial Structure"].values
+        _, *aggregates = workbook["Group Aggregates"].values
+        assert len(population) == len(structure) == len(aggregates) == 4
+        assert [row[4:7] for row in structure] == [
+            (2, 1, 5),
+            (0, 6, 0),
+            (1, 0, 6),
+            (3, 0, 6),
+        ]
+        assert structure[0][7] == pytest.approx(5 / 6)
+        assert structure[1][7:] == (0, None, 0)
+        assert aggregates[1][3:] == (None,) * 10 + (0,)
+        assert groups[1][6] is None  # Coincident fish have no defined rotation.
+        assert workbook["Spatial Structure"]["H2"].number_format == "0.0%"
+
+        config = grouped_analysis.recording.config
+        for index, sample in enumerate(grouped_analysis.recording.samples, start=1):
+            step, time, *_, sample_index = population[index - 1]
+            keys = (sample_index, step, time)
+            assert keys == (index, sample.step, pytest.approx(sample.step * 0.1))
+            assert structure[index - 1][:3] == aggregates[index - 1][:3] == keys
+            connectivity = identify_groups(sample, config, settings)
+            measured = measure_groups(sample, config, connectivity, 1.5)
+            sample_groups = [row for row in groups if row[:3] == keys]
+            assert len(sample_groups) == measured.group_count
+            assert sum(row[4] for row in sample_groups) == measured.grouped_count
+            for row, group in zip(sample_groups, measured.groups, strict=True):
+                assert row[3:5] == (group_label(group.component_id), group.size)
+                for value, metric in zip(row[5:], METRICS, strict=True):
+                    expected = getattr(group.behaviour, metric.field)
+                    if expected is None:
+                        assert value is None
+                    else:
+                        assert value == pytest.approx(expected, rel=1e-14)
+
+            aggregate = aggregates[index - 1]
+            for column, metric in enumerate(METRICS[:-1]):
+                means = getattr(measured.aggregate, metric.field)
+                assert aggregate[3 + column * 2] == pytest.approx(means.group_weighted)
+                assert aggregate[4 + column * 2] == pytest.approx(
+                    means.individual_weighted
+                )
+
+            assert aggregate[-1] == sum(row[-1] for row in sample_groups)
+
+        metadata = dict(workbook["Metadata"].values)
+        assert metadata["Group distance (BL)"] == 1
+        assert metadata["Group identity scope"] == "Sample-local"
+        assert metadata["Export schema version"] == 2
+        assert "Individual group measurements" in metadata["Exported datasets"]
+    finally:
+        workbook.close()
+
+
+def test_group_row_limit_preserves_destination(
+    grouped_analysis: RunAnalysis, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Reject a group sheet that would exceed capacity during streaming.
+
+    :param grouped_analysis: Analysis with multiple groups in one sample.
+    :param tmp_path: Directory for the existing workbook.
+    :param monkeypatch: Fixture for simulating the XLSX row limit.
+    """
+    destination = tmp_path / "groups.xlsx"
+    datasets = ExportDataset.GROUPS
+    settings = SpatialGroupSettings(1.0)
+    analysis_export.export_analysis(grouped_analysis, destination, datasets, settings)
+    original = destination.read_bytes()
+    monkeypatch.setattr(analysis_export, "_MAX_SAMPLE_ROWS", 4)
+    with pytest.raises(ValueError, match="Groups dataset exceeds"):
+        analysis_export.export_analysis(
+            grouped_analysis, destination, datasets, settings
+        )
+
+    assert destination.read_bytes() == original
+    assert set(tmp_path.iterdir()) == {destination, grouped_analysis.source}
