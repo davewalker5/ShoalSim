@@ -6,7 +6,15 @@ from queue import SimpleQueue
 from threading import Event
 from typing import override
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSignalBlocker, Qt, QTimer
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QIODevice,
+    QModelIndex,
+    QSaveFile,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+)
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -19,6 +27,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QTableView,
@@ -281,6 +290,13 @@ class AnalysisWindow(QMainWindow):
         self._select_charts.clicked.connect(self._open_chart_selection)
         self._reset_zoom = QPushButton("Reset View")
         self._reset_zoom.clicked.connect(self._chart.reset_range)
+        self._chart_export_dialog = QFileDialog(self, "Export Chart")
+        self._chart_export_dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        self._chart_export_dialog.setNameFilter("PNG image (*.png)")
+        self._chart_export_dialog.setDefaultSuffix("png")
+        self._chart_export_dialog.fileSelected.connect(self._export_chart)
+        self._chart_export_button = QPushButton("Export Chart")
+        self._chart_export_button.clicked.connect(self._choose_chart_destination)
         self._summary = QTableWidget(len(METRICS), len(SUMMARY_HEADERS))
         self._settings = _details_table("Setting")
         self._metadata = _details_table("Field")
@@ -405,6 +421,7 @@ class AnalysisWindow(QMainWindow):
         controls = QHBoxLayout()
         controls.addWidget(self._select_charts)
         controls.addWidget(self._reset_zoom)
+        controls.addWidget(self._chart_export_button)
         controls.addStretch()
         layout.addLayout(controls)
         layout.addWidget(self._chart, 1)
@@ -414,6 +431,34 @@ class AnalysisWindow(QMainWindow):
         )
         layout.addWidget(instructions)
         return tab
+
+    def _choose_chart_destination(self) -> None:
+        """Suggest a PNG filename based on the displayed recording."""
+        if self._analysis is None:
+            return
+
+        source = self._analysis.source
+        self._chart_export_dialog.setDirectory(str(source.parent))
+        self._chart_export_dialog.selectFile(f"{source.stem}-chart.png")
+        self._chart_export_dialog.open()
+
+    def _export_chart(self, filename: str) -> None:
+        """
+        Save the displayed plot, including its view range and replay marker.
+
+        :param filename: Destination selected in the PNG save dialog.
+        """
+        destination = QSaveFile(filename)
+        if (
+            destination.open(QIODevice.OpenModeFlag.WriteOnly)
+            and self._chart.grab().save(destination, "PNG")
+            and destination.commit()
+        ):
+            return
+
+        QMessageBox.critical(
+            self, "Export Chart", f"Could not save the chart to {filename}."
+        )
 
     def _summary_tab(self) -> QWidget:
         """

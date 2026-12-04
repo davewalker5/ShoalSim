@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from openpyxl import load_workbook
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QWheelEvent
+from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -570,12 +570,15 @@ def _wait_for_analysis(application: QApplication, window: AnalysisWindow) -> Non
     pytest.fail("The run analysis did not finish.")
 
 
-def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -> None:
+def test_analysis_replay_navigation(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     Navigate between the recorded scene and measurements on a shared clock.
 
     :param application: Shared Qt application.
     :param tmp_path: Directory for a recording with known observation times.
+    :param monkeypatch: Fixture for bypassing the platform save picker.
     """
     config = replace(DEFAULTS, population=2, time_step=0.1)
     headings = np.zeros(2)
@@ -683,6 +686,18 @@ def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -
         zoomed = chart._time_range
         assert zoomed[1] - zoomed[0] < 3
         assert chart._marker_position(area) is not None
+
+        picker = Mock()
+        monkeypatch.setattr(window._chart_export_dialog, "open", picker)
+        window._chart_export_button.click()
+        picker.assert_called_once_with()
+        destination = tmp_path / "zoomed-replay.png"
+        expected = chart.grab().toImage()
+        window._chart_export_dialog.fileSelected.emit(str(destination))
+        exported = QImage(str(destination), "PNG")
+        assert not exported.isNull()
+        assert exported.convertToFormat(expected.format()) == expected
+        assert chart._time_range == zoomed
 
         start = centre.toPoint()
         finish = start + QPoint(80, 0)
