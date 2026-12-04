@@ -15,6 +15,7 @@ from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QDialogButtonBox,
     QFileDialog,
     QGroupBox,
@@ -620,9 +621,40 @@ def test_analysis_replay_navigation(
         assert not controls._pause.isEnabled()
         assert "Rotational order (unitless)  Unavailable" in chart.replay_readings()
 
+        export_view = window._view_export_button
+        assert not export_view.isVisible()
         tabs.setCurrentWidget(replay_view)
+        assert export_view.isVisible()
         assert replay_view._snapshot is replay.sample
-        assert not replay_view.grab().isNull()
+        expected_view = replay_view.grab().toImage()
+        replay_destination = tmp_path / "replay-view.png"
+        with monkeypatch.context() as picker:
+            picker.setattr(QFileDialog, "open", Mock())
+            reactivate = Mock()
+            picker.setattr(window, "activateWindow", reactivate)
+            export_view.click()
+            dialog = next(
+                child
+                for child in window.findChildren(QFileDialog)
+                if child.windowTitle() == "Export View"
+            )
+            dialog.reject()
+            application.processEvents()
+            reactivate.assert_called_once_with()
+            assert not replay_destination.exists()
+
+            export_view.click()
+            dialog = next(
+                child
+                for child in window.findChildren(QFileDialog)
+                if child.windowTitle() == "Export View" and child is not dialog
+            )
+            dialog.fileSelected.emit(str(replay_destination))
+            dialog.done(QDialog.DialogCode.Accepted)
+
+        exported_view = QImage(str(replay_destination), "PNG")
+        assert not exported_view.isNull()
+        assert exported_view.convertToFormat(expected_view.format()) == expected_view
         controls._play.click()
         now = 1.1
         replay.advance()

@@ -15,7 +15,7 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -273,7 +273,10 @@ class AnalysisWindow(QMainWindow):
         self._cancel.setEnabled(False)
 
         self._replay = ReplayController(self)
-        self._replay_controls = ReplayControls(self._replay)
+        self._view_export_button = QPushButton("Export View")
+        self._view_export_button.hide()
+        self._view_export_button.clicked.connect(self._export_replay_view)
+        self._replay_controls = ReplayControls(self._replay, self._view_export_button)
         self._replay_view = Viewport(None, None)
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -306,6 +309,11 @@ class AnalysisWindow(QMainWindow):
         self._build_layout()
         self._replay.changed.connect(self._sync_replay)
         self._tabs.currentChanged.connect(self._sync_sample_tab)
+        self._tabs.currentChanged.connect(
+            lambda: self._view_export_button.setVisible(
+                self._tabs.currentWidget() is self._replay_view
+            )
+        )
 
     def _build_layout(self) -> None:
         """Arrange recording controls above the chart, samples and statistics."""
@@ -448,17 +456,58 @@ class AnalysisWindow(QMainWindow):
 
         :param filename: Destination selected in the PNG save dialog.
         """
+        self._save_view_png(self._chart.grab(), filename, "Export Chart")
+
+    def _export_replay_view(self) -> None:
+        """Capture the visible replay frame and prompt for its PNG destination."""
+        analysis, sample = self._analysis, self._replay.sample
+        if analysis is None or sample is None:
+            return
+
+        # Capture before opening the picker so playback can continue while
+        # the chosen frame and its overlays stay fixed for export.
+        image = self._replay_view.grab()
+        source = analysis.source
+        dialog = QFileDialog(
+            self, "Export View", str(source.parent), "PNG image (*.png)"
+        )
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("png")
+        dialog.selectFile(f"{source.stem}-step-{sample.step}.png")
+        dialog.fileSelected.connect(
+            lambda filename: self._save_view_png(image, filename, "Export View")
+        )
+        dialog.finished.connect(dialog.deleteLater)
+        dialog.finished.connect(self._restore_analysis_focus)
+        dialog.open()
+
+    def _restore_analysis_focus(self) -> None:
+        """Return focus after the native save dialog finishes closing."""
+        QTimer.singleShot(0, self, self._activate_analysis_window)
+
+    def _activate_analysis_window(self) -> None:
+        """Bring the Analysis window forward if it is still visible."""
+        if self.isVisible():
+            self.raise_()
+            self.activateWindow()
+
+    def _save_view_png(self, image: QPixmap, filename: str, title: str) -> None:
+        """
+        Write a captured view without leaving a partial image on failure.
+
+        :param image: Rendered chart or replay viewport.
+        :param filename: Destination selected in the PNG save dialog.
+        :param title: Export action shown in the error dialog.
+        """
         destination = QSaveFile(filename)
         if (
             destination.open(QIODevice.OpenModeFlag.WriteOnly)
-            and self._chart.grab().save(destination, "PNG")
+            and image.save(destination, "PNG")
             and destination.commit()
         ):
             return
 
-        QMessageBox.critical(
-            self, "Export Chart", f"Could not save the chart to {filename}."
-        )
+        QMessageBox.critical(self, title, f"Could not save the PNG to {filename}.")
 
     def _summary_tab(self) -> QWidget:
         """

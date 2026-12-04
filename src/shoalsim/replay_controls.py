@@ -88,11 +88,14 @@ class _TransportButton(QToolButton):
 class ReplayControls(QWidget):
     """Expose the same playback commands from every analysis tab."""
 
-    def __init__(self, replay: ReplayController) -> None:
+    def __init__(
+        self, replay: ReplayController, view_action: QWidget | None = None
+    ) -> None:
         """
         Lay out the transport commands and recorded sample scrubber.
 
         :param replay: Shared source of playback state.
+        :param view_action: Optional replay-tab action beside the speed selector.
         """
         super().__init__()
         self._replay = replay
@@ -147,6 +150,9 @@ class ReplayControls(QWidget):
         speed_label.setBuddy(self._speed)
         buttons.addWidget(speed_label)
         buttons.addWidget(self._speed)
+        if view_action is not None:
+            buttons.addWidget(view_action)
+
         layout.addLayout(buttons)
         layout.addWidget(self._scrubber)
         layout.addWidget(self._position)
