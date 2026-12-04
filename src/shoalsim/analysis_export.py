@@ -92,7 +92,7 @@ def _write_workbook(analysis: RunAnalysis, path: Path) -> None:
             ]
             samples.write_row(row, 0, (sample.step, float(time), *values))
 
-        summary = workbook.add_worksheet("Summary Statistics")
+        summary = workbook.add_worksheet("Summary")
         rows = list(summary_rows(analysis))
         summary.set_column(0, 0, max(len(str(row[0])) for row in rows) + 2)
         summary.set_column(1, len(SUMMARY_HEADERS) - 1, 15)
@@ -100,14 +100,14 @@ def _write_workbook(analysis: RunAnalysis, path: Path) -> None:
         for row, cells in enumerate(rows, start=1):
             summary.write_row(row, 0, cells)
 
-        settings = workbook.add_worksheet("Simulation Settings")
+        settings = workbook.add_worksheet("Settings")
         settings.set_column(0, 0, 30)
         settings.set_column(1, 1, 20)
         settings.write_row(0, 0, ("Setting", "Value"), heading)
         for row, cells in enumerate(settings_rows(analysis.recording.config), start=1):
             settings.write_row(row, 0, cells)
 
-        metadata = workbook.add_worksheet("Recording Metadata")
+        metadata = workbook.add_worksheet("Metadata")
         metadata.set_column(0, 0, 31)
         metadata.set_column(1, 1, 72)
         metadata.write_row(0, 0, ("Field", "Value"), heading)

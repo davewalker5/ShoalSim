@@ -45,11 +45,19 @@ from shoalsim.analysis_tables import (
     summary_rows,
 )
 from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
+from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.recording import RunRecording
 from shoalsim.replay import ReplayController
 from shoalsim.replay_controls import ReplayControls
-from shoalsim.spatial import DEFAULT_GROUP_DISTANCE, SpatialGroupSettings
+from shoalsim.spatial import (
+    DEFAULT_GROUP_DISTANCE,
+    SpatialGroups,
+    SpatialGroupSettings,
+    identify_groups,
+)
+from shoalsim.spatial_structure_tab import GroupsTab, PopulationTab
+from shoalsim.state import Snapshot
 from shoalsim.viewport import Viewport
 
 
@@ -218,7 +226,7 @@ class AnalysisWindow(QMainWindow):
         self._threshold = _distance_control(DEFAULT_ENCOUNTER_DISTANCE)
         self._threshold.valueChanged.connect(self._recalculate)
         self._group_distance = _distance_control(DEFAULT_GROUP_DISTANCE)
-        self._group_distance.valueChanged.connect(self._apply_group_distance)
+        self._group_distance.valueChanged.connect(self._sync_sample_tab)
         self._original_distances = (
             self._threshold.value(),
             self._group_distance.value(),
@@ -239,7 +247,11 @@ class AnalysisWindow(QMainWindow):
 
         self._replay = ReplayController(self)
         self._replay_controls = ReplayControls(self._replay)
-        self._replay_view = Viewport(None, None, show_group_outlines=True)
+        self._replay_view = Viewport(None, None)
+        self._groups_tab = GroupsTab()
+        self._population_tab = PopulationTab()
+        self._group_sample: Snapshot | None = None
+        self._spatial_groups: SpatialGroups | None = None
         self._chart = AnalysisChart()
         self._chart.time_selected.connect(self._replay.seek_time)
         self._replay_readings = QLabel()
@@ -263,7 +275,7 @@ class AnalysisWindow(QMainWindow):
         self._tabs.setEnabled(False)
         self._build_layout()
         self._replay.changed.connect(self._sync_replay)
-        self._tabs.currentChanged.connect(self._sync_replay_view)
+        self._tabs.currentChanged.connect(self._sync_sample_tab)
 
     def _build_layout(self) -> None:
         """Arrange recording controls above the chart, samples and statistics."""
@@ -281,7 +293,7 @@ class AnalysisWindow(QMainWindow):
         # The tabs show behavioural patterns, individual observations, run
         # statistics and the settings and metadata needed to interpret them.
         tabs = self._tabs
-        tabs.addTab(self._chart_tab(), "Time series")
+        tabs.addTab(self._chart_tab(), "Charts")
 
         samples = QTableView()
         samples.setModel(self._samples)
@@ -297,9 +309,11 @@ class AnalysisWindow(QMainWindow):
 
         tabs.addTab(samples, "Samples")
         tabs.addTab(self._replay_view, "Replay")
-        tabs.addTab(self._summary_tab(), "Summary Statistics")
-        tabs.addTab(self._settings, "Simulation Settings")
-        tabs.addTab(self._metadata, "Recording Metadata")
+        tabs.addTab(self._groups_tab, "Groups")
+        tabs.addTab(self._population_tab, "Population")
+        tabs.addTab(self._summary_tab(), "Summary")
+        tabs.addTab(self._settings, "Settings")
+        tabs.addTab(self._metadata, "Metadata")
         layout.addWidget(tabs, 1)
         layout.addWidget(self._replay_controls)
 
@@ -345,14 +359,6 @@ class AnalysisWindow(QMainWindow):
         encounter_distance, group_distance = self._original_distances
         self._threshold.setValue(encounter_distance)
         self._group_distance.setValue(group_distance)
-
-    def _apply_group_distance(self, distance: float) -> None:
-        """
-        Update the group outlines at the current replay position.
-
-        :param distance: Inclusive spatial connection threshold in BL.
-        """
-        self._replay_view.set_group_settings(SpatialGroupSettings(distance))
 
     def _chart_tab(self) -> QWidget:
         """
@@ -592,7 +598,7 @@ class AnalysisWindow(QMainWindow):
         if self._replay.recording is not analysis.recording:
             self._replay.load(analysis.recording)
         else:
-            self._sync_replay_chart()
+            self._sync_replay()
 
         self._tabs.setEnabled(True)
         self._export_button.setEnabled(True)
@@ -606,23 +612,47 @@ class AnalysisWindow(QMainWindow):
     def _sync_replay(self) -> None:
         """Publish the same recorded sample to the chart and replay viewport."""
         self._sync_replay_chart()
-        self._sync_replay_view()
+        self._sync_sample_tab()
 
     def _sync_replay_chart(self) -> None:
         """Update the marker and selected readings using the published analysis."""
         self._chart.set_replay_position(self._replay.index)
         self._replay_readings.setText(self._chart.replay_readings())
 
-    def _sync_replay_view(self) -> None:
-        """Present the current snapshot when the replay tab is selected."""
-        recording = self._replay.recording
+    def _sync_sample_tab(self) -> None:
+        """Present the selected sample with shared connectivity in either group view."""
+        tab = self._tabs.currentWidget()
+        if tab not in (self._replay_view, self._groups_tab, self._population_tab):
+            return
+
+        analysis = self._analysis
         sample = self._replay.sample
+        index = self._replay.index
+        if analysis is None or sample is None or index is None:
+            return
+
+        config = analysis.recording.config
+        settings = SpatialGroupSettings(self._group_distance.value())
+        groups = self._spatial_groups
         if (
-            self._tabs.currentWidget() is self._replay_view
-            and recording is not None
-            and sample is not None
+            groups is None
+            or sample is not self._group_sample
+            or settings != groups.settings
         ):
-            self._replay_view.display(recording.config, sample, running=False)
+            groups = identify_groups(sample, config, settings)
+            self._group_sample = sample
+            self._spatial_groups = groups
+
+        if tab is self._replay_view:
+            self._replay_view.display(config, sample, running=False, groups=groups)
+        else:
+            structure = measure_groups(
+                sample, config, groups, analysis.encounter_distance
+            )
+            if tab is self._groups_tab:
+                self._groups_tab.display(structure)
+            else:
+                self._population_tab.display(structure, analysis.values[index])
 
     def _display_metadata(self, analysis: RunAnalysis) -> None:
         """
