@@ -218,7 +218,7 @@ def test_dataset_selections(run_analysis: RunAnalysis, tmp_path: Path) -> None:
     expected_sheets = {
         ExportDataset.WHOLE_POPULATION: ["Samples", "Summary"],
         ExportDataset.GROUPS: ["Groups"],
-        ExportDataset.GROUP_AGGREGATES: ["Spatial Structure", "Group Aggregates"],
+        ExportDataset.GROUP_AGGREGATES: ["Spatial Structure", "Population"],
     }
     with pytest.raises(ValueError, match="at least one"):
         analysis_export.export_analysis(run_analysis, destination, ExportDataset(0))
@@ -267,7 +267,7 @@ def test_group_export_matches_replay_measurements(
         assert headings[3] == "Sample-local Group ID"
         _, *population = workbook["Samples"].values
         _, *structure = workbook["Spatial Structure"].values
-        _, *aggregates = workbook["Group Aggregates"].values
+        _, *aggregates = workbook["Population"].values
         assert len(population) == len(structure) == len(aggregates) == 4
         assert [row[4:7] for row in structure] == [
             (2, 1, 5),
