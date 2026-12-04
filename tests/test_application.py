@@ -835,6 +835,53 @@ def test_groups_and_population_follow_replay_and_settings(
         window.close()
 
 
+def test_group_charts_follow_replay_and_group_distance(
+    application: QApplication, tmp_path: Path
+) -> None:
+    """
+    Plot differing weights, unavailable readings and revised connectivity.
+
+    :param application: Shared Qt application.
+    :param tmp_path: Directory for a recording with changing group membership.
+    """
+    config = replace(DEFAULTS, population=6)
+    headings = np.array([0, 0, 0, 0, np.pi, np.pi])
+    initial = np.array([[5, 5], [6, 5], [20, 5], [21, 5], [22, 5], [35, 5]])
+    separated = np.column_stack((5 + np.arange(6) * 6, np.full(6, 5)))
+    recorder = Recorder(config, 10, Snapshot(initial, headings, 0))
+    recorder.capture(Snapshot(separated, headings, 10))
+    source = tmp_path / "group-charts.json"
+    source.write_bytes(b"".join(recorder.json_chunks()))
+
+    window = AnalysisWindow()
+    window.show()
+    try:
+        window._load(str(source))
+        _wait_for_analysis(application, window)
+        chart = window._chart
+        choice = window._metric_choice
+        choice.setCurrentText("Number of groups (groups)")
+        np.testing.assert_array_equal(chart._values[:, 0], [2, 0])
+        choice.setCurrentText("Polarisation · population and groups")
+        np.testing.assert_allclose(chart._values[0], [1 / 3, 2 / 3, 3 / 5])
+        assert np.isnan(chart._values[1, 1:]).all()
+
+        area = chart._plot_area()
+        target = area.center().toPoint()
+        target.setX(int(area.right()) - 1)
+        QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=target)
+        assert window._replay.index == 1
+        assert chart.replay_readings().count("Unavailable") == 2
+        assert not chart.grab().isNull()
+
+        window._group_distance.setValue(6)
+        _wait_for_analysis(application, window)
+        assert window._replay.index == 1
+        np.testing.assert_allclose(chart._values[1], [1 / 3] * 3)
+    finally:
+        window.close()
+
+
 def test_export_dialog_applies_dataset_and_group_distance(
     application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -856,6 +903,7 @@ def test_export_dialog_applies_dataset_and_group_distance(
         window._load(str(source))
         _wait_for_analysis(application, window)
         window._group_distance.setValue(2.0)
+        _wait_for_analysis(application, window)
         destination_picker = Mock()
         monkeypatch.setattr(window._export_dialog, "open", destination_picker)
 

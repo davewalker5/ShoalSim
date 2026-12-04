@@ -6,7 +6,7 @@ from queue import SimpleQueue
 from threading import Event
 from typing import override
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -31,8 +31,11 @@ from PySide6.QtWidgets import (
 )
 
 from shoalsim.analysis import (
+    AGGREGATE_METRICS,
+    CHART_METRICS,
     METRICS,
     SAMPLE_HEADERS,
+    STRUCTURE_METRICS,
     RunAnalysis,
     analyse,
     format_value,
@@ -244,7 +247,7 @@ class AnalysisWindow(QMainWindow):
         self._threshold = _distance_control(DEFAULT_ENCOUNTER_DISTANCE)
         self._threshold.valueChanged.connect(self._recalculate)
         self._group_distance = _distance_control(DEFAULT_GROUP_DISTANCE)
-        self._group_distance.valueChanged.connect(self._sync_sample_tab)
+        self._group_distance.valueChanged.connect(self._apply_group_distance)
         self._original_distances = (
             self._threshold.value(),
             self._group_distance.value(),
@@ -275,13 +278,7 @@ class AnalysisWindow(QMainWindow):
         self._replay_readings = QLabel()
         self._replay_readings.setWordWrap(True)
         self._metric_choice = QComboBox()
-        for index, metric in enumerate(METRICS):
-            self._metric_choice.addItem(metric.heading, (index,))
-
-        # Both order measures use the same unitless scale, so they can be
-        # compared directly over simulation time.
-        self._metric_choice.addItem("Polarisation and rotational order", (0, 1))
-        self._metric_choice.setCurrentIndex(self._metric_choice.count() - 1)
+        self._populate_chart_choices()
         self._metric_choice.currentIndexChanged.connect(self._update_chart)
         self._reset_zoom = QPushButton("Reset View")
         self._reset_zoom.clicked.connect(self._chart.reset_range)
@@ -375,8 +372,43 @@ class AnalysisWindow(QMainWindow):
     def _restore_settings(self) -> None:
         """Reapply the settings from before the dialog was opened."""
         encounter_distance, group_distance = self._original_distances
-        self._threshold.setValue(encounter_distance)
-        self._group_distance.setValue(group_distance)
+        if (self._threshold.value(), self._group_distance.value()) == (
+            encounter_distance,
+            group_distance,
+        ):
+            return
+
+        with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
+            self._threshold.setValue(encounter_distance)
+            self._group_distance.setValue(group_distance)
+
+        self._apply_group_distance()
+
+    def _populate_chart_choices(self) -> None:
+        """Offer individual readings and same-unit comparisons on a shared axis."""
+        choice = self._metric_choice
+        for index, metric in enumerate(METRICS):
+            choice.addItem(metric.heading, (index,))
+
+        choice.addItem("Polarisation and rotational order", (0, 1))
+        choice.setCurrentIndex(choice.count() - 1)
+        choice.insertSeparator(choice.count())
+        for index, metric in enumerate(STRUCTURE_METRICS, start=len(METRICS)):
+            choice.addItem(metric.heading, (index,))
+
+        choice.insertSeparator(choice.count())
+        next_column = len(METRICS) + len(STRUCTURE_METRICS)
+        for population_column, aggregates in enumerate(AGGREGATE_METRICS):
+            columns = tuple(range(next_column, next_column + len(aggregates)))
+            for column in columns:
+                choice.addItem(CHART_METRICS[column].heading, (column,))
+
+            metric = METRICS[population_column]
+            choice.addItem(
+                f"{metric.label} · population and groups",
+                (population_column, *columns),
+            )
+            next_column += len(columns)
 
     def _chart_tab(self) -> QWidget:
         """
@@ -515,8 +547,13 @@ class AnalysisWindow(QMainWindow):
             self._progress.setValue(100)
             self._status.setText("Analytical data exported.")
 
+    def _apply_group_distance(self) -> None:
+        """Preview spatial connectivity and refresh the group chart readings."""
+        self._sync_sample_tab()
+        self._recalculate()
+
     def _recalculate(self) -> None:
-        """Apply the edited threshold to the currently loaded recording."""
+        """Apply the edited distances to the currently loaded recording."""
         if self._analysis is None:
             return
 
@@ -560,6 +597,7 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._cancelled,
             self._progress_updates.put,
+            group_settings=SpatialGroupSettings(self._group_distance.value()),
         )
         executor.shutdown(wait=False)
         self._poller.start()
@@ -615,9 +653,14 @@ class AnalysisWindow(QMainWindow):
         self._progress.setValue(0)
         self._export_button.setEnabled(self._analysis is not None)
         if self._analysis is not None:
-            previous = self._threshold.blockSignals(True)
-            self._threshold.setValue(self._analysis.encounter_distance)
-            self._threshold.blockSignals(previous)
+            with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
+                self._threshold.setValue(self._analysis.encounter_distance)
+                if self._analysis.group_settings is not None:
+                    self._group_distance.setValue(
+                        self._analysis.group_settings.group_distance
+                    )
+
+            self._sync_sample_tab()
 
     def _display(self, analysis: RunAnalysis) -> None:
         """
