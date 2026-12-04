@@ -12,6 +12,16 @@ from shoalsim.state import FloatArray, Snapshot
 DEFAULT_GROUP_DISTANCE = 5.0
 
 
+def group_label(component_id: int) -> str:
+    """
+    Format the sample-local component ID for display.
+
+    :param component_id: Zero-based component ID, including singleton slots.
+    :return: One-based group label.
+    """
+    return f"G{component_id + 1}"
+
+
 @dataclass(frozen=True)
 class SpatialGroupSettings:
     """Analytical settings for spatial connectivity, independent of model rules."""
