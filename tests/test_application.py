@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QDialogButtonBox,
     QFileDialog,
+    QGroupBox,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -636,7 +637,12 @@ def test_analysis_replay_navigation(application: QApplication, tmp_path: Path) -
         chart.grab()
         assert chart._plot is plot
 
-        window._metric_choice.setCurrentIndex(3)
+        window._select_charts.click()
+        dialog = window._chart_selection
+        dialog._options[(3,)].click()
+        dialog.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok
+        ).click()
         assert chart._replay_index == 2
         assert replay.direction == PlaybackDirection.FORWARD
         area = chart._plot_area()
@@ -859,10 +865,38 @@ def test_group_charts_follow_replay_and_group_distance(
         window._load(str(source))
         _wait_for_analysis(application, window)
         chart = window._chart
-        choice = window._metric_choice
-        choice.setCurrentText("Number of groups (groups)")
+        assert chart._columns == (0, 1)
+        dialog = window._chart_selection
+        window._select_charts.click()
+        assert dialog.isVisible()
+        assert {group.title() for group in dialog.findChildren(QGroupBox)} == {
+            "Whole-population behaviour",
+            "Population spatial structure",
+            "Aggregate group behaviour and comparisons",
+        }
+        default = dialog._options[(0, 1)]
+        number_of_groups = dialog._options[(6,)]
+        assert default.isChecked()
+        number_of_groups.click()
+        assert [box for box in dialog._options.values() if box.isChecked()] == [
+            number_of_groups
+        ]
+        assert chart._columns == (0, 1)
+        buttons = dialog.findChild(QDialogButtonBox)
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).click()
+        assert not dialog.isVisible()
+        assert chart._columns == (0, 1)
+
+        window._select_charts.click()
+        assert default.isChecked()
+        number_of_groups.click()
+        buttons.button(QDialogButtonBox.StandardButton.Ok).click()
+        assert not dialog.isVisible()
         np.testing.assert_array_equal(chart._values[:, 0], [2, 0])
-        choice.setCurrentText("Polarisation · population and groups")
+        window._select_charts.click()
+        assert number_of_groups.isChecked()
+        dialog._options[(0, 11, 12)].click()
+        buttons.button(QDialogButtonBox.StandardButton.Ok).click()
         np.testing.assert_allclose(chart._values[0], [1 / 3, 2 / 3, 3 / 5])
         assert np.isnan(chart._values[1, 1:]).all()
 

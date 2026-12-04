@@ -10,7 +10,6 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSignalBlocker, Qt,
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
@@ -31,11 +30,8 @@ from PySide6.QtWidgets import (
 )
 
 from shoalsim.analysis import (
-    AGGREGATE_METRICS,
-    CHART_METRICS,
     METRICS,
     SAMPLE_HEADERS,
-    STRUCTURE_METRICS,
     RunAnalysis,
     analyse,
     format_value,
@@ -48,6 +44,7 @@ from shoalsim.analysis_tables import (
     settings_rows,
     summary_rows,
 )
+from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
 from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
@@ -277,9 +274,11 @@ class AnalysisWindow(QMainWindow):
         self._chart.time_selected.connect(self._replay.seek_time)
         self._replay_readings = QLabel()
         self._replay_readings.setWordWrap(True)
-        self._metric_choice = QComboBox()
-        self._populate_chart_choices()
-        self._metric_choice.currentIndexChanged.connect(self._update_chart)
+        self._chart_columns = DEFAULT_CHART_COLUMNS
+        self._chart_selection = ChartSelectionDialog(self)
+        self._chart_selection.accepted.connect(self._apply_chart_selection)
+        self._select_charts = QPushButton("Select Charts")
+        self._select_charts.clicked.connect(self._open_chart_selection)
         self._reset_zoom = QPushButton("Reset View")
         self._reset_zoom.clicked.connect(self._chart.reset_range)
         self._summary = QTableWidget(len(METRICS), len(SUMMARY_HEADERS))
@@ -384,31 +383,16 @@ class AnalysisWindow(QMainWindow):
 
         self._apply_group_distance()
 
-    def _populate_chart_choices(self) -> None:
-        """Offer individual readings and same-unit comparisons on a shared axis."""
-        choice = self._metric_choice
-        for index, metric in enumerate(METRICS):
-            choice.addItem(metric.heading, (index,))
+    def _open_chart_selection(self) -> None:
+        """Open the dialog with the chart currently shown already checked."""
+        self._chart_selection.open_for(self._chart_columns)
 
-        choice.addItem("Polarisation and rotational order", (0, 1))
-        choice.setCurrentIndex(choice.count() - 1)
-        choice.insertSeparator(choice.count())
-        for index, metric in enumerate(STRUCTURE_METRICS, start=len(METRICS)):
-            choice.addItem(metric.heading, (index,))
-
-        choice.insertSeparator(choice.count())
-        next_column = len(METRICS) + len(STRUCTURE_METRICS)
-        for population_column, aggregates in enumerate(AGGREGATE_METRICS):
-            columns = tuple(range(next_column, next_column + len(aggregates)))
-            for column in columns:
-                choice.addItem(CHART_METRICS[column].heading, (column,))
-
-            metric = METRICS[population_column]
-            choice.addItem(
-                f"{metric.label} · population and groups",
-                (population_column, *columns),
-            )
-            next_column += len(columns)
+    def _apply_chart_selection(self) -> None:
+        """Plot the accepted selection and update its current replay readings."""
+        self._chart_columns = self._chart_selection.selected_columns
+        if self._analysis is not None:
+            self._chart.display(self._analysis, self._chart_columns)
+            self._sync_replay_chart()
 
     def _chart_tab(self) -> QWidget:
         """
@@ -419,7 +403,7 @@ class AnalysisWindow(QMainWindow):
         tab = QWidget()
         layout = QVBoxLayout(tab)
         controls = QHBoxLayout()
-        controls.addWidget(self._metric_choice)
+        controls.addWidget(self._select_charts)
         controls.addWidget(self._reset_zoom)
         controls.addStretch()
         layout.addLayout(controls)
@@ -677,7 +661,7 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
-        self._chart.display(analysis, self._metric_choice.currentData())
+        self._chart.display(analysis, self._chart_columns)
         if self._replay.recording is not analysis.recording:
             self._replay.load(analysis.recording)
         else:
@@ -685,12 +669,6 @@ class AnalysisWindow(QMainWindow):
 
         self._tabs.setEnabled(True)
         self._export_button.setEnabled(True)
-
-    def _update_chart(self) -> None:
-        """Plot the selected metric or compatible combination."""
-        if self._analysis is not None:
-            self._chart.display(self._analysis, self._metric_choice.currentData())
-            self._sync_replay_chart()
 
     def _sync_replay(self) -> None:
         """Publish the same recorded sample to the chart and replay viewport."""
