@@ -494,7 +494,7 @@ def test_run_analysis_workspace(
         previous_tab = tabs.currentWidget()
         tabs.setCurrentWidget(density)
         assert "0–0.2 s" in density._interval.text()
-        assert density._occupancy._map.size().width() == 32
+        assert density._occupancy._map.size().width() == 128
         assert not density.grab().isNull()
         analysis._settings_button.click()
         dialog = analysis._settings_dialog
@@ -506,10 +506,10 @@ def test_run_analysis_workspace(
         }
         analysis._density_columns.setValue(4)
         dialog.reject()
-        assert density._occupancy._map.width() == 32
+        assert density._occupancy._map.width() == 128
 
         analysis._settings_button.click()
-        assert analysis._density_columns.value() == 32
+        assert analysis._density_columns.value() == 128
         analysis._density_columns.setValue(4)
         analysis._density_rows.setValue(3)
         analysis._density_start.setValue(2)
@@ -552,7 +552,7 @@ def test_run_analysis_workspace(
             by_label["Save"].click()
             assert json.loads(preset_path.read_text())["settings"]["grid_columns"] == 4
             buttons.button(QDialogButtonBox.StandardButton.Reset).click()
-            assert analysis._density_columns.value() == 32
+            assert analysis._density_columns.value() == 128
             assert analysis._density_start.value() == 1
             assert analysis._density_end.value() == 2
             assert analysis._trajectory_duration_control.value() == 2.0
