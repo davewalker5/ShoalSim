@@ -1,15 +1,17 @@
 """Aspect-preserving Qt painting for model snapshots."""
 
 from itertools import product
+from math import floor, log10
 from time import perf_counter
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Boundary, Configuration
+from shoalsim.measurement import group_centre, heading_vectors
 from shoalsim.spatial import SpatialGroups
 from shoalsim.spatial import group_label as group_label
 from shoalsim.state import Snapshot
@@ -20,6 +22,8 @@ BOUNDARY = QColor("#52747e")
 FISH = QColor("#8ddacc")
 GROUP_HUE_STEP = 137
 GROUP_OUTLINE_PADDING = 2.0
+GROUP_DIRECTION_LENGTH = 48.0
+MIN_GROUP_DIRECTION_AGREEMENT = 0.1
 LABEL = QColor("#d2e8e8")
 VIEW_MARGIN = 16
 DISPLAY_RATES = (30, 60)
@@ -77,7 +81,15 @@ class Viewport(QWidget):
         self.setMinimumSize(240, 180)
         self._config = config
         self._snapshot = snapshot
+        self._history: tuple[Snapshot, ...] = ()
         self._groups: SpatialGroups | None = None
+        self._group_boundaries_visible = True
+        self._group_identifiers_visible = True
+        self._group_centres_visible = False
+        self._neighbour_connectivity_visible = False
+        self._zoom = 1.0
+        self._pan = QPointF()
+        self._drag_position: QPointF | None = None
         self._group_outlines: dict[int, QPainterPath] | None = None
         self._outline_domain = QRectF()
         self._running = False
@@ -92,6 +104,83 @@ class Viewport(QWidget):
     def _request_repaint(self) -> None:
         """Request a frame using the no-argument Qt update overload."""
         self.update()
+
+    def set_group_boundaries_visible(self, visible: bool) -> None:
+        """Show or hide the group outlines."""
+        self._group_boundaries_visible = visible
+        self.update()
+
+    def set_group_identifiers_visible(self, visible: bool) -> None:
+        """Show or hide the group labels."""
+        self._group_identifiers_visible = visible
+        self.update()
+
+    def set_group_centres_visible(self, visible: bool) -> None:
+        """Show or hide the group centres, directions and readings."""
+        self._group_centres_visible = visible
+        self.update()
+
+    def set_neighbour_connectivity_visible(self, visible: bool) -> None:
+        """Show or hide direct links between neighbouring fish."""
+        self._neighbour_connectivity_visible = visible
+        self.update()
+
+    def set_zoom(self, factor: float) -> None:
+        """Magnify the scene relative to its fitted size."""
+        self._zoom = max(1.0, factor)
+        if self._zoom == 1.0:
+            self._pan = QPointF()
+            self._drag_position = None
+            self.unsetCursor()
+        elif self._drag_position is None:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+        self.update()
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """Begin panning on a left-button press in the zoomed viewport."""
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._zoom > 1.0
+            and self._config is not None
+            and self._view_area().contains(event.position())
+        ):
+            self._drag_position = event.position()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+
+        super().mousePressEvent(event)
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        """Translate the visible domain with the pointer, within its pan limits."""
+        if self._drag_position is None:
+            super().mouseMoveEvent(event)
+            return
+
+        domain, scale = self._domain_geometry()
+        offset = domain.center() - self._view_area().center()
+        delta = event.position() - self._drag_position
+        self._pan = (offset + delta) / scale
+        self._drag_position = event.position()
+        self.update()
+        event.accept()
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        """Finish panning and restore the open-hand cursor."""
+        if (
+            self._drag_position is not None
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            self._drag_position = None
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+
+        super().mouseReleaseEvent(event)
 
     @property
     def render_rate(self) -> float | None:
@@ -117,6 +206,7 @@ class Viewport(QWidget):
         running: bool,
         *,
         groups: SpatialGroups | None = None,
+        history: tuple[Snapshot, ...] = (),
     ) -> None:
         """
         Store a coherent frame for the next paint event.
@@ -125,6 +215,7 @@ class Viewport(QWidget):
         :param snapshot: Latest complete model step.
         :param running: Whether timed playback is active.
         :param groups: Optional connectivity for this snapshot, drawn during replay.
+        :param history: Recorded samples in the visible trajectory interval.
         """
         if running != self._running:
             self._frame_count = 0
@@ -143,6 +234,7 @@ class Viewport(QWidget):
             self._group_outlines = None
 
         self._groups = groups
+        self._history = history
         self._running = running
         self._config = config
         self._snapshot = snapshot
@@ -158,25 +250,48 @@ class Viewport(QWidget):
         :param scale: Pixels per body length.
         """
         length = min(10.0, self._config.width / 4)
+        if self._zoom > 1.0:
+            domain = domain.intersected(self._view_area())
+            max_length = domain.width() / (3 * scale)
+            if length > max_length:
+                unit = 10.0 ** floor(log10(max_length))
+                length = max(
+                    step * unit for step in (0.5, 1, 2, 5) if step * unit <= max_length
+                )
+
         origin = domain.bottomLeft() + QPointF(8, 16)
         painter.setPen(LABEL)
         painter.drawLine(origin, origin + QPointF(length * scale, 0))
         painter.drawText(origin + QPointF(length * scale + 6, 4), f"{length:g} BL")
 
+    def _view_area(self) -> QRectF:
+        """Reserve gutters around the scene and space for its scale bar."""
+        return QRectF(
+            VIEW_MARGIN,
+            VIEW_MARGIN - 8,
+            self.width() - 2 * VIEW_MARGIN,
+            self.height() - 3 * VIEW_MARGIN,
+        )
+
     def _domain_geometry(self) -> tuple[QRectF, float]:
         """
-        Fit the domain using a single scale for both axes.
+        Position the zoomed domain using a single scale for both axes.
 
         :return: Domain rectangle and pixels per body length.
         """
-        scale = min(
-            (self.width() - 2 * VIEW_MARGIN) / self._config.width,
-            (self.height() - 3 * VIEW_MARGIN) / self._config.height,
+        area = self._view_area()
+        scale = self._zoom * min(
+            area.width() / self._config.width, area.height() / self._config.height
         )
         width = self._config.width * scale
         height = self._config.height * scale
+        max_x = max(0.0, (width - area.width()) / 2)
+        max_y = max(0.0, (height - area.height()) / 2)
+        x = max(-max_x, min(max_x, self._pan.x() * scale))
+        y = max(-max_y, min(max_y, self._pan.y() * scale))
+        centre = area.center() + QPointF(x, y)
         return QRectF(
-            (self.width() - width) / 2, (self.height() - height) / 2 - 8, width, height
+            centre.x() - width / 2, centre.y() - height / 2, width, height
         ), scale
 
     def _build_group_outlines(
@@ -252,6 +367,87 @@ class Viewport(QWidget):
             painter.setPen(QPen(group_colour(component_id), 1.5, Qt.PenStyle.DotLine))
             painter.drawPath(outline)
 
+    def _draw_neighbour_connections(
+        self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
+    ) -> None:
+        """Draw direct group links using the shortest periodic displacement."""
+        if not groups.connections:
+            return
+
+        first, second = np.asarray(groups.connections).T
+        positions = self._snapshot.positions
+        arena_size = np.array([self._config.width, self._config.height])
+        if self._config.boundary is Boundary.PERIODIC:
+            wraps = np.rint((positions[second] - positions[first]) / arena_size)
+        else:
+            wraps = np.zeros((len(first), 2))
+
+        screen_positions = positions * np.array([scale, -scale]) + (
+            domain.left(),
+            domain.bottom(),
+        )
+        screen_wraps = wraps * np.array([domain.width(), -domain.height()])
+        paths: dict[int, QPainterPath] = {}
+        for source, target, (wrap_x, wrap_y) in zip(first, second, screen_wraps):
+            component_id = groups.membership[source]
+            if component_id not in paths:
+                paths[component_id] = QPainterPath()
+
+            path = paths[component_id]
+            start = QPointF(*screen_positions[source])
+            end = QPointF(*screen_positions[target]) - QPointF(wrap_x, wrap_y)
+            # Let the arena clip each segment. A corner crossing can also
+            # leave a visible segment along one of the adjacent edges.
+            x_shifts = (0.0, wrap_x) if wrap_x else (0.0,)
+            y_shifts = (0.0, wrap_y) if wrap_y else (0.0,)
+            for shift_x, shift_y in product(x_shifts, y_shifts):
+                shift = QPointF(shift_x, shift_y)
+                path.moveTo(start + shift)
+                path.lineTo(end + shift)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for component_id, path in paths.items():
+            colour = group_colour(component_id)
+            colour.setAlpha(165)
+            painter.setPen(QPen(colour, 1.0))
+            painter.drawPath(path)
+
+    def _draw_trajectories(
+        self, painter: QPainter, domain: QRectF, scale: float
+    ) -> None:
+        """Draw recorded positions and join successive positions of each fish."""
+        line_pen = QPen(QColor(141, 218, 204, 95), 1.0)
+        point_pen = QPen(QColor(141, 218, 204, 205), 3.0)
+        point_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        periodic = self._config.boundary is Boundary.PERIODIC
+        half_extent = np.array([self._config.width, self._config.height]) / 2
+        # Batch Qt primitives to keep long lookbacks bounded. Include the
+        # preceding sample in each batch to keep the adjoining links intact.
+        for offset in range(0, len(self._history), 64):
+            first = max(0, offset - 1)
+            batch = self._history[first : offset + 64]
+            positions = np.stack([sample.positions for sample in batch])
+            points = positions * (scale, -scale) + (domain.left(), domain.bottom())
+            starts, ends = points[:-1], points[1:]
+            if periodic:
+                # Leave a gap at a seam and draw only the recorded endpoints.
+                connected = np.all(
+                    np.abs(np.diff(positions, axis=0)) < half_extent, axis=2
+                )
+                starts, ends = starts[connected], ends[connected]
+
+            painter.setPen(line_pen)
+            painter.drawLines(
+                [
+                    QLineF(QPointF(*start), QPointF(*end))
+                    for start, end in zip(starts.reshape(-1, 2), ends.reshape(-1, 2))
+                ]
+            )
+            painter.setPen(point_pen)
+            painter.drawPoints(
+                [QPointF(*point) for point in points[offset - first :].reshape(-1, 2)]
+            )
+
     def _draw_group_labels(
         self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
     ) -> None:
@@ -284,6 +480,62 @@ class Viewport(QWidget):
             painter.setPen(group_colour(component_id))
             painter.drawText(QPointF(left, baseline), label)
 
+    def _draw_group_centres(
+        self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
+    ) -> None:
+        """Draw defined centres, resultant headings and readings in group colours."""
+        periodic = self._config.boundary is Boundary.PERIODIC
+        arena_size = np.array([self._config.width, self._config.height])
+        x_shifts = (-domain.width(), 0.0, domain.width()) if periodic else (0.0,)
+        y_shifts = (-domain.height(), 0.0, domain.height()) if periodic else (0.0,)
+        shifts = tuple(product(x_shifts, y_shifts))
+        font = painter.fontMetrics()
+        for component_id, members in enumerate(groups.components):
+            if len(members) < 2:
+                continue
+
+            indices = list(members)
+            centre = group_centre(
+                self._snapshot.positions[indices], arena_size if periodic else None
+            )
+            if centre is None:
+                continue
+
+            x, y = centre
+            origin = QPointF(domain.left() + x * scale, domain.bottom() - y * scale)
+            dx, dy = heading_vectors(self._snapshot.headings[indices]).mean(axis=0)
+            polarisation = min(1.0, float(np.hypot(dx, dy)))
+            colour = group_colour(component_id)
+            painter.setPen(QPen(colour, 1.5))
+            painter.setBrush(DOMAIN)
+            for shift_x, shift_y in shifts:
+                anchor = origin + QPointF(shift_x, shift_y)
+                if polarisation >= MIN_GROUP_DIRECTION_AGREEMENT:
+                    vector = QPointF(dx, -dy) * GROUP_DIRECTION_LENGTH
+                    tip = anchor + vector
+                    # Scale the arrowhead with the shaft for short resultants.
+                    back = vector * min(
+                        0.35, 7.0 / (polarisation * GROUP_DIRECTION_LENGTH)
+                    )
+                    side = QPointF(-back.y(), back.x()) * 0.5
+                    painter.drawLine(anchor, tip)
+                    painter.drawLine(tip, tip - back + side)
+                    painter.drawLine(tip, tip - back - side)
+
+                painter.drawEllipse(anchor, 3.5, 3.5)
+
+            reading = f"N={len(members)}  P={polarisation:.2f}"
+            width = font.horizontalAdvance(reading)
+            left = max(domain.left(), min(origin.x() + 6, domain.right() - width))
+            baseline = min(
+                domain.bottom() - font.descent(), origin.y() + font.height() + 5
+            )
+            painter.fillRect(
+                QRectF(left, baseline - font.ascent(), width, font.height()), DOMAIN
+            )
+            painter.setPen(colour)
+            painter.drawText(QPointF(left, baseline), reading)
+
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
         """
@@ -298,14 +550,23 @@ class Viewport(QWidget):
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         domain, scale = self._domain_geometry()
+        painter.save()
+        if self._zoom > 1.0:
+            painter.setClipRect(self._view_area())
+
         painter.setPen(QPen(BOUNDARY))
         painter.setBrush(DOMAIN)
         painter.drawRect(domain)
-        painter.save()
-        painter.setClipRect(domain)
-        glyph_size = max(2.5, min(8, scale))
-        if self._groups is not None:
+        painter.setClipRect(domain, Qt.ClipOperation.IntersectClip)
+        glyph_size = self._zoom * max(2.5, min(8, scale / self._zoom))
+        if self._history:
+            self._draw_trajectories(painter, domain, scale)
+
+        if self._groups is not None and self._group_boundaries_visible:
             self._draw_group_outlines(painter, self._groups, domain, scale, glyph_size)
+
+        if self._groups is not None and self._neighbour_connectivity_visible:
+            self._draw_neighbour_connections(painter, self._groups, domain, scale)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(FISH)
@@ -320,7 +581,10 @@ class Viewport(QWidget):
             painter.drawPath(FISH_GLYPH)
             painter.restore()
 
-        if self._groups is not None:
+        if self._groups is not None and self._group_centres_visible:
+            self._draw_group_centres(painter, self._groups, domain, scale)
+
+        if self._groups is not None and self._group_identifiers_visible:
             self._draw_group_labels(painter, self._groups, domain, scale)
 
         painter.restore()

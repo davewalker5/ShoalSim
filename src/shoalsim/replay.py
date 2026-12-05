@@ -4,7 +4,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from enum import IntEnum
 from itertools import pairwise
-from math import isfinite
+from math import floor, inf, isfinite, nextafter
 from time import monotonic
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
@@ -69,6 +69,21 @@ class ReplayController(QObject):
             return None
 
         return self._recording.samples[self._index]
+
+    def recent_samples(self, duration: float) -> tuple[Snapshot, ...]:
+        """Return recorded samples in the lookback window, including the current one."""
+        if self._recording is None or self._index is None:
+            return ()
+
+        samples = self._recording.samples
+        steps = floor(nextafter(duration / self._recording.config.time_step, inf))
+        first = bisect_left(
+            samples,
+            samples[self._index].step - steps,
+            hi=self._index,
+            key=lambda sample: sample.step,
+        )
+        return samples[first : self._index + 1]
 
     @property
     def time(self) -> float | None:

@@ -10,11 +10,12 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 from openpyxl import load_workbook
-from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
+from PySide6.QtCore import QPoint, QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -32,13 +33,17 @@ from shoalsim import controller
 from shoalsim.analysis_export import ExportDataset
 from shoalsim.analysis_window import AnalysisWindow
 from shoalsim.application import MainWindow
-from shoalsim.configuration import DEFAULTS, Configuration
+from shoalsim.configuration import DEFAULTS, Boundary, Configuration
 from shoalsim.preset import Preset, RecordingSettings
 from shoalsim.recording import Recorder, RunRecording
 from shoalsim.replay import PlaybackDirection
-from shoalsim.spatial import DEFAULT_GROUP_DISTANCE
+from shoalsim.spatial import (
+    DEFAULT_GROUP_DISTANCE,
+    SpatialGroupSettings,
+    identify_groups,
+)
 from shoalsim.state import Snapshot
-from shoalsim.viewport import group_colour, group_label
+from shoalsim.viewport import Viewport, group_colour, group_label
 
 
 @pytest.fixture(scope="module")
@@ -439,12 +444,15 @@ def test_live_readings_clear_on_run_actions(
         window.close()
 
 
-def test_run_analysis_workspace(application: QApplication, tmp_path: Path) -> None:
+def test_run_analysis_workspace(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     Analyse a saved run, edit its threshold and keep it across a live reset.
 
     :param application: Shared Qt application.
     :param tmp_path: Directory for an isolated recording and preferences.
+    :param monkeypatch: Fixture to intercept the PNG save dialog.
     """
     config = replace(DEFAULTS, population=2, seed=91, time_step=0.1)
     headings = np.zeros(2)
@@ -480,6 +488,116 @@ def test_run_analysis_workspace(application: QApplication, tmp_path: Path) -> No
 
         assert main_window.controller.running
         assert tabs.isEnabled()
+        density = analysis._density_tab
+        assert tabs.indexOf(density) == tabs.indexOf(analysis._replay_tab) + 1
+        assert tabs.tabText(tabs.indexOf(density)) == "Density"
+        previous_tab = tabs.currentWidget()
+        tabs.setCurrentWidget(density)
+        assert "0–0.2 s" in density._interval.text()
+        assert density._occupancy._map.size().width() == 128
+        assert not density.grab().isNull()
+        analysis._settings_button.click()
+        dialog = analysis._settings_dialog
+        assert {group.title() for group in dialog.findChildren(QGroupBox)} == {
+            "Population behaviour",
+            "Replay",
+            "Spatial groups",
+            "Density maps",
+        }
+        analysis._density_columns.setValue(4)
+        dialog.reject()
+        assert density._occupancy._map.width() == 128
+
+        analysis._settings_button.click()
+        assert analysis._density_columns.value() == 128
+        analysis._density_columns.setValue(4)
+        analysis._density_rows.setValue(3)
+        analysis._density_start.setValue(2)
+        assert analysis._density_end.minimum() == 2
+        dialog.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok
+        ).click()
+        assert "Snapshot at 0.2 s" in density._interval.text()
+        assert density._occupancy._map.width() == 4
+        assert density._density._map.height() == 3
+        expected_charts = density.capture_charts().toImage()
+        destination = tmp_path / "density.png"
+        with monkeypatch.context() as picker:
+            picker.setattr(QFileDialog, "open", Mock())
+            density.export_button.click()
+            export_dialog = next(
+                child
+                for child in analysis.findChildren(QFileDialog)
+                if child.windowTitle() == "Export charts"
+            )
+            assert export_dialog.selectedFiles()[0].endswith("recorded-run-density.png")
+            export_dialog.fileSelected.emit(str(destination))
+            assert (
+                QImage(str(destination)).convertToFormat(expected_charts.format())
+                == expected_charts
+            )
+
+        preset_path = tmp_path / "analysis-preset.json"
+        with monkeypatch.context() as picker:
+            picker.setattr(
+                QFileDialog, "getSaveFileName", lambda *_: (str(preset_path), "")
+            )
+            picker.setattr(
+                QFileDialog, "getOpenFileName", lambda *_: (str(preset_path), "")
+            )
+            analysis._settings_button.click()
+            analysis._trajectory_duration_control.setValue(4.5)
+            buttons = dialog.findChild(QDialogButtonBox)
+            by_label = {button.text(): button for button in buttons.buttons()}
+            by_label["Save"].click()
+            assert json.loads(preset_path.read_text())["settings"]["grid_columns"] == 4
+            buttons.button(QDialogButtonBox.StandardButton.Reset).click()
+            assert analysis._density_columns.value() == 128
+            assert analysis._density_start.value() == 1
+            assert analysis._density_end.value() == 2
+            assert analysis._trajectory_duration_control.value() == 2.0
+            by_label["Load"].click()
+            assert analysis._density_columns.value() == 4
+            assert analysis._density_start.value() == 2
+            assert analysis._trajectory_duration_control.value() == 4.5
+            data = json.loads(preset_path.read_text())
+            del data["settings"]["end_sample"]
+            preset_path.write_text(json.dumps(data), encoding="utf-8")
+            by_label["Load"].click()
+            assert analysis._density_start.value() == 2
+            assert analysis._density_end.value() == 2
+
+            del data["settings"]["start_sample"]
+            preset_path.write_text(json.dumps(data), encoding="utf-8")
+            by_label["Load"].click()
+            assert analysis._density_start.value() == 1
+            assert analysis._density_end.value() == 2
+            picker.setattr(QFileDialog, "getOpenFileName", lambda *_: ("", ""))
+            picker.setattr(QFileDialog, "getSaveFileName", lambda *_: ("", ""))
+            raise_analysis = Mock()
+            raise_settings = Mock()
+            activate_settings = Mock()
+            picker.setattr(analysis, "raise_", raise_analysis)
+            picker.setattr(dialog, "raise_", raise_settings)
+            picker.setattr(dialog, "activateWindow", activate_settings)
+            application.processEvents()
+            for name in ("Load", "Save"):
+                raise_analysis.reset_mock()
+                raise_settings.reset_mock()
+                activate_settings.reset_mock()
+                by_label[name].click()
+                activate_settings.assert_not_called()
+                application.processEvents()
+                raise_analysis.assert_called_once_with()
+                raise_settings.assert_called_once_with()
+                activate_settings.assert_called_once_with()
+                assert analysis._trajectory_duration_control.value() == 4.5
+
+            assert dialog.isVisible()
+            dialog.reject()
+            assert analysis._trajectory_duration == 2.0
+
+        tabs.setCurrentWidget(previous_tab)
         assert tabs.tabText(tabs.indexOf(analysis._settings)) == "Settings"
         metadata = analysis._metadata
         assert tabs.tabText(tabs.indexOf(metadata)) == "Metadata"
@@ -622,10 +740,30 @@ def test_analysis_replay_navigation(
         assert "Rotational order (unitless)  Unavailable" in chart.replay_readings()
 
         export_view = window._view_export_button
+        zoom = window._replay_zoom
         assert not export_view.isVisible()
-        tabs.setCurrentWidget(replay_view)
+        assert not zoom.isVisible()
+        tabs.setCurrentWidget(window._replay_tab)
         assert export_view.isVisible()
+        assert zoom.isVisible()
         assert replay_view._snapshot is replay.sample
+
+        fitted_domain, fitted_scale = replay_view._domain_geometry()
+        start = replay_view._view_area().center().toPoint()
+        destination = start + QPoint(35, 30)
+        zoom.setValue(400)
+        zoomed_domain, zoomed_scale = replay_view._domain_geometry()
+        assert zoomed_scale == pytest.approx(4 * fitted_scale)
+        assert zoomed_domain.center() == fitted_domain.center()
+        QTest.mousePress(replay_view, Qt.MouseButton.LeftButton, pos=start)
+        assert replay_view.cursor().shape() == Qt.CursorShape.ClosedHandCursor
+        QTest.mouseMove(replay_view, destination)
+        QTest.mouseRelease(replay_view, Qt.MouseButton.LeftButton, pos=destination)
+        assert replay_view.cursor().shape() == Qt.CursorShape.OpenHandCursor
+        panned_domain, _ = replay_view._domain_geometry()
+        assert panned_domain.center() != zoomed_domain.center()
+        assert panned_domain.contains(replay_view._view_area())
+        assert replay.index == 0
         expected_view = replay_view.grab().toImage()
         replay_destination = tmp_path / "replay-view.png"
         with monkeypatch.context() as picker:
@@ -690,16 +828,40 @@ def test_analysis_replay_navigation(
         assert chart._marker_position(area) == pytest.approx(
             area.left() + area.width() / 3
         )
-        tabs.setCurrentWidget(replay_view)
+        tabs.setCurrentWidget(window._replay_tab)
         assert replay_view._snapshot is replay.sample
 
         controls._scrubber.setValue(2)
         assert replay_view._snapshot.step == 20
+        assert replay_view._domain_geometry()[0] == panned_domain
+        zoom.setValue(100)
+        assert replay_view._domain_geometry() == (fitted_domain, fitted_scale)
+        QTest.mousePress(replay_view, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(replay_view, destination)
+        QTest.mouseRelease(replay_view, Qt.MouseButton.LeftButton, pos=destination)
+        assert replay_view._domain_geometry()[0] == fitted_domain
         window._threshold.setValue(3.0)
         _wait_for_analysis(application, window)
         assert replay.time == 2
         assert replay_view._snapshot is replay.sample
         assert chart._replay_index == 2
+
+        trails = window._show_trajectories
+        assert not trails.isChecked()
+        assert not replay_view._history
+        trails.click()
+        assert [sample.step for sample in replay_view._history] == [0, 10, 20]
+        replay_view.grab()
+        window._settings_button.click()
+        window._trajectory_duration_control.setValue(1.0)
+        window._settings_dialog.accept()
+        assert [sample.step for sample in replay_view._history] == [10, 20]
+        replay.step(-1)
+        assert [sample.step for sample in replay_view._history] == [0, 10]
+        replay_view.grab()
+        trails.click()
+        assert not replay_view._history
+        replay.step(1)
 
         tabs.setCurrentWidget(time_series_tab)
         area = chart._plot_area()
@@ -785,7 +947,7 @@ def test_analysis_settings_preview_and_cancel(
         window._replay.seek(1)
         sample = window._replay.sample
         view = window._replay_view
-        window._tabs.setCurrentWidget(view)
+        window._tabs.setCurrentWidget(window._replay_tab)
         view.grab()
         assert not view._group_outlines
 
@@ -859,10 +1021,51 @@ def test_groups_and_population_follow_replay_and_settings(
         assert population_tab._comparison.item(5, 4).text() == "1"
 
         replay_view = window._replay_view
-        window._tabs.setCurrentWidget(replay_view)
+        window._tabs.setCurrentWidget(window._replay_tab)
         assert replay_view._groups is window._spatial_groups
         assert not replay_view.grab().isNull()
         assert set(replay_view._group_outlines) == {1}
+
+        overlays = {
+            box.text(): box for box in window._replay_tab.findChildren(QCheckBox)
+        }
+        boundaries = overlays["Show group boundaries"]
+        identifiers = overlays["Show group identifiers"]
+        assert boundaries.isChecked()
+        assert identifiers.isChecked()
+        both_visible = replay_view.grab().toImage()
+        boundaries.click()
+        identifiers_only = replay_view.grab().toImage()
+        identifiers.click()
+        both_hidden = replay_view.grab().toImage()
+        boundaries.click()
+        boundaries_only = replay_view.grab().toImage()
+        assert both_visible != identifiers_only
+        assert identifiers_only != both_hidden
+        assert boundaries_only != both_hidden
+        assert both_visible != boundaries_only
+        identifiers.click()
+        assert replay_view.grab().toImage() == both_visible
+
+        centres = overlays["Show group centres and directions"]
+        assert not centres.isChecked()
+        centres.click()
+        assert replay_view.grab().toImage() != both_visible
+        centres.click()
+        assert replay_view.grab().toImage() == both_visible
+
+        connectivity = overlays["Show neighbour connectivity"]
+        assert not connectivity.isChecked()
+        window._group_distance.setValue(16)
+        without_links = replay_view.grab().toImage()
+        connectivity.click()
+        assert replay_view.grab().toImage() != without_links
+        window._group_distance.setValue(0.25)
+        no_connections = replay_view.grab().toImage()
+        connectivity.click()
+        assert replay_view.grab().toImage() == no_connections
+        window._group_distance.setValue(DEFAULT_GROUP_DISTANCE)
+        assert replay_view.grab().toImage() == both_visible
 
         window._replay.seek(1)
         window._tabs.setCurrentWidget(tab)
@@ -886,6 +1089,122 @@ def test_groups_and_population_follow_replay_and_settings(
         assert window._replay.index == 1
     finally:
         window.close()
+
+
+def test_trajectory_links_preserve_fish_identity_and_break_at_periodic_edges(
+    application: QApplication,
+) -> None:
+    """Draw all recorded points and skip links that would cross a periodic seam."""
+    config = replace(DEFAULTS, width=10, height=10, boundary=Boundary.PERIODIC)
+    first = Snapshot(np.array([[9, 2], [3, 8]]), np.zeros(2), 0)
+    second = Snapshot(np.array([[1, 2], [4, 8]]), np.zeros(2), 10)
+    view = Viewport(config, first)
+    try:
+        view.display(config, second, running=False, history=(first, second))
+        painter = Mock()
+        view._draw_trajectories(painter, QRectF(0, 0, 100, 100), 10)
+        lines = painter.drawLines.call_args.args[0]
+        assert [(line.x1(), line.y1(), line.x2(), line.y2()) for line in lines] == [
+            (30, 20, 40, 20)
+        ]
+        points = painter.drawPoints.call_args.args[0]
+        assert [(point.x(), point.y()) for point in points] == [
+            (90, 80),
+            (30, 20),
+            (10, 80),
+            (40, 20),
+        ]
+    finally:
+        view.close()
+
+
+@pytest.mark.parametrize(
+    ("boundary", "positions", "segments"),
+    [
+        (
+            Boundary.ENCLOSED,
+            [(1, 5), (3, 5), (5, 5)],
+            [(10, 50, 30, 50), (30, 50, 50, 50)],
+        ),
+        (Boundary.PERIODIC, [(1, 5), (9, 5)], [(10, 50, -10, 50), (110, 50, 90, 50)]),
+        (
+            Boundary.PERIODIC,
+            [(1, 1), (9, 9)],
+            [
+                (10, 90, -10, 110),
+                (10, -10, -10, 10),
+                (110, 90, 90, 110),
+                (110, -10, 90, 10),
+            ],
+        ),
+    ],
+)
+def test_replay_connectivity_uses_direct_links_and_wraps(
+    application: QApplication,
+    boundary: Boundary,
+    positions: list[tuple[float, float]],
+    segments: list[tuple[int, int, int, int]],
+) -> None:
+    """Draw direct links, including the periodic copies clipped at arena edges."""
+    config = replace(DEFAULTS, width=10, height=10, boundary=boundary)
+    sample = Snapshot(np.array(positions), np.zeros(len(positions)), 0)
+    groups = identify_groups(sample, config, SpatialGroupSettings(3.0))
+    view = Viewport(config, sample)
+    painter = Mock()
+    try:
+        view._draw_neighbour_connections(painter, groups, QRectF(0, 0, 100, 100), 10)
+        painter.drawPath.assert_called_once()
+        path = painter.drawPath.call_args.args[0]
+        points = [path.elementAt(i) for i in range(path.elementCount())]
+        assert [
+            (start.x, start.y, end.x, end.y)
+            for start, end in zip(points[::2], points[1::2])
+        ] == segments
+    finally:
+        view.close()
+
+
+@pytest.mark.parametrize(
+    ("positions", "headings", "centre_x", "direction_visible"),
+    [
+        ([(9.5, 5), (0.5, 5)], [0, 0], 0.0, True),
+        ([(9.5, 5), (0.5, 5)], [0, np.pi], 0.0, False),
+        ([(0, 5), (5, 5)], [0, 0], None, False),
+    ],
+)
+def test_replay_group_centres_respect_periodicity_and_heading_agreement(
+    application: QApplication,
+    positions: list[tuple[float, float]],
+    headings: list[float],
+    centre_x: float | None,
+    direction_visible: bool,
+) -> None:
+    """Paint wraparound centres and suppress undefined centres or directions."""
+    config = replace(DEFAULTS, width=10, height=10, boundary=Boundary.PERIODIC)
+    sample = Snapshot(np.array(positions), np.array(headings), 0)
+    groups = identify_groups(sample, config, SpatialGroupSettings(5.0))
+    view = Viewport(config, sample)
+    painter = Mock()
+    painter.fontMetrics().horizontalAdvance.return_value = 50
+    painter.fontMetrics().height.return_value = 12
+    painter.fontMetrics().ascent.return_value = 9
+    painter.fontMetrics().descent.return_value = 3
+    try:
+        view._draw_group_centres(painter, groups, QRectF(0, 0, 100, 100), 10)
+        assert painter.drawLine.called == direction_visible
+        if centre_x is None:
+            painter.drawEllipse.assert_not_called()
+            painter.drawText.assert_not_called()
+        else:
+            centres = [call.args[0] for call in painter.drawEllipse.call_args_list]
+            assert any(point.x() == centre_x and point.y() == 50 for point in centres)
+            assert any(point.x() == 100 and point.y() == 50 for point in centres)
+            if direction_visible:
+                start, tip = painter.drawLine.call_args_list[0].args
+                assert tip.x() > start.x()
+                assert tip.y() == start.y()
+    finally:
+        view.close()
 
 
 def test_group_charts_follow_replay_and_group_distance(

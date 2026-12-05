@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -30,6 +31,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QSlider,
+    QSpinBox,
     QTableView,
     QTableWidget,
     QTableWidgetItem,
@@ -47,6 +50,12 @@ from shoalsim.analysis import (
 )
 from shoalsim.analysis_chart import AnalysisChart
 from shoalsim.analysis_export import DATASET_LABELS, ExportDataset, export_analysis
+from shoalsim.analysis_preset import (
+    DEFAULT_TRAJECTORY_DURATION,
+    MAX_DISTANCE,
+    MAX_GRID_SIZE,
+    AnalysisPreset,
+)
 from shoalsim.analysis_tables import (
     SUMMARY_HEADERS,
     metadata_rows,
@@ -54,10 +63,11 @@ from shoalsim.analysis_tables import (
     summary_rows,
 )
 from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
-from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
+from shoalsim.configuration import Configuration
+from shoalsim.density_tab import DensityTab
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
-from shoalsim.recording import RunRecording
+from shoalsim.recording import MAX_SNAPSHOTS, RunRecording
 from shoalsim.replay import ReplayController
 from shoalsim.replay_controls import ReplayControls
 from shoalsim.spatial import (
@@ -95,9 +105,7 @@ def _distance_control(distance: float) -> QDoubleSpinBox:
     :return: Editor that publishes a typed value when the edit is committed.
     """
     control = QDoubleSpinBox()
-    control.setRange(
-        0, NUMERIC_CONTROLS["width"].maximum + NUMERIC_CONTROLS["height"].maximum
-    )
+    control.setRange(0, MAX_DISTANCE)
     control.setDecimals(3)
     control.setSuffix(" BL")
     control.setValue(distance)
@@ -258,6 +266,23 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._group_distance.value(),
         )
+        self._density_tab = DensityTab()
+        self._density_tab.export_button.clicked.connect(self._export_density_charts)
+        self._density_columns = QSpinBox()
+        self._density_rows = QSpinBox()
+        self._density_start = QSpinBox()
+        self._density_end = QSpinBox()
+        for control in (self._density_columns, self._density_rows):
+            control.setRange(1, MAX_GRID_SIZE)
+
+        self._density_start.valueChanged.connect(self._density_end.setMinimum)
+        self._density_end.valueChanged.connect(self._density_start.setMaximum)
+        self._trajectory_duration = DEFAULT_TRAJECTORY_DURATION
+        self._trajectory_duration_control = QDoubleSpinBox()
+        self._trajectory_duration_control.setRange(0.01, 60.0)
+        self._trajectory_duration_control.setSuffix(" s")
+        self._trajectory_duration_control.setSingleStep(0.5)
+        self._trajectory_duration_control.setKeyboardTracking(False)
         self._settings_dialog = self._build_settings_dialog()
         self._settings_button = QPushButton("Settings")
         self._settings_button.clicked.connect(self._open_settings)
@@ -274,10 +299,20 @@ class AnalysisWindow(QMainWindow):
 
         self._replay = ReplayController(self)
         self._view_export_button = QPushButton("Export View")
-        self._view_export_button.hide()
         self._view_export_button.clicked.connect(self._export_replay_view)
-        self._replay_controls = ReplayControls(self._replay, self._view_export_button)
         self._replay_view = Viewport(None, None)
+        self._replay_zoom = QSlider(Qt.Orientation.Horizontal)
+        self._replay_zoom.setRange(100, 400)
+        self._replay_zoom.setValue(100)
+        self._replay_zoom.setSingleStep(10)
+        self._replay_zoom.setPageStep(50)
+        self._replay_zoom.setAccessibleName("Zoom")
+        self._replay_zoom.setToolTip("Zoom the replay viewport. Drag the view to pan.")
+        self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
+        self._replay_controls = ReplayControls(
+            self._replay, self._view_export_button, zoom_slider=self._replay_zoom
+        )
+        self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
         self._group_sample: Snapshot | None = None
@@ -309,11 +344,17 @@ class AnalysisWindow(QMainWindow):
         self._build_layout()
         self._replay.changed.connect(self._sync_replay)
         self._tabs.currentChanged.connect(self._sync_sample_tab)
-        self._tabs.currentChanged.connect(
-            lambda: self._view_export_button.setVisible(
-                self._tabs.currentWidget() is self._replay_view
-            )
+        self._tabs.currentChanged.connect(self._update_replay_actions)
+
+    def _update_replay_actions(self) -> None:
+        """Show viewport controls on the Replay tab."""
+        self._replay_controls.set_view_actions_visible(
+            self._tabs.currentWidget() is self._replay_tab
         )
+
+    def _change_replay_zoom(self, percent: int) -> None:
+        """Apply the selected viewport magnification."""
+        self._replay_view.set_zoom(percent / 100)
 
     def _build_layout(self) -> None:
         """Arrange recording controls above the chart, samples and statistics."""
@@ -346,7 +387,8 @@ class AnalysisWindow(QMainWindow):
             )
 
         tabs.addTab(samples, "Samples")
-        tabs.addTab(self._replay_view, "Replay")
+        tabs.addTab(self._replay_tab, "Replay")
+        tabs.addTab(self._density_tab, "Density")
         tabs.addTab(self._groups_tab, "Groups")
         tabs.addTab(self._population_tab, "Population")
         tabs.addTab(self._summary_tab(), "Summary")
@@ -364,24 +406,99 @@ class AnalysisWindow(QMainWindow):
         layout.addLayout(activity)
         self.setCentralWidget(central)
 
-    def _build_settings_dialog(self) -> QDialog:
-        """
-        Build the editors for the independent analytical distance thresholds.
+    def _build_replay_tab(self) -> QWidget:
+        """Place replay overlay controls beside the viewport."""
+        tab = QWidget()
+        layout = QHBoxLayout(tab)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        :return: Settings dialog owned by this analysis window.
-        """
+        controls = QWidget()
+        controls.setAutoFillBackground(True)
+        options = QVBoxLayout(controls)
+        options.setContentsMargins(12, 12, 12, 12)
+        for label, set_visible, checked in (
+            (
+                "Show group boundaries",
+                self._replay_view.set_group_boundaries_visible,
+                True,
+            ),
+            (
+                "Show group identifiers",
+                self._replay_view.set_group_identifiers_visible,
+                True,
+            ),
+            (
+                "Show group centres and directions",
+                self._replay_view.set_group_centres_visible,
+                False,
+            ),
+            (
+                "Show neighbour connectivity",
+                self._replay_view.set_neighbour_connectivity_visible,
+                False,
+            ),
+        ):
+            checkbox = QCheckBox(label)
+            checkbox.setChecked(checked)
+            checkbox.toggled.connect(set_visible)
+            options.addWidget(checkbox, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self._show_trajectories = QCheckBox("Show trajectories")
+        self._show_trajectories.toggled.connect(self._sync_sample_tab)
+        options.addWidget(self._show_trajectories, alignment=Qt.AlignmentFlag.AlignLeft)
+        options.addStretch()
+        layout.addWidget(controls)
+        layout.addWidget(self._replay_view, 1)
+        return tab
+
+    def _build_settings_dialog(self) -> QDialog:
+        """Build the settings dialog with controls grouped by analysis area."""
         dialog = QDialog(self)
-        dialog.setWindowTitle("Settings")
-        layout = QFormLayout(dialog)
-        layout.addRow("Encounter threshold", self._threshold)
-        layout.addRow("Group distance", self._group_distance)
+        dialog.setWindowTitle("Analysis Settings")
+        layout = QVBoxLayout(dialog)
+
+        encounters = QGroupBox("Population behaviour")
+        QFormLayout(encounters).addRow("Encounter threshold", self._threshold)
+        layout.addWidget(encounters)
+
+        groups = QGroupBox("Spatial groups")
+        QFormLayout(groups).addRow("Group distance", self._group_distance)
+        layout.addWidget(groups)
+
+        replay = QGroupBox("Replay")
+        QFormLayout(replay).addRow(
+            "Trajectory duration", self._trajectory_duration_control
+        )
+        layout.addWidget(replay)
+
+        self._density_settings_group = QGroupBox("Density maps")
+        density = QFormLayout(self._density_settings_group)
+        for label, control in (
+            ("Grid columns", self._density_columns),
+            ("Grid rows", self._density_rows),
+            ("Start sample", self._density_start),
+            ("End sample", self._density_end),
+        ):
+            control.setKeyboardTracking(False)
+            density.addRow(label, control)
+
+        layout.addWidget(self._density_settings_group)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        load = buttons.addButton("Load", QDialogButtonBox.ButtonRole.ActionRole)
+        save = buttons.addButton("Save", QDialogButtonBox.ButtonRole.ActionRole)
+        reset = buttons.addButton(QDialogButtonBox.StandardButton.Reset)
+        load.clicked.connect(self._load_analysis_preset)
+        save.clicked.connect(self._save_analysis_preset)
+        reset.clicked.connect(lambda: self._set_preset_controls(AnalysisPreset()))
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         dialog.rejected.connect(self._restore_settings)
-        layout.addRow(buttons)
+        dialog.accepted.connect(self._apply_density_settings)
+        dialog.accepted.connect(self._apply_trajectory_settings)
+        layout.addWidget(buttons)
         return dialog
 
     def _open_settings(self) -> None:
@@ -390,7 +507,121 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._group_distance.value(),
         )
+        self._set_preset_controls(
+            AnalysisPreset(
+                *self._original_distances,
+                self._trajectory_duration,
+                *self._density_tab.settings,
+            )
+        )
         self._settings_dialog.open()
+
+    def _set_preset_controls(self, preset: AnalysisPreset) -> None:
+        """Populate the dialog and refresh changed distance previews once."""
+        old_distances = (self._threshold.value(), self._group_distance.value())
+        with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
+            self._threshold.setValue(preset.encounter_distance)
+            self._group_distance.setValue(preset.group_distance)
+
+        self._trajectory_duration_control.setValue(preset.trajectory_duration)
+        self._density_columns.setValue(preset.grid_columns)
+        self._density_rows.setValue(preset.grid_rows)
+        count = (
+            len(self._analysis.recording.samples) if self._analysis else MAX_SNAPSHOTS
+        )
+        start, end = min(preset.start_sample, count), min(preset.end_sample, count)
+        with QSignalBlocker(self._density_start), QSignalBlocker(self._density_end):
+            self._density_start.setRange(1, end)
+            self._density_end.setRange(start, count)
+            self._density_start.setValue(start)
+            self._density_end.setValue(end)
+
+        if old_distances != (self._threshold.value(), self._group_distance.value()):
+            self._apply_group_distance()
+
+    def _load_analysis_preset(self) -> None:
+        """Choose a JSON preset and apply it to the dialog after validation."""
+        parent = self._settings_dialog
+        filename, _ = QFileDialog.getOpenFileName(
+            parent, "Load Analysis Preset", "", "JSON files (*.json)"
+        )
+        if filename:
+            try:
+                preset = AnalysisPreset.load(Path(filename))
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(parent, "Load Analysis Preset", str(error))
+            else:
+                self._set_preset_controls(preset)
+
+        self._restore_settings_focus()
+
+    def _save_analysis_preset(self) -> None:
+        """Save the values currently displayed in the settings dialog."""
+        parent = self._settings_dialog
+        filename, _ = QFileDialog.getSaveFileName(
+            parent,
+            "Save Analysis Preset",
+            "analysis-preset.json",
+            "JSON files (*.json)",
+        )
+        if not filename:
+            self._restore_settings_focus()
+            return
+
+        path = Path(filename)
+        if not path.suffix:
+            path = path.with_suffix(".json")
+
+        preset = AnalysisPreset(
+            self._threshold.value(),
+            self._group_distance.value(),
+            self._trajectory_duration_control.value(),
+            self._density_columns.value(),
+            self._density_rows.value(),
+            self._density_start.value(),
+            self._density_end.value(),
+        )
+        content = preset.to_json().encode("utf-8")
+        output = QSaveFile(str(path))
+        if (
+            output.open(QIODevice.OpenModeFlag.WriteOnly)
+            and output.write(content) == len(content)
+            and output.commit()
+        ):
+            self._restore_settings_focus()
+            return
+
+        QMessageBox.critical(parent, "Save Analysis Preset", output.errorString())
+        self._restore_settings_focus()
+
+    def _restore_settings_focus(self) -> None:
+        """Restore the settings window after the native picker has closed."""
+        QTimer.singleShot(0, self, self._activate_settings_dialog)
+
+    def _activate_settings_dialog(self) -> None:
+        """Raise the Analysis window and give its open Settings dialog focus."""
+        dialog = self._settings_dialog
+        if self.isVisible() and dialog.isVisible():
+            self.raise_()
+            dialog.raise_()
+            dialog.activateWindow()
+
+    def _apply_density_settings(self) -> None:
+        """Commit the density controls when the settings dialog is accepted."""
+        self._density_tab.set_settings(
+            self._density_columns.value(),
+            self._density_rows.value(),
+            self._density_start.value(),
+            self._density_end.value(),
+        )
+
+    def _apply_trajectory_settings(self) -> None:
+        """Commit the new lookback duration and refresh the current replay view."""
+        duration = self._trajectory_duration_control.value()
+        if duration != self._trajectory_duration:
+            self._trajectory_duration = duration
+            if self._show_trajectories.isChecked():
+                self._sync_sample_tab()
 
     def _restore_settings(self) -> None:
         """Reapply the settings from before the dialog was opened."""
@@ -476,6 +707,25 @@ class AnalysisWindow(QMainWindow):
         dialog.selectFile(f"{source.stem}-step-{sample.step}.png")
         dialog.fileSelected.connect(
             lambda filename: self._save_view_png(image, filename, "Export View")
+        )
+        dialog.finished.connect(dialog.deleteLater)
+        dialog.finished.connect(self._restore_analysis_focus)
+        dialog.open()
+
+    def _export_density_charts(self) -> None:
+        """Capture both density maps and prompt for a PNG destination."""
+        if self._analysis is None:
+            return
+
+        image = self._density_tab.capture_charts()
+        source = self._analysis.source
+        title = "Export charts"
+        dialog = QFileDialog(self, title, str(source.parent), "PNG image (*.png)")
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("png")
+        dialog.selectFile(f"{source.stem}-density.png")
+        dialog.fileSelected.connect(
+            lambda filename: self._save_view_png(image, filename, title)
         )
         dialog.finished.connect(dialog.deleteLater)
         dialog.finished.connect(self._restore_analysis_focus)
@@ -755,6 +1005,7 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
+        self._density_tab.set_recording(analysis.recording)
         self._chart.display(analysis, self._chart_columns)
         if self._replay.recording is not analysis.recording:
             self._replay.load(analysis.recording)
@@ -777,7 +1028,7 @@ class AnalysisWindow(QMainWindow):
     def _sync_sample_tab(self) -> None:
         """Present the selected sample with shared connectivity in either group view."""
         tab = self._tabs.currentWidget()
-        if tab not in (self._replay_view, self._groups_tab, self._population_tab):
+        if tab not in (self._replay_tab, self._groups_tab, self._population_tab):
             return
 
         analysis = self._analysis
@@ -798,8 +1049,15 @@ class AnalysisWindow(QMainWindow):
             self._group_sample = sample
             self._spatial_groups = groups
 
-        if tab is self._replay_view:
-            self._replay_view.display(config, sample, running=False, groups=groups)
+        if tab is self._replay_tab:
+            history = (
+                self._replay.recent_samples(self._trajectory_duration)
+                if self._show_trajectories.isChecked()
+                else ()
+            )
+            self._replay_view.display(
+                config, sample, running=False, groups=groups, history=history
+            )
         else:
             structure = measure_groups(
                 sample, config, groups, analysis.encounter_distance

@@ -89,13 +89,18 @@ class ReplayControls(QWidget):
     """Expose the same playback commands from every analysis tab."""
 
     def __init__(
-        self, replay: ReplayController, view_action: QWidget | None = None
+        self,
+        replay: ReplayController,
+        view_action: QWidget | None = None,
+        *,
+        zoom_slider: QSlider | None = None,
     ) -> None:
         """
         Lay out the transport commands and recorded sample scrubber.
 
         :param replay: Shared source of playback state.
         :param view_action: Optional replay-tab action beside the speed selector.
+        :param zoom_slider: Optional replay-tab viewport magnification control.
         """
         super().__init__()
         self._replay = replay
@@ -145,19 +150,35 @@ class ReplayControls(QWidget):
         ):
             buttons.addWidget(button)
 
+        self._view_actions = []
         buttons.addStretch()
+        if zoom_slider is not None:
+            zoom_label = QLabel("Zoom")
+            zoom_label.setBuddy(zoom_slider)
+            buttons.addWidget(zoom_label)
+            buttons.addWidget(zoom_slider, 1)
+            self._view_actions.extend((zoom_label, zoom_slider))
+
         speed_label = QLabel("Playback speed")
         speed_label.setBuddy(self._speed)
         buttons.addWidget(speed_label)
         buttons.addWidget(self._speed)
         if view_action is not None:
             buttons.addWidget(view_action)
+            self._view_actions.append(view_action)
+
+        self.set_view_actions_visible(False)
 
         layout.addLayout(buttons)
         layout.addWidget(self._scrubber)
         layout.addWidget(self._position)
         replay.changed.connect(self._refresh)
         self._refresh()
+
+    def set_view_actions_visible(self, visible: bool) -> None:
+        """Show or hide controls specific to the replay viewport."""
+        for control in self._view_actions:
+            control.setVisible(visible)
 
     def _change_speed(self, index: int) -> None:
         """

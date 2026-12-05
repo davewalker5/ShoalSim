@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shoal-sim"
-version = "1.8.0"
+version = "1.9.0"
 description = "A simulation of emergent collective behaviour in fish shoals and schools"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -28,6 +28,9 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[project.scripts]
+shoalsim-cli = "shoalsim.cli:main"
 
 [project.gui-scripts]
 shoalsim = "shoalsim.application:main"
