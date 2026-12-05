@@ -500,6 +500,7 @@ def test_run_analysis_workspace(
         dialog = analysis._settings_dialog
         assert {group.title() for group in dialog.findChildren(QGroupBox)} == {
             "Population behaviour",
+            "Replay",
             "Spatial groups",
             "Density maps",
         }
@@ -785,6 +786,23 @@ def test_analysis_replay_navigation(
         assert replay_view._snapshot is replay.sample
         assert chart._replay_index == 2
 
+        trails = window._show_trajectories
+        assert not trails.isChecked()
+        assert not replay_view._history
+        trails.click()
+        assert [sample.step for sample in replay_view._history] == [0, 10, 20]
+        replay_view.grab()
+        window._settings_button.click()
+        window._trajectory_duration_control.setValue(1.0)
+        window._settings_dialog.accept()
+        assert [sample.step for sample in replay_view._history] == [10, 20]
+        replay.step(-1)
+        assert [sample.step for sample in replay_view._history] == [0, 10]
+        replay_view.grab()
+        trails.click()
+        assert not replay_view._history
+        replay.step(1)
+
         tabs.setCurrentWidget(time_series_tab)
         area = chart._plot_area()
         centre = area.center()
@@ -1011,6 +1029,33 @@ def test_groups_and_population_follow_replay_and_settings(
         assert window._replay.index == 1
     finally:
         window.close()
+
+
+def test_trajectory_links_preserve_fish_identity_and_break_at_periodic_edges(
+    application: QApplication,
+) -> None:
+    """Draw all recorded points and skip links that would cross a periodic seam."""
+    config = replace(DEFAULTS, width=10, height=10, boundary=Boundary.PERIODIC)
+    first = Snapshot(np.array([[9, 2], [3, 8]]), np.zeros(2), 0)
+    second = Snapshot(np.array([[1, 2], [4, 8]]), np.zeros(2), 10)
+    view = Viewport(config, first)
+    try:
+        view.display(config, second, running=False, history=(first, second))
+        painter = Mock()
+        view._draw_trajectories(painter, QRectF(0, 0, 100, 100), 10)
+        lines = painter.drawLines.call_args.args[0]
+        assert [(line.x1(), line.y1(), line.x2(), line.y2()) for line in lines] == [
+            (30, 20, 40, 20)
+        ]
+        points = painter.drawPoints.call_args.args[0]
+        assert [(point.x(), point.y()) for point in points] == [
+            (90, 80),
+            (30, 20),
+            (10, 80),
+            (40, 20),
+        ]
+    finally:
+        view.close()
 
 
 @pytest.mark.parametrize(

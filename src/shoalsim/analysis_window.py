@@ -273,6 +273,12 @@ class AnalysisWindow(QMainWindow):
 
         self._density_start.valueChanged.connect(self._density_end.setMinimum)
         self._density_end.valueChanged.connect(self._density_start.setMaximum)
+        self._trajectory_duration = 2.0
+        self._trajectory_duration_control = QDoubleSpinBox()
+        self._trajectory_duration_control.setRange(0.01, 60.0)
+        self._trajectory_duration_control.setSuffix(" s")
+        self._trajectory_duration_control.setSingleStep(0.5)
+        self._trajectory_duration_control.setKeyboardTracking(False)
         self._settings_dialog = self._build_settings_dialog()
         self._settings_button = QPushButton("Settings")
         self._settings_button.clicked.connect(self._open_settings)
@@ -434,6 +440,9 @@ class AnalysisWindow(QMainWindow):
             checkbox.toggled.connect(set_visible)
             options.addWidget(checkbox, alignment=Qt.AlignmentFlag.AlignLeft)
 
+        self._show_trajectories = QCheckBox("Show trajectories")
+        self._show_trajectories.toggled.connect(self._sync_sample_tab)
+        options.addWidget(self._show_trajectories, alignment=Qt.AlignmentFlag.AlignLeft)
         options.addStretch()
         layout.addWidget(controls)
         layout.addWidget(self._replay_view, 1)
@@ -452,6 +461,12 @@ class AnalysisWindow(QMainWindow):
         groups = QGroupBox("Spatial groups")
         QFormLayout(groups).addRow("Group distance", self._group_distance)
         layout.addWidget(groups)
+
+        replay = QGroupBox("Replay")
+        QFormLayout(replay).addRow(
+            "Trajectory duration", self._trajectory_duration_control
+        )
+        layout.addWidget(replay)
 
         self._density_settings_group = QGroupBox("Density maps")
         density = QFormLayout(self._density_settings_group)
@@ -472,6 +487,7 @@ class AnalysisWindow(QMainWindow):
         buttons.rejected.connect(dialog.reject)
         dialog.rejected.connect(self._restore_settings)
         dialog.accepted.connect(self._apply_density_settings)
+        dialog.accepted.connect(self._apply_trajectory_settings)
         layout.addWidget(buttons)
         return dialog
 
@@ -493,6 +509,7 @@ class AnalysisWindow(QMainWindow):
                 self._density_start.setValue(start)
                 self._density_end.setValue(end)
 
+        self._trajectory_duration_control.setValue(self._trajectory_duration)
         self._settings_dialog.open()
 
     def _apply_density_settings(self) -> None:
@@ -504,6 +521,14 @@ class AnalysisWindow(QMainWindow):
                 self._density_start.value(),
                 self._density_end.value(),
             )
+
+    def _apply_trajectory_settings(self) -> None:
+        """Commit the new lookback duration and refresh the current replay view."""
+        duration = self._trajectory_duration_control.value()
+        if duration != self._trajectory_duration:
+            self._trajectory_duration = duration
+            if self._show_trajectories.isChecked():
+                self._sync_sample_tab()
 
     def _restore_settings(self) -> None:
         """Reapply the settings from before the dialog was opened."""
@@ -932,7 +957,14 @@ class AnalysisWindow(QMainWindow):
             self._spatial_groups = groups
 
         if tab is self._replay_tab:
-            self._replay_view.display(config, sample, running=False, groups=groups)
+            history = (
+                self._replay.recent_samples(self._trajectory_duration)
+                if self._show_trajectories.isChecked()
+                else ()
+            )
+            self._replay_view.display(
+                config, sample, running=False, groups=groups, history=history
+            )
         else:
             structure = measure_groups(
                 sample, config, groups, analysis.encounter_distance

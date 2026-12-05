@@ -6,7 +6,7 @@ from time import perf_counter
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -81,6 +81,7 @@ class Viewport(QWidget):
         self.setMinimumSize(240, 180)
         self._config = config
         self._snapshot = snapshot
+        self._history: tuple[Snapshot, ...] = ()
         self._groups: SpatialGroups | None = None
         self._group_boundaries_visible = True
         self._group_identifiers_visible = True
@@ -205,6 +206,7 @@ class Viewport(QWidget):
         running: bool,
         *,
         groups: SpatialGroups | None = None,
+        history: tuple[Snapshot, ...] = (),
     ) -> None:
         """
         Store a coherent frame for the next paint event.
@@ -213,6 +215,7 @@ class Viewport(QWidget):
         :param snapshot: Latest complete model step.
         :param running: Whether timed playback is active.
         :param groups: Optional connectivity for this snapshot, drawn during replay.
+        :param history: Recorded samples in the visible trajectory interval.
         """
         if running != self._running:
             self._frame_count = 0
@@ -231,6 +234,7 @@ class Viewport(QWidget):
             self._group_outlines = None
 
         self._groups = groups
+        self._history = history
         self._running = running
         self._config = config
         self._snapshot = snapshot
@@ -408,6 +412,42 @@ class Viewport(QWidget):
             painter.setPen(QPen(colour, 1.0))
             painter.drawPath(path)
 
+    def _draw_trajectories(
+        self, painter: QPainter, domain: QRectF, scale: float
+    ) -> None:
+        """Draw recorded positions and join successive positions of each fish."""
+        line_pen = QPen(QColor(141, 218, 204, 95), 1.0)
+        point_pen = QPen(QColor(141, 218, 204, 205), 3.0)
+        point_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        periodic = self._config.boundary is Boundary.PERIODIC
+        half_extent = np.array([self._config.width, self._config.height]) / 2
+        # Batch Qt primitives to keep long lookbacks bounded. Include the
+        # preceding sample in each batch to keep the adjoining links intact.
+        for offset in range(0, len(self._history), 64):
+            first = max(0, offset - 1)
+            batch = self._history[first : offset + 64]
+            positions = np.stack([sample.positions for sample in batch])
+            points = positions * (scale, -scale) + (domain.left(), domain.bottom())
+            starts, ends = points[:-1], points[1:]
+            if periodic:
+                # Leave a gap at a seam and draw only the recorded endpoints.
+                connected = np.all(
+                    np.abs(np.diff(positions, axis=0)) < half_extent, axis=2
+                )
+                starts, ends = starts[connected], ends[connected]
+
+            painter.setPen(line_pen)
+            painter.drawLines(
+                [
+                    QLineF(QPointF(*start), QPointF(*end))
+                    for start, end in zip(starts.reshape(-1, 2), ends.reshape(-1, 2))
+                ]
+            )
+            painter.setPen(point_pen)
+            painter.drawPoints(
+                [QPointF(*point) for point in points[offset - first :].reshape(-1, 2)]
+            )
+
     def _draw_group_labels(
         self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
     ) -> None:
@@ -519,6 +559,9 @@ class Viewport(QWidget):
         painter.drawRect(domain)
         painter.setClipRect(domain, Qt.ClipOperation.IntersectClip)
         glyph_size = self._zoom * max(2.5, min(8, scale / self._zoom))
+        if self._history:
+            self._draw_trajectories(painter, domain, scale)
+
         if self._groups is not None and self._group_boundaries_visible:
             self._draw_group_outlines(painter, self._groups, domain, scale, glyph_size)
 
