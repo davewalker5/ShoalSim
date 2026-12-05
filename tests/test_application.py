@@ -627,10 +627,30 @@ def test_analysis_replay_navigation(
         assert "Rotational order (unitless)  Unavailable" in chart.replay_readings()
 
         export_view = window._view_export_button
+        zoom = window._replay_zoom
         assert not export_view.isVisible()
+        assert not zoom.isVisible()
         tabs.setCurrentWidget(window._replay_tab)
         assert export_view.isVisible()
+        assert zoom.isVisible()
         assert replay_view._snapshot is replay.sample
+
+        fitted_domain, fitted_scale = replay_view._domain_geometry()
+        start = replay_view._view_area().center().toPoint()
+        destination = start + QPoint(35, 30)
+        zoom.setValue(400)
+        zoomed_domain, zoomed_scale = replay_view._domain_geometry()
+        assert zoomed_scale == pytest.approx(4 * fitted_scale)
+        assert zoomed_domain.center() == fitted_domain.center()
+        QTest.mousePress(replay_view, Qt.MouseButton.LeftButton, pos=start)
+        assert replay_view.cursor().shape() == Qt.CursorShape.ClosedHandCursor
+        QTest.mouseMove(replay_view, destination)
+        QTest.mouseRelease(replay_view, Qt.MouseButton.LeftButton, pos=destination)
+        assert replay_view.cursor().shape() == Qt.CursorShape.OpenHandCursor
+        panned_domain, _ = replay_view._domain_geometry()
+        assert panned_domain.center() != zoomed_domain.center()
+        assert panned_domain.contains(replay_view._view_area())
+        assert replay.index == 0
         expected_view = replay_view.grab().toImage()
         replay_destination = tmp_path / "replay-view.png"
         with monkeypatch.context() as picker:
@@ -700,6 +720,13 @@ def test_analysis_replay_navigation(
 
         controls._scrubber.setValue(2)
         assert replay_view._snapshot.step == 20
+        assert replay_view._domain_geometry()[0] == panned_domain
+        zoom.setValue(100)
+        assert replay_view._domain_geometry() == (fitted_domain, fitted_scale)
+        QTest.mousePress(replay_view, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(replay_view, destination)
+        QTest.mouseRelease(replay_view, Qt.MouseButton.LeftButton, pos=destination)
+        assert replay_view._domain_geometry()[0] == fitted_domain
         window._threshold.setValue(3.0)
         _wait_for_analysis(application, window)
         assert replay.time == 2

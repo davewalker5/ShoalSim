@@ -1,12 +1,13 @@
 """Aspect-preserving Qt painting for model snapshots."""
 
 from itertools import product
+from math import floor, log10
 from time import perf_counter
 from typing import override
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Boundary, Configuration
@@ -85,6 +86,9 @@ class Viewport(QWidget):
         self._group_identifiers_visible = True
         self._group_centres_visible = False
         self._neighbour_connectivity_visible = False
+        self._zoom = 1.0
+        self._pan = QPointF()
+        self._drag_position: QPointF | None = None
         self._group_outlines: dict[int, QPainterPath] | None = None
         self._outline_domain = QRectF()
         self._running = False
@@ -119,6 +123,63 @@ class Viewport(QWidget):
         """Show or hide direct links between neighbouring fish."""
         self._neighbour_connectivity_visible = visible
         self.update()
+
+    def set_zoom(self, factor: float) -> None:
+        """Magnify the scene relative to its fitted size."""
+        self._zoom = max(1.0, factor)
+        if self._zoom == 1.0:
+            self._pan = QPointF()
+            self._drag_position = None
+            self.unsetCursor()
+        elif self._drag_position is None:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+        self.update()
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """Begin panning on a left-button press in the zoomed viewport."""
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._zoom > 1.0
+            and self._config is not None
+            and self._view_area().contains(event.position())
+        ):
+            self._drag_position = event.position()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+
+        super().mousePressEvent(event)
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        """Translate the visible domain with the pointer, within its pan limits."""
+        if self._drag_position is None:
+            super().mouseMoveEvent(event)
+            return
+
+        domain, scale = self._domain_geometry()
+        offset = domain.center() - self._view_area().center()
+        delta = event.position() - self._drag_position
+        self._pan = (offset + delta) / scale
+        self._drag_position = event.position()
+        self.update()
+        event.accept()
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        """Finish panning and restore the open-hand cursor."""
+        if (
+            self._drag_position is not None
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            self._drag_position = None
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+
+        super().mouseReleaseEvent(event)
 
     @property
     def render_rate(self) -> float | None:
@@ -185,25 +246,48 @@ class Viewport(QWidget):
         :param scale: Pixels per body length.
         """
         length = min(10.0, self._config.width / 4)
+        if self._zoom > 1.0:
+            domain = domain.intersected(self._view_area())
+            max_length = domain.width() / (3 * scale)
+            if length > max_length:
+                unit = 10.0 ** floor(log10(max_length))
+                length = max(
+                    step * unit for step in (0.5, 1, 2, 5) if step * unit <= max_length
+                )
+
         origin = domain.bottomLeft() + QPointF(8, 16)
         painter.setPen(LABEL)
         painter.drawLine(origin, origin + QPointF(length * scale, 0))
         painter.drawText(origin + QPointF(length * scale + 6, 4), f"{length:g} BL")
 
+    def _view_area(self) -> QRectF:
+        """Reserve gutters around the scene and space for its scale bar."""
+        return QRectF(
+            VIEW_MARGIN,
+            VIEW_MARGIN - 8,
+            self.width() - 2 * VIEW_MARGIN,
+            self.height() - 3 * VIEW_MARGIN,
+        )
+
     def _domain_geometry(self) -> tuple[QRectF, float]:
         """
-        Fit the domain using a single scale for both axes.
+        Position the zoomed domain using a single scale for both axes.
 
         :return: Domain rectangle and pixels per body length.
         """
-        scale = min(
-            (self.width() - 2 * VIEW_MARGIN) / self._config.width,
-            (self.height() - 3 * VIEW_MARGIN) / self._config.height,
+        area = self._view_area()
+        scale = self._zoom * min(
+            area.width() / self._config.width, area.height() / self._config.height
         )
         width = self._config.width * scale
         height = self._config.height * scale
+        max_x = max(0.0, (width - area.width()) / 2)
+        max_y = max(0.0, (height - area.height()) / 2)
+        x = max(-max_x, min(max_x, self._pan.x() * scale))
+        y = max(-max_y, min(max_y, self._pan.y() * scale))
+        centre = area.center() + QPointF(x, y)
         return QRectF(
-            (self.width() - width) / 2, (self.height() - height) / 2 - 8, width, height
+            centre.x() - width / 2, centre.y() - height / 2, width, height
         ), scale
 
     def _build_group_outlines(
@@ -426,12 +510,15 @@ class Viewport(QWidget):
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         domain, scale = self._domain_geometry()
+        painter.save()
+        if self._zoom > 1.0:
+            painter.setClipRect(self._view_area())
+
         painter.setPen(QPen(BOUNDARY))
         painter.setBrush(DOMAIN)
         painter.drawRect(domain)
-        painter.save()
-        painter.setClipRect(domain)
-        glyph_size = max(2.5, min(8, scale))
+        painter.setClipRect(domain, Qt.ClipOperation.IntersectClip)
+        glyph_size = self._zoom * max(2.5, min(8, scale / self._zoom))
         if self._groups is not None and self._group_boundaries_visible:
             self._draw_group_outlines(painter, self._groups, domain, scale, glyph_size)
 

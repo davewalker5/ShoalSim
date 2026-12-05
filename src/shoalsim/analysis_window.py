@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QSlider,
     QTableView,
     QTableWidget,
     QTableWidgetItem,
@@ -274,10 +275,19 @@ class AnalysisWindow(QMainWindow):
 
         self._replay = ReplayController(self)
         self._view_export_button = QPushButton("Export View")
-        self._view_export_button.hide()
         self._view_export_button.clicked.connect(self._export_replay_view)
-        self._replay_controls = ReplayControls(self._replay, self._view_export_button)
         self._replay_view = Viewport(None, None)
+        self._replay_zoom = QSlider(Qt.Orientation.Horizontal)
+        self._replay_zoom.setRange(100, 400)
+        self._replay_zoom.setValue(100)
+        self._replay_zoom.setSingleStep(10)
+        self._replay_zoom.setPageStep(50)
+        self._replay_zoom.setAccessibleName("Zoom")
+        self._replay_zoom.setToolTip("Zoom the replay viewport. Drag the view to pan.")
+        self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
+        self._replay_controls = ReplayControls(
+            self._replay, self._view_export_button, zoom_slider=self._replay_zoom
+        )
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -310,11 +320,17 @@ class AnalysisWindow(QMainWindow):
         self._build_layout()
         self._replay.changed.connect(self._sync_replay)
         self._tabs.currentChanged.connect(self._sync_sample_tab)
-        self._tabs.currentChanged.connect(
-            lambda: self._view_export_button.setVisible(
-                self._tabs.currentWidget() is self._replay_tab
-            )
+        self._tabs.currentChanged.connect(self._update_replay_actions)
+
+    def _update_replay_actions(self) -> None:
+        """Show viewport controls on the Replay tab."""
+        self._replay_controls.set_view_actions_visible(
+            self._tabs.currentWidget() is self._replay_tab
         )
+
+    def _change_replay_zoom(self, percent: int) -> None:
+        """Apply the selected viewport magnification."""
+        self._replay_view.set_zoom(percent / 100)
 
     def _build_layout(self) -> None:
         """Arrange recording controls above the chart, samples and statistics."""
