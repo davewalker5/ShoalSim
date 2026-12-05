@@ -84,6 +84,7 @@ class Viewport(QWidget):
         self._group_boundaries_visible = True
         self._group_identifiers_visible = True
         self._group_centres_visible = False
+        self._neighbour_connectivity_visible = False
         self._group_outlines: dict[int, QPainterPath] | None = None
         self._outline_domain = QRectF()
         self._running = False
@@ -112,6 +113,11 @@ class Viewport(QWidget):
     def set_group_centres_visible(self, visible: bool) -> None:
         """Show or hide the group centres, directions and readings."""
         self._group_centres_visible = visible
+        self.update()
+
+    def set_neighbour_connectivity_visible(self, visible: bool) -> None:
+        """Show or hide direct links between neighbouring fish."""
+        self._neighbour_connectivity_visible = visible
         self.update()
 
     @property
@@ -273,6 +279,51 @@ class Viewport(QWidget):
             painter.setPen(QPen(group_colour(component_id), 1.5, Qt.PenStyle.DotLine))
             painter.drawPath(outline)
 
+    def _draw_neighbour_connections(
+        self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
+    ) -> None:
+        """Draw direct group links using the shortest periodic displacement."""
+        if not groups.connections:
+            return
+
+        first, second = np.asarray(groups.connections).T
+        positions = self._snapshot.positions
+        arena_size = np.array([self._config.width, self._config.height])
+        if self._config.boundary is Boundary.PERIODIC:
+            wraps = np.rint((positions[second] - positions[first]) / arena_size)
+        else:
+            wraps = np.zeros((len(first), 2))
+
+        screen_positions = positions * np.array([scale, -scale]) + (
+            domain.left(),
+            domain.bottom(),
+        )
+        screen_wraps = wraps * np.array([domain.width(), -domain.height()])
+        paths: dict[int, QPainterPath] = {}
+        for source, target, (wrap_x, wrap_y) in zip(first, second, screen_wraps):
+            component_id = groups.membership[source]
+            if component_id not in paths:
+                paths[component_id] = QPainterPath()
+
+            path = paths[component_id]
+            start = QPointF(*screen_positions[source])
+            end = QPointF(*screen_positions[target]) - QPointF(wrap_x, wrap_y)
+            # Let the arena clip each segment. A corner crossing can also
+            # leave a visible segment along one of the adjacent edges.
+            x_shifts = (0.0, wrap_x) if wrap_x else (0.0,)
+            y_shifts = (0.0, wrap_y) if wrap_y else (0.0,)
+            for shift_x, shift_y in product(x_shifts, y_shifts):
+                shift = QPointF(shift_x, shift_y)
+                path.moveTo(start + shift)
+                path.lineTo(end + shift)
+
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for component_id, path in paths.items():
+            colour = group_colour(component_id)
+            colour.setAlpha(165)
+            painter.setPen(QPen(colour, 1.0))
+            painter.drawPath(path)
+
     def _draw_group_labels(
         self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
     ) -> None:
@@ -383,6 +434,9 @@ class Viewport(QWidget):
         glyph_size = max(2.5, min(8, scale))
         if self._groups is not None and self._group_boundaries_visible:
             self._draw_group_outlines(painter, self._groups, domain, scale, glyph_size)
+
+        if self._groups is not None and self._neighbour_connectivity_visible:
+            self._draw_neighbour_connections(painter, self._groups, domain, scale)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(FISH)

@@ -897,6 +897,19 @@ def test_groups_and_population_follow_replay_and_settings(
         centres.click()
         assert replay_view.grab().toImage() == both_visible
 
+        connectivity = overlays["Show neighbour connectivity"]
+        assert not connectivity.isChecked()
+        window._group_distance.setValue(16)
+        without_links = replay_view.grab().toImage()
+        connectivity.click()
+        assert replay_view.grab().toImage() != without_links
+        window._group_distance.setValue(0.25)
+        no_connections = replay_view.grab().toImage()
+        connectivity.click()
+        assert replay_view.grab().toImage() == no_connections
+        window._group_distance.setValue(DEFAULT_GROUP_DISTANCE)
+        assert replay_view.grab().toImage() == both_visible
+
         window._replay.seek(1)
         window._tabs.setCurrentWidget(tab)
         assert tab._structure.text() == (
@@ -919,6 +932,52 @@ def test_groups_and_population_follow_replay_and_settings(
         assert window._replay.index == 1
     finally:
         window.close()
+
+
+@pytest.mark.parametrize(
+    ("boundary", "positions", "segments"),
+    [
+        (
+            Boundary.ENCLOSED,
+            [(1, 5), (3, 5), (5, 5)],
+            [(10, 50, 30, 50), (30, 50, 50, 50)],
+        ),
+        (Boundary.PERIODIC, [(1, 5), (9, 5)], [(10, 50, -10, 50), (110, 50, 90, 50)]),
+        (
+            Boundary.PERIODIC,
+            [(1, 1), (9, 9)],
+            [
+                (10, 90, -10, 110),
+                (10, -10, -10, 10),
+                (110, 90, 90, 110),
+                (110, -10, 90, 10),
+            ],
+        ),
+    ],
+)
+def test_replay_connectivity_uses_direct_links_and_wraps(
+    application: QApplication,
+    boundary: Boundary,
+    positions: list[tuple[float, float]],
+    segments: list[tuple[int, int, int, int]],
+) -> None:
+    """Draw direct links, including the periodic copies clipped at arena edges."""
+    config = replace(DEFAULTS, width=10, height=10, boundary=boundary)
+    sample = Snapshot(np.array(positions), np.zeros(len(positions)), 0)
+    groups = identify_groups(sample, config, SpatialGroupSettings(3.0))
+    view = Viewport(config, sample)
+    painter = Mock()
+    try:
+        view._draw_neighbour_connections(painter, groups, QRectF(0, 0, 100, 100), 10)
+        painter.drawPath.assert_called_once()
+        path = painter.drawPath.call_args.args[0]
+        points = [path.elementAt(i) for i in range(path.elementCount())]
+        assert [
+            (start.x, start.y, end.x, end.y)
+            for start, end in zip(points[::2], points[1::2])
+        ] == segments
+    finally:
+        view.close()
 
 
 @pytest.mark.parametrize(

@@ -392,6 +392,11 @@ class AnalysisWindow(QMainWindow):
                 self._replay_view.set_group_centres_visible,
                 False,
             ),
+            (
+                "Show neighbour connectivity",
+                self._replay_view.set_neighbour_connectivity_visible,
+                False,
+            ),
         ):
             checkbox = QCheckBox(label)
             checkbox.setChecked(checked)
