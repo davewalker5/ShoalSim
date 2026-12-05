@@ -60,32 +60,47 @@ def _periodic_centre(coordinates: FloatArray) -> float | None:
     return float(means[best] % 1.0)
 
 
-def _centre_offsets(
+def group_centre(
     positions: FloatArray, periodic_size: FloatArray | None
 ) -> FloatArray | None:
     """
-    Find Cartesian offsets from the least-squares group centre.
+    Find the least-squares centre of a non-empty set of positions.
 
-    :param positions: Non-empty positions in BL.
+    :param positions: Cartesian positions in BL.
     :param periodic_size: Arena extents in BL, or None for enclosed boundaries.
-    :return: Centred offsets, or None if the periodic centre is ambiguous.
+    :return: Cartesian centre in BL, or None if the periodic centre is ambiguous.
     """
-    # In an enclosed arena, the ordinary mean is the least-squares centre.
     if periodic_size is None:
-        return positions - positions.mean(axis=0)
+        return positions.mean(axis=0)
 
-    # Across wraparound boundaries, find the centre along each axis separately
-    # because squared distance is the sum of the squared offsets on those axes.
+    # Squared distance is the sum of the squared offsets on the two axes.
     fractions = positions / periodic_size
     centre_x = _periodic_centre(fractions[:, 0])
     centre_y = _periodic_centre(fractions[:, 1])
     if centre_x is None or centre_y is None:
         return None
 
-    # Use the shortest offset to the centre across each wraparound edge,
-    # then express those offsets in body lengths.
-    offsets = fractions - np.array([centre_x, centre_y])
-    return (offsets - np.rint(offsets)) * periodic_size
+    return np.array([centre_x, centre_y]) * periodic_size
+
+
+def heading_vectors(headings: FloatArray) -> FloatArray:
+    """Convert Cartesian headings in radians to unit vectors."""
+    return np.column_stack((np.cos(headings), np.sin(headings)))
+
+
+def _centre_offsets(
+    positions: FloatArray, periodic_size: FloatArray | None
+) -> FloatArray | None:
+    """Find minimum-image offsets in BL from the least-squares centre."""
+    centre = group_centre(positions, periodic_size)
+    if centre is None:
+        return None
+
+    offsets = positions - centre
+    if periodic_size is not None:
+        offsets -= np.rint(offsets / periodic_size) * periodic_size
+
+    return offsets
 
 
 def _centre_metrics(
@@ -186,7 +201,7 @@ def measure(
 
     # Use the same arena geometry for group spread and pair distances.
     periodic_size = arena_size if config.boundary is Boundary.PERIODIC else None
-    directions = np.column_stack((np.cos(headings), np.sin(headings)))
+    directions = heading_vectors(headings)
 
     # Aligned headings reinforce each other. Opposing headings cancel, making
     # the length of the mean heading a measure of group-wide alignment.

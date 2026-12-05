@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Boundary, Configuration
+from shoalsim.measurement import group_centre, heading_vectors
 from shoalsim.spatial import SpatialGroups
 from shoalsim.spatial import group_label as group_label
 from shoalsim.state import Snapshot
@@ -20,6 +21,8 @@ BOUNDARY = QColor("#52747e")
 FISH = QColor("#8ddacc")
 GROUP_HUE_STEP = 137
 GROUP_OUTLINE_PADDING = 2.0
+GROUP_DIRECTION_LENGTH = 48.0
+MIN_GROUP_DIRECTION_AGREEMENT = 0.1
 LABEL = QColor("#d2e8e8")
 VIEW_MARGIN = 16
 DISPLAY_RATES = (30, 60)
@@ -80,6 +83,7 @@ class Viewport(QWidget):
         self._groups: SpatialGroups | None = None
         self._group_boundaries_visible = True
         self._group_identifiers_visible = True
+        self._group_centres_visible = False
         self._group_outlines: dict[int, QPainterPath] | None = None
         self._outline_domain = QRectF()
         self._running = False
@@ -103,6 +107,11 @@ class Viewport(QWidget):
     def set_group_identifiers_visible(self, visible: bool) -> None:
         """Show or hide the group labels."""
         self._group_identifiers_visible = visible
+        self.update()
+
+    def set_group_centres_visible(self, visible: bool) -> None:
+        """Show or hide the group centres, directions and readings."""
+        self._group_centres_visible = visible
         self.update()
 
     @property
@@ -296,6 +305,62 @@ class Viewport(QWidget):
             painter.setPen(group_colour(component_id))
             painter.drawText(QPointF(left, baseline), label)
 
+    def _draw_group_centres(
+        self, painter: QPainter, groups: SpatialGroups, domain: QRectF, scale: float
+    ) -> None:
+        """Draw defined centres, resultant headings and readings in group colours."""
+        periodic = self._config.boundary is Boundary.PERIODIC
+        arena_size = np.array([self._config.width, self._config.height])
+        x_shifts = (-domain.width(), 0.0, domain.width()) if periodic else (0.0,)
+        y_shifts = (-domain.height(), 0.0, domain.height()) if periodic else (0.0,)
+        shifts = tuple(product(x_shifts, y_shifts))
+        font = painter.fontMetrics()
+        for component_id, members in enumerate(groups.components):
+            if len(members) < 2:
+                continue
+
+            indices = list(members)
+            centre = group_centre(
+                self._snapshot.positions[indices], arena_size if periodic else None
+            )
+            if centre is None:
+                continue
+
+            x, y = centre
+            origin = QPointF(domain.left() + x * scale, domain.bottom() - y * scale)
+            dx, dy = heading_vectors(self._snapshot.headings[indices]).mean(axis=0)
+            polarisation = min(1.0, float(np.hypot(dx, dy)))
+            colour = group_colour(component_id)
+            painter.setPen(QPen(colour, 1.5))
+            painter.setBrush(DOMAIN)
+            for shift_x, shift_y in shifts:
+                anchor = origin + QPointF(shift_x, shift_y)
+                if polarisation >= MIN_GROUP_DIRECTION_AGREEMENT:
+                    vector = QPointF(dx, -dy) * GROUP_DIRECTION_LENGTH
+                    tip = anchor + vector
+                    # Scale the arrowhead with the shaft for short resultants.
+                    back = vector * min(
+                        0.35, 7.0 / (polarisation * GROUP_DIRECTION_LENGTH)
+                    )
+                    side = QPointF(-back.y(), back.x()) * 0.5
+                    painter.drawLine(anchor, tip)
+                    painter.drawLine(tip, tip - back + side)
+                    painter.drawLine(tip, tip - back - side)
+
+                painter.drawEllipse(anchor, 3.5, 3.5)
+
+            reading = f"N={len(members)}  P={polarisation:.2f}"
+            width = font.horizontalAdvance(reading)
+            left = max(domain.left(), min(origin.x() + 6, domain.right() - width))
+            baseline = min(
+                domain.bottom() - font.descent(), origin.y() + font.height() + 5
+            )
+            painter.fillRect(
+                QRectF(left, baseline - font.ascent(), width, font.height()), DOMAIN
+            )
+            painter.setPen(colour)
+            painter.drawText(QPointF(left, baseline), reading)
+
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
         """
@@ -331,6 +396,9 @@ class Viewport(QWidget):
             painter.scale(glyph_size, glyph_size)
             painter.drawPath(FISH_GLYPH)
             painter.restore()
+
+        if self._groups is not None and self._group_centres_visible:
+            self._draw_group_centres(painter, self._groups, domain, scale)
 
         if self._groups is not None and self._group_identifiers_visible:
             self._draw_group_labels(painter, self._groups, domain, scale)

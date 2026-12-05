@@ -376,12 +376,25 @@ class AnalysisWindow(QMainWindow):
         controls.setAutoFillBackground(True)
         options = QVBoxLayout(controls)
         options.setContentsMargins(12, 12, 12, 12)
-        for label, set_visible in (
-            ("Show group boundaries", self._replay_view.set_group_boundaries_visible),
-            ("Show group identifiers", self._replay_view.set_group_identifiers_visible),
+        for label, set_visible, checked in (
+            (
+                "Show group boundaries",
+                self._replay_view.set_group_boundaries_visible,
+                True,
+            ),
+            (
+                "Show group identifiers",
+                self._replay_view.set_group_identifiers_visible,
+                True,
+            ),
+            (
+                "Show group centres and directions",
+                self._replay_view.set_group_centres_visible,
+                False,
+            ),
         ):
             checkbox = QCheckBox(label)
-            checkbox.setChecked(True)
+            checkbox.setChecked(checked)
             checkbox.toggled.connect(set_visible)
             options.addWidget(checkbox, alignment=Qt.AlignmentFlag.AlignLeft)
 

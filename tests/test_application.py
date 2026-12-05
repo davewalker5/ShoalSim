@@ -10,7 +10,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 from openpyxl import load_workbook
-from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
+from PySide6.QtCore import QPoint, QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -33,13 +33,17 @@ from shoalsim import controller
 from shoalsim.analysis_export import ExportDataset
 from shoalsim.analysis_window import AnalysisWindow
 from shoalsim.application import MainWindow
-from shoalsim.configuration import DEFAULTS, Configuration
+from shoalsim.configuration import DEFAULTS, Boundary, Configuration
 from shoalsim.preset import Preset, RecordingSettings
 from shoalsim.recording import Recorder, RunRecording
 from shoalsim.replay import PlaybackDirection
-from shoalsim.spatial import DEFAULT_GROUP_DISTANCE
+from shoalsim.spatial import (
+    DEFAULT_GROUP_DISTANCE,
+    SpatialGroupSettings,
+    identify_groups,
+)
 from shoalsim.state import Snapshot
-from shoalsim.viewport import group_colour, group_label
+from shoalsim.viewport import Viewport, group_colour, group_label
 
 
 @pytest.fixture(scope="module")
@@ -886,6 +890,13 @@ def test_groups_and_population_follow_replay_and_settings(
         identifiers.click()
         assert replay_view.grab().toImage() == both_visible
 
+        centres = overlays["Show group centres and directions"]
+        assert not centres.isChecked()
+        centres.click()
+        assert replay_view.grab().toImage() != both_visible
+        centres.click()
+        assert replay_view.grab().toImage() == both_visible
+
         window._replay.seek(1)
         window._tabs.setCurrentWidget(tab)
         assert tab._structure.text() == (
@@ -908,6 +919,49 @@ def test_groups_and_population_follow_replay_and_settings(
         assert window._replay.index == 1
     finally:
         window.close()
+
+
+@pytest.mark.parametrize(
+    ("positions", "headings", "centre_x", "direction_visible"),
+    [
+        ([(9.5, 5), (0.5, 5)], [0, 0], 0.0, True),
+        ([(9.5, 5), (0.5, 5)], [0, np.pi], 0.0, False),
+        ([(0, 5), (5, 5)], [0, 0], None, False),
+    ],
+)
+def test_replay_group_centres_respect_periodicity_and_heading_agreement(
+    application: QApplication,
+    positions: list[tuple[float, float]],
+    headings: list[float],
+    centre_x: float | None,
+    direction_visible: bool,
+) -> None:
+    """Paint wraparound centres and suppress undefined centres or directions."""
+    config = replace(DEFAULTS, width=10, height=10, boundary=Boundary.PERIODIC)
+    sample = Snapshot(np.array(positions), np.array(headings), 0)
+    groups = identify_groups(sample, config, SpatialGroupSettings(5.0))
+    view = Viewport(config, sample)
+    painter = Mock()
+    painter.fontMetrics().horizontalAdvance.return_value = 50
+    painter.fontMetrics().height.return_value = 12
+    painter.fontMetrics().ascent.return_value = 9
+    painter.fontMetrics().descent.return_value = 3
+    try:
+        view._draw_group_centres(painter, groups, QRectF(0, 0, 100, 100), 10)
+        assert painter.drawLine.called == direction_visible
+        if centre_x is None:
+            painter.drawEllipse.assert_not_called()
+            painter.drawText.assert_not_called()
+        else:
+            centres = [call.args[0] for call in painter.drawEllipse.call_args_list]
+            assert any(point.x() == centre_x and point.y() == 50 for point in centres)
+            assert any(point.x() == 100 and point.y() == 50 for point in centres)
+            if direction_visible:
+                start, tip = painter.drawLine.call_args_list[0].args
+                assert tip.x() > start.x()
+                assert tip.y() == start.y()
+    finally:
+        view.close()
 
 
 def test_group_charts_follow_replay_and_group_distance(
