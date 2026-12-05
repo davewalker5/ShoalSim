@@ -51,8 +51,16 @@ class AnalysisPreset:
             raise ValueError("The end sample must be at or after the start sample.")
 
     @classmethod
-    def load(cls, path: Path) -> AnalysisPreset:
-        """Read a validated preset, defaulting omitted endpoints to the full range."""
+    def load(cls, path: Path, *, last_sample: int = MAX_SNAPSHOTS) -> AnalysisPreset:
+        """
+        Read a validated preset, defaulting omitted endpoints to the full range.
+
+        :param path: JSON analysis preset.
+        :param last_sample: Default end sample if the preset omits it.
+        :return: Validated settings.
+        :raises OSError: The preset could not be read.
+        :raises ValueError: The preset is invalid.
+        """
         data = json.loads(path.read_text(encoding="utf-8"))
         if (
             not isinstance(data, dict)
@@ -73,7 +81,7 @@ class AnalysisPreset:
                 "The preset must contain all non-interval analysis settings."
             )
 
-        return cls(**settings)
+        return cls(**({"end_sample": last_sample} | settings))
 
     def to_json(self) -> str:
         """Encode the preset as versioned JSON."""

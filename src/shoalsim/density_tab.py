@@ -129,6 +129,9 @@ class DensityTab(QWidget):
 
     def capture_charts(self) -> QPixmap:
         """Capture both maps and their colour scales in one image."""
+        if self._dirty and self._recording is not None:
+            self._render_charts(self._recording)
+
         return self._maps.grab()
 
     def set_recording(self, recording: RunRecording) -> None:
@@ -165,7 +168,10 @@ class DensityTab(QWidget):
         if self._recording is None or not self.isVisible():
             return
 
-        recording = self._recording
+        self._render_charts(self._recording)
+
+    def _render_charts(self, recording: RunRecording) -> None:
+        """Calculate and paint the charts, including for offscreen capture."""
         columns, rows, start_sample, end_sample = self.settings
         first, last = start_sample - 1, end_sample - 1
         occupancy, density = spatial_maps(recording, first, last, columns, rows)

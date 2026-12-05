@@ -29,6 +29,9 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[project.scripts]
+shoalsim-cli = "shoalsim.cli:main"
+
 [project.gui-scripts]
 shoalsim = "shoalsim.application:main"
 
