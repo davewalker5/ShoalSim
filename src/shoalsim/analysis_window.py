@@ -278,6 +278,7 @@ class AnalysisWindow(QMainWindow):
         self._view_export_button.clicked.connect(self._export_replay_view)
         self._replay_controls = ReplayControls(self._replay, self._view_export_button)
         self._replay_view = Viewport(None, None)
+        self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
         self._group_sample: Snapshot | None = None
@@ -311,7 +312,7 @@ class AnalysisWindow(QMainWindow):
         self._tabs.currentChanged.connect(self._sync_sample_tab)
         self._tabs.currentChanged.connect(
             lambda: self._view_export_button.setVisible(
-                self._tabs.currentWidget() is self._replay_view
+                self._tabs.currentWidget() is self._replay_tab
             )
         )
 
@@ -346,7 +347,7 @@ class AnalysisWindow(QMainWindow):
             )
 
         tabs.addTab(samples, "Samples")
-        tabs.addTab(self._replay_view, "Replay")
+        tabs.addTab(self._replay_tab, "Replay")
         tabs.addTab(self._groups_tab, "Groups")
         tabs.addTab(self._population_tab, "Population")
         tabs.addTab(self._summary_tab(), "Summary")
@@ -363,6 +364,31 @@ class AnalysisWindow(QMainWindow):
         activity.addWidget(self._cancel)
         layout.addLayout(activity)
         self.setCentralWidget(central)
+
+    def _build_replay_tab(self) -> QWidget:
+        """Place replay overlay controls beside the viewport."""
+        tab = QWidget()
+        layout = QHBoxLayout(tab)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        controls = QWidget()
+        controls.setAutoFillBackground(True)
+        options = QVBoxLayout(controls)
+        options.setContentsMargins(12, 12, 12, 12)
+        for label, set_visible in (
+            ("Show group boundaries", self._replay_view.set_group_boundaries_visible),
+            ("Show group identifiers", self._replay_view.set_group_identifiers_visible),
+        ):
+            checkbox = QCheckBox(label)
+            checkbox.setChecked(True)
+            checkbox.toggled.connect(set_visible)
+            options.addWidget(checkbox, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        options.addStretch()
+        layout.addWidget(controls)
+        layout.addWidget(self._replay_view, 1)
+        return tab
 
     def _build_settings_dialog(self) -> QDialog:
         """
@@ -777,7 +803,7 @@ class AnalysisWindow(QMainWindow):
     def _sync_sample_tab(self) -> None:
         """Present the selected sample with shared connectivity in either group view."""
         tab = self._tabs.currentWidget()
-        if tab not in (self._replay_view, self._groups_tab, self._population_tab):
+        if tab not in (self._replay_tab, self._groups_tab, self._population_tab):
             return
 
         analysis = self._analysis
@@ -798,7 +824,7 @@ class AnalysisWindow(QMainWindow):
             self._group_sample = sample
             self._spatial_groups = groups
 
-        if tab is self._replay_view:
+        if tab is self._replay_tab:
             self._replay_view.display(config, sample, running=False, groups=groups)
         else:
             structure = measure_groups(

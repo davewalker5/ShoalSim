@@ -78,6 +78,8 @@ class Viewport(QWidget):
         self._config = config
         self._snapshot = snapshot
         self._groups: SpatialGroups | None = None
+        self._group_boundaries_visible = True
+        self._group_identifiers_visible = True
         self._group_outlines: dict[int, QPainterPath] | None = None
         self._outline_domain = QRectF()
         self._running = False
@@ -91,6 +93,16 @@ class Viewport(QWidget):
 
     def _request_repaint(self) -> None:
         """Request a frame using the no-argument Qt update overload."""
+        self.update()
+
+    def set_group_boundaries_visible(self, visible: bool) -> None:
+        """Show or hide the group outlines."""
+        self._group_boundaries_visible = visible
+        self.update()
+
+    def set_group_identifiers_visible(self, visible: bool) -> None:
+        """Show or hide the group labels."""
+        self._group_identifiers_visible = visible
         self.update()
 
     @property
@@ -304,7 +316,7 @@ class Viewport(QWidget):
         painter.save()
         painter.setClipRect(domain)
         glyph_size = max(2.5, min(8, scale))
-        if self._groups is not None:
+        if self._groups is not None and self._group_boundaries_visible:
             self._draw_group_outlines(painter, self._groups, domain, scale, glyph_size)
 
         painter.setPen(Qt.PenStyle.NoPen)
@@ -320,7 +332,7 @@ class Viewport(QWidget):
             painter.drawPath(FISH_GLYPH)
             painter.restore()
 
-        if self._groups is not None:
+        if self._groups is not None and self._group_identifiers_visible:
             self._draw_group_labels(painter, self._groups, domain, scale)
 
         painter.restore()

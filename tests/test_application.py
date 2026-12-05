@@ -15,6 +15,7 @@ from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -623,7 +624,7 @@ def test_analysis_replay_navigation(
 
         export_view = window._view_export_button
         assert not export_view.isVisible()
-        tabs.setCurrentWidget(replay_view)
+        tabs.setCurrentWidget(window._replay_tab)
         assert export_view.isVisible()
         assert replay_view._snapshot is replay.sample
         expected_view = replay_view.grab().toImage()
@@ -690,7 +691,7 @@ def test_analysis_replay_navigation(
         assert chart._marker_position(area) == pytest.approx(
             area.left() + area.width() / 3
         )
-        tabs.setCurrentWidget(replay_view)
+        tabs.setCurrentWidget(window._replay_tab)
         assert replay_view._snapshot is replay.sample
 
         controls._scrubber.setValue(2)
@@ -785,7 +786,7 @@ def test_analysis_settings_preview_and_cancel(
         window._replay.seek(1)
         sample = window._replay.sample
         view = window._replay_view
-        window._tabs.setCurrentWidget(view)
+        window._tabs.setCurrentWidget(window._replay_tab)
         view.grab()
         assert not view._group_outlines
 
@@ -859,10 +860,31 @@ def test_groups_and_population_follow_replay_and_settings(
         assert population_tab._comparison.item(5, 4).text() == "1"
 
         replay_view = window._replay_view
-        window._tabs.setCurrentWidget(replay_view)
+        window._tabs.setCurrentWidget(window._replay_tab)
         assert replay_view._groups is window._spatial_groups
         assert not replay_view.grab().isNull()
         assert set(replay_view._group_outlines) == {1}
+
+        overlays = {
+            box.text(): box for box in window._replay_tab.findChildren(QCheckBox)
+        }
+        boundaries = overlays["Show group boundaries"]
+        identifiers = overlays["Show group identifiers"]
+        assert boundaries.isChecked()
+        assert identifiers.isChecked()
+        both_visible = replay_view.grab().toImage()
+        boundaries.click()
+        identifiers_only = replay_view.grab().toImage()
+        identifiers.click()
+        both_hidden = replay_view.grab().toImage()
+        boundaries.click()
+        boundaries_only = replay_view.grab().toImage()
+        assert both_visible != identifiers_only
+        assert identifiers_only != both_hidden
+        assert boundaries_only != both_hidden
+        assert both_visible != boundaries_only
+        identifiers.click()
+        assert replay_view.grab().toImage() == both_visible
 
         window._replay.seek(1)
         window._tabs.setCurrentWidget(tab)
