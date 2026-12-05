@@ -8,8 +8,9 @@ from PySide6.QtGui import QImage, QPainter, QPaintEvent, QPalette, QPixmap, QSho
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from shoalsim.analysis import format_value
+from shoalsim.analysis_preset import DEFAULT_GRID_SIZE
 from shoalsim.density import spatial_maps
-from shoalsim.recording import RunRecording
+from shoalsim.recording import MAX_SNAPSHOTS, RunRecording
 from shoalsim.state import FloatArray
 
 # Sequential colour ramp from empty cells to the highest displayed value.
@@ -106,7 +107,7 @@ class DensityTab(QWidget):
         super().__init__()
         self._recording: RunRecording | None = None
         self._dirty = True
-        self.settings = (32, 32, 1, 1)
+        self.settings = (DEFAULT_GRID_SIZE, DEFAULT_GRID_SIZE, 1, MAX_SNAPSHOTS)
         self._interval = QLabel()
         self._interval.setWordWrap(True)
         self.export_button = QPushButton("Export charts")
@@ -131,13 +132,17 @@ class DensityTab(QWidget):
         return self._maps.grab()
 
     def set_recording(self, recording: RunRecording) -> None:
-        """Use the full interval when a new recording is loaded."""
+        """Apply the initial interval or use the full range of a replacement run."""
         if recording is self._recording:
             return
 
+        columns, rows, start, end = self.settings
+        count = len(recording.samples)
+        if self._recording is not None:
+            start, end = 1, count
+
         self._recording = recording
-        columns, rows, _, _ = self.settings
-        self.settings = (columns, rows, 1, len(recording.samples))
+        self.settings = (columns, rows, min(start, count), min(end, count))
         self._refresh()
 
     def set_settings(self, columns: int, rows: int, start: int, end: int) -> None:

@@ -525,17 +525,77 @@ def test_run_analysis_workspace(
         with monkeypatch.context() as picker:
             picker.setattr(QFileDialog, "open", Mock())
             density.export_button.click()
-            dialog = next(
+            export_dialog = next(
                 child
                 for child in analysis.findChildren(QFileDialog)
                 if child.windowTitle() == "Export charts"
             )
-            assert dialog.selectedFiles()[0].endswith("recorded-run-density.png")
-            dialog.fileSelected.emit(str(destination))
+            assert export_dialog.selectedFiles()[0].endswith("recorded-run-density.png")
+            export_dialog.fileSelected.emit(str(destination))
             assert (
                 QImage(str(destination)).convertToFormat(expected_charts.format())
                 == expected_charts
             )
+
+        preset_path = tmp_path / "analysis-preset.json"
+        with monkeypatch.context() as picker:
+            picker.setattr(
+                QFileDialog, "getSaveFileName", lambda *_: (str(preset_path), "")
+            )
+            picker.setattr(
+                QFileDialog, "getOpenFileName", lambda *_: (str(preset_path), "")
+            )
+            analysis._settings_button.click()
+            analysis._trajectory_duration_control.setValue(4.5)
+            buttons = dialog.findChild(QDialogButtonBox)
+            by_label = {button.text(): button for button in buttons.buttons()}
+            by_label["Save"].click()
+            assert json.loads(preset_path.read_text())["settings"]["grid_columns"] == 4
+            buttons.button(QDialogButtonBox.StandardButton.Reset).click()
+            assert analysis._density_columns.value() == 32
+            assert analysis._density_start.value() == 1
+            assert analysis._density_end.value() == 2
+            assert analysis._trajectory_duration_control.value() == 2.0
+            by_label["Load"].click()
+            assert analysis._density_columns.value() == 4
+            assert analysis._density_start.value() == 2
+            assert analysis._trajectory_duration_control.value() == 4.5
+            data = json.loads(preset_path.read_text())
+            del data["settings"]["end_sample"]
+            preset_path.write_text(json.dumps(data), encoding="utf-8")
+            by_label["Load"].click()
+            assert analysis._density_start.value() == 2
+            assert analysis._density_end.value() == 2
+
+            del data["settings"]["start_sample"]
+            preset_path.write_text(json.dumps(data), encoding="utf-8")
+            by_label["Load"].click()
+            assert analysis._density_start.value() == 1
+            assert analysis._density_end.value() == 2
+            picker.setattr(QFileDialog, "getOpenFileName", lambda *_: ("", ""))
+            picker.setattr(QFileDialog, "getSaveFileName", lambda *_: ("", ""))
+            raise_analysis = Mock()
+            raise_settings = Mock()
+            activate_settings = Mock()
+            picker.setattr(analysis, "raise_", raise_analysis)
+            picker.setattr(dialog, "raise_", raise_settings)
+            picker.setattr(dialog, "activateWindow", activate_settings)
+            application.processEvents()
+            for name in ("Load", "Save"):
+                raise_analysis.reset_mock()
+                raise_settings.reset_mock()
+                activate_settings.reset_mock()
+                by_label[name].click()
+                activate_settings.assert_not_called()
+                application.processEvents()
+                raise_analysis.assert_called_once_with()
+                raise_settings.assert_called_once_with()
+                activate_settings.assert_called_once_with()
+                assert analysis._trajectory_duration_control.value() == 4.5
+
+            assert dialog.isVisible()
+            dialog.reject()
+            assert analysis._trajectory_duration == 2.0
 
         tabs.setCurrentWidget(previous_tab)
         assert tabs.tabText(tabs.indexOf(analysis._settings)) == "Settings"

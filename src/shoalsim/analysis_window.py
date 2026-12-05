@@ -50,6 +50,12 @@ from shoalsim.analysis import (
 )
 from shoalsim.analysis_chart import AnalysisChart
 from shoalsim.analysis_export import DATASET_LABELS, ExportDataset, export_analysis
+from shoalsim.analysis_preset import (
+    DEFAULT_TRAJECTORY_DURATION,
+    MAX_DISTANCE,
+    MAX_GRID_SIZE,
+    AnalysisPreset,
+)
 from shoalsim.analysis_tables import (
     SUMMARY_HEADERS,
     metadata_rows,
@@ -57,11 +63,11 @@ from shoalsim.analysis_tables import (
     summary_rows,
 )
 from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
-from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
+from shoalsim.configuration import Configuration
 from shoalsim.density_tab import DensityTab
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
-from shoalsim.recording import RunRecording
+from shoalsim.recording import MAX_SNAPSHOTS, RunRecording
 from shoalsim.replay import ReplayController
 from shoalsim.replay_controls import ReplayControls
 from shoalsim.spatial import (
@@ -99,9 +105,7 @@ def _distance_control(distance: float) -> QDoubleSpinBox:
     :return: Editor that publishes a typed value when the edit is committed.
     """
     control = QDoubleSpinBox()
-    control.setRange(
-        0, NUMERIC_CONTROLS["width"].maximum + NUMERIC_CONTROLS["height"].maximum
-    )
+    control.setRange(0, MAX_DISTANCE)
     control.setDecimals(3)
     control.setSuffix(" BL")
     control.setValue(distance)
@@ -269,11 +273,11 @@ class AnalysisWindow(QMainWindow):
         self._density_start = QSpinBox()
         self._density_end = QSpinBox()
         for control in (self._density_columns, self._density_rows):
-            control.setRange(1, 128)
+            control.setRange(1, MAX_GRID_SIZE)
 
         self._density_start.valueChanged.connect(self._density_end.setMinimum)
         self._density_end.valueChanged.connect(self._density_start.setMaximum)
-        self._trajectory_duration = 2.0
+        self._trajectory_duration = DEFAULT_TRAJECTORY_DURATION
         self._trajectory_duration_control = QDoubleSpinBox()
         self._trajectory_duration_control.setRange(0.01, 60.0)
         self._trajectory_duration_control.setSuffix(" s")
@@ -483,6 +487,12 @@ class AnalysisWindow(QMainWindow):
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        load = buttons.addButton("Load", QDialogButtonBox.ButtonRole.ActionRole)
+        save = buttons.addButton("Save", QDialogButtonBox.ButtonRole.ActionRole)
+        reset = buttons.addButton(QDialogButtonBox.StandardButton.Reset)
+        load.clicked.connect(self._load_analysis_preset)
+        save.clicked.connect(self._save_analysis_preset)
+        reset.clicked.connect(lambda: self._set_preset_controls(AnalysisPreset()))
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         dialog.rejected.connect(self._restore_settings)
@@ -497,30 +507,113 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._group_distance.value(),
         )
-        analysis = self._analysis
-        self._density_settings_group.setEnabled(analysis is not None)
-        columns, rows, start, end = self._density_tab.settings
-        self._density_columns.setValue(columns)
-        self._density_rows.setValue(rows)
-        if analysis is not None:
-            with QSignalBlocker(self._density_start), QSignalBlocker(self._density_end):
-                self._density_start.setRange(1, end)
-                self._density_end.setRange(start, len(analysis.recording.samples))
-                self._density_start.setValue(start)
-                self._density_end.setValue(end)
-
-        self._trajectory_duration_control.setValue(self._trajectory_duration)
+        self._set_preset_controls(
+            AnalysisPreset(
+                *self._original_distances,
+                self._trajectory_duration,
+                *self._density_tab.settings,
+            )
+        )
         self._settings_dialog.open()
+
+    def _set_preset_controls(self, preset: AnalysisPreset) -> None:
+        """Populate the dialog and refresh changed distance previews once."""
+        old_distances = (self._threshold.value(), self._group_distance.value())
+        with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
+            self._threshold.setValue(preset.encounter_distance)
+            self._group_distance.setValue(preset.group_distance)
+
+        self._trajectory_duration_control.setValue(preset.trajectory_duration)
+        self._density_columns.setValue(preset.grid_columns)
+        self._density_rows.setValue(preset.grid_rows)
+        count = (
+            len(self._analysis.recording.samples) if self._analysis else MAX_SNAPSHOTS
+        )
+        start, end = min(preset.start_sample, count), min(preset.end_sample, count)
+        with QSignalBlocker(self._density_start), QSignalBlocker(self._density_end):
+            self._density_start.setRange(1, end)
+            self._density_end.setRange(start, count)
+            self._density_start.setValue(start)
+            self._density_end.setValue(end)
+
+        if old_distances != (self._threshold.value(), self._group_distance.value()):
+            self._apply_group_distance()
+
+    def _load_analysis_preset(self) -> None:
+        """Choose a JSON preset and apply it to the dialog after validation."""
+        parent = self._settings_dialog
+        filename, _ = QFileDialog.getOpenFileName(
+            parent, "Load Analysis Preset", "", "JSON files (*.json)"
+        )
+        if filename:
+            try:
+                preset = AnalysisPreset.load(Path(filename))
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(parent, "Load Analysis Preset", str(error))
+            else:
+                self._set_preset_controls(preset)
+
+        self._restore_settings_focus()
+
+    def _save_analysis_preset(self) -> None:
+        """Save the values currently displayed in the settings dialog."""
+        parent = self._settings_dialog
+        filename, _ = QFileDialog.getSaveFileName(
+            parent,
+            "Save Analysis Preset",
+            "analysis-preset.json",
+            "JSON files (*.json)",
+        )
+        if not filename:
+            self._restore_settings_focus()
+            return
+
+        path = Path(filename)
+        if not path.suffix:
+            path = path.with_suffix(".json")
+
+        preset = AnalysisPreset(
+            self._threshold.value(),
+            self._group_distance.value(),
+            self._trajectory_duration_control.value(),
+            self._density_columns.value(),
+            self._density_rows.value(),
+            self._density_start.value(),
+            self._density_end.value(),
+        )
+        content = preset.to_json().encode("utf-8")
+        output = QSaveFile(str(path))
+        if (
+            output.open(QIODevice.OpenModeFlag.WriteOnly)
+            and output.write(content) == len(content)
+            and output.commit()
+        ):
+            self._restore_settings_focus()
+            return
+
+        QMessageBox.critical(parent, "Save Analysis Preset", output.errorString())
+        self._restore_settings_focus()
+
+    def _restore_settings_focus(self) -> None:
+        """Restore the settings window after the native picker has closed."""
+        QTimer.singleShot(0, self, self._activate_settings_dialog)
+
+    def _activate_settings_dialog(self) -> None:
+        """Raise the Analysis window and give its open Settings dialog focus."""
+        dialog = self._settings_dialog
+        if self.isVisible() and dialog.isVisible():
+            self.raise_()
+            dialog.raise_()
+            dialog.activateWindow()
 
     def _apply_density_settings(self) -> None:
         """Commit the density controls when the settings dialog is accepted."""
-        if self._density_settings_group.isEnabled():
-            self._density_tab.set_settings(
-                self._density_columns.value(),
-                self._density_rows.value(),
-                self._density_start.value(),
-                self._density_end.value(),
-            )
+        self._density_tab.set_settings(
+            self._density_columns.value(),
+            self._density_rows.value(),
+            self._density_start.value(),
+            self._density_end.value(),
+        )
 
     def _apply_trajectory_settings(self) -> None:
         """Commit the new lookback duration and refresh the current replay view."""
