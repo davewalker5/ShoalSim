@@ -444,12 +444,15 @@ def test_live_readings_clear_on_run_actions(
         window.close()
 
 
-def test_run_analysis_workspace(application: QApplication, tmp_path: Path) -> None:
+def test_run_analysis_workspace(
+    application: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     Analyse a saved run, edit its threshold and keep it across a live reset.
 
     :param application: Shared Qt application.
     :param tmp_path: Directory for an isolated recording and preferences.
+    :param monkeypatch: Fixture to intercept the PNG save dialog.
     """
     config = replace(DEFAULTS, population=2, seed=91, time_step=0.1)
     headings = np.zeros(2)
@@ -485,6 +488,55 @@ def test_run_analysis_workspace(application: QApplication, tmp_path: Path) -> No
 
         assert main_window.controller.running
         assert tabs.isEnabled()
+        density = analysis._density_tab
+        assert tabs.indexOf(density) == tabs.indexOf(analysis._replay_tab) + 1
+        assert tabs.tabText(tabs.indexOf(density)) == "Density"
+        previous_tab = tabs.currentWidget()
+        tabs.setCurrentWidget(density)
+        assert "0–0.2 s" in density._interval.text()
+        assert density._occupancy._map.size().width() == 32
+        assert not density.grab().isNull()
+        analysis._settings_button.click()
+        dialog = analysis._settings_dialog
+        assert {group.title() for group in dialog.findChildren(QGroupBox)} == {
+            "Population behaviour",
+            "Spatial groups",
+            "Density maps",
+        }
+        analysis._density_columns.setValue(4)
+        dialog.reject()
+        assert density._occupancy._map.width() == 32
+
+        analysis._settings_button.click()
+        assert analysis._density_columns.value() == 32
+        analysis._density_columns.setValue(4)
+        analysis._density_rows.setValue(3)
+        analysis._density_start.setValue(2)
+        assert analysis._density_end.minimum() == 2
+        dialog.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok
+        ).click()
+        assert "Snapshot at 0.2 s" in density._interval.text()
+        assert density._occupancy._map.width() == 4
+        assert density._density._map.height() == 3
+        expected_charts = density.capture_charts().toImage()
+        destination = tmp_path / "density.png"
+        with monkeypatch.context() as picker:
+            picker.setattr(QFileDialog, "open", Mock())
+            density.export_button.click()
+            dialog = next(
+                child
+                for child in analysis.findChildren(QFileDialog)
+                if child.windowTitle() == "Export charts"
+            )
+            assert dialog.selectedFiles()[0].endswith("recorded-run-density.png")
+            dialog.fileSelected.emit(str(destination))
+            assert (
+                QImage(str(destination)).convertToFormat(expected_charts.format())
+                == expected_charts
+            )
+
+        tabs.setCurrentWidget(previous_tab)
         assert tabs.tabText(tabs.indexOf(analysis._settings)) == "Settings"
         metadata = analysis._metadata
         assert tabs.tabText(tabs.indexOf(metadata)) == "Metadata"

@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSlider,
+    QSpinBox,
     QTableView,
     QTableWidget,
     QTableWidgetItem,
@@ -56,6 +58,7 @@ from shoalsim.analysis_tables import (
 )
 from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
 from shoalsim.configuration import NUMERIC_CONTROLS, Configuration
+from shoalsim.density_tab import DensityTab
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.recording import RunRecording
@@ -259,6 +262,17 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._group_distance.value(),
         )
+        self._density_tab = DensityTab()
+        self._density_tab.export_button.clicked.connect(self._export_density_charts)
+        self._density_columns = QSpinBox()
+        self._density_rows = QSpinBox()
+        self._density_start = QSpinBox()
+        self._density_end = QSpinBox()
+        for control in (self._density_columns, self._density_rows):
+            control.setRange(1, 128)
+
+        self._density_start.valueChanged.connect(self._density_end.setMinimum)
+        self._density_end.valueChanged.connect(self._density_start.setMaximum)
         self._settings_dialog = self._build_settings_dialog()
         self._settings_button = QPushButton("Settings")
         self._settings_button.clicked.connect(self._open_settings)
@@ -364,6 +378,7 @@ class AnalysisWindow(QMainWindow):
 
         tabs.addTab(samples, "Samples")
         tabs.addTab(self._replay_tab, "Replay")
+        tabs.addTab(self._density_tab, "Density")
         tabs.addTab(self._groups_tab, "Groups")
         tabs.addTab(self._population_tab, "Population")
         tabs.addTab(self._summary_tab(), "Summary")
@@ -425,23 +440,39 @@ class AnalysisWindow(QMainWindow):
         return tab
 
     def _build_settings_dialog(self) -> QDialog:
-        """
-        Build the editors for the independent analytical distance thresholds.
-
-        :return: Settings dialog owned by this analysis window.
-        """
+        """Build the settings dialog with controls grouped by analysis area."""
         dialog = QDialog(self)
-        dialog.setWindowTitle("Settings")
-        layout = QFormLayout(dialog)
-        layout.addRow("Encounter threshold", self._threshold)
-        layout.addRow("Group distance", self._group_distance)
+        dialog.setWindowTitle("Analysis Settings")
+        layout = QVBoxLayout(dialog)
+
+        encounters = QGroupBox("Population behaviour")
+        QFormLayout(encounters).addRow("Encounter threshold", self._threshold)
+        layout.addWidget(encounters)
+
+        groups = QGroupBox("Spatial groups")
+        QFormLayout(groups).addRow("Group distance", self._group_distance)
+        layout.addWidget(groups)
+
+        self._density_settings_group = QGroupBox("Density maps")
+        density = QFormLayout(self._density_settings_group)
+        for label, control in (
+            ("Grid columns", self._density_columns),
+            ("Grid rows", self._density_rows),
+            ("Start sample", self._density_start),
+            ("End sample", self._density_end),
+        ):
+            control.setKeyboardTracking(False)
+            density.addRow(label, control)
+
+        layout.addWidget(self._density_settings_group)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         dialog.rejected.connect(self._restore_settings)
-        layout.addRow(buttons)
+        dialog.accepted.connect(self._apply_density_settings)
+        layout.addWidget(buttons)
         return dialog
 
     def _open_settings(self) -> None:
@@ -450,7 +481,29 @@ class AnalysisWindow(QMainWindow):
             self._threshold.value(),
             self._group_distance.value(),
         )
+        analysis = self._analysis
+        self._density_settings_group.setEnabled(analysis is not None)
+        columns, rows, start, end = self._density_tab.settings
+        self._density_columns.setValue(columns)
+        self._density_rows.setValue(rows)
+        if analysis is not None:
+            with QSignalBlocker(self._density_start), QSignalBlocker(self._density_end):
+                self._density_start.setRange(1, end)
+                self._density_end.setRange(start, len(analysis.recording.samples))
+                self._density_start.setValue(start)
+                self._density_end.setValue(end)
+
         self._settings_dialog.open()
+
+    def _apply_density_settings(self) -> None:
+        """Commit the density controls when the settings dialog is accepted."""
+        if self._density_settings_group.isEnabled():
+            self._density_tab.set_settings(
+                self._density_columns.value(),
+                self._density_rows.value(),
+                self._density_start.value(),
+                self._density_end.value(),
+            )
 
     def _restore_settings(self) -> None:
         """Reapply the settings from before the dialog was opened."""
@@ -536,6 +589,25 @@ class AnalysisWindow(QMainWindow):
         dialog.selectFile(f"{source.stem}-step-{sample.step}.png")
         dialog.fileSelected.connect(
             lambda filename: self._save_view_png(image, filename, "Export View")
+        )
+        dialog.finished.connect(dialog.deleteLater)
+        dialog.finished.connect(self._restore_analysis_focus)
+        dialog.open()
+
+    def _export_density_charts(self) -> None:
+        """Capture both density maps and prompt for a PNG destination."""
+        if self._analysis is None:
+            return
+
+        image = self._density_tab.capture_charts()
+        source = self._analysis.source
+        title = "Export charts"
+        dialog = QFileDialog(self, title, str(source.parent), "PNG image (*.png)")
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("png")
+        dialog.selectFile(f"{source.stem}-density.png")
+        dialog.fileSelected.connect(
+            lambda filename: self._save_view_png(image, filename, title)
         )
         dialog.finished.connect(dialog.deleteLater)
         dialog.finished.connect(self._restore_analysis_focus)
@@ -815,6 +887,7 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
+        self._density_tab.set_recording(analysis.recording)
         self._chart.display(analysis, self._chart_columns)
         if self._replay.recording is not analysis.recording:
             self._replay.load(analysis.recording)
