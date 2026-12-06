@@ -65,6 +65,7 @@ from shoalsim.analysis_tables import (
 from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
 from shoalsim.configuration import Configuration
 from shoalsim.density_tab import DensityTab
+from shoalsim.group_behaviour_tab import GroupBehaviourTab
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.recording import MAX_SNAPSHOTS, RunRecording
@@ -315,6 +316,7 @@ class AnalysisWindow(QMainWindow):
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
+        self._group_behaviour_tab = GroupBehaviourTab()
         self._group_sample: Snapshot | None = None
         self._spatial_groups: SpatialGroups | None = None
         self._chart = AnalysisChart()
@@ -391,6 +393,7 @@ class AnalysisWindow(QMainWindow):
         tabs.addTab(self._density_tab, "Density")
         tabs.addTab(self._groups_tab, "Groups")
         tabs.addTab(self._population_tab, "Population")
+        tabs.addTab(self._group_behaviour_tab, "Group Behaviour")
         tabs.addTab(self._summary_tab(), "Summary")
         tabs.addTab(self._settings, "Settings")
         tabs.addTab(self._metadata, "Metadata")
@@ -1026,9 +1029,14 @@ class AnalysisWindow(QMainWindow):
         self._replay_readings.setText(self._chart.replay_readings())
 
     def _sync_sample_tab(self) -> None:
-        """Present the selected sample with shared connectivity in either group view."""
+        """Present the selected sample with shared connectivity across sample views."""
         tab = self._tabs.currentWidget()
-        if tab not in (self._replay_tab, self._groups_tab, self._population_tab):
+        if tab not in (
+            self._replay_tab,
+            self._groups_tab,
+            self._population_tab,
+            self._group_behaviour_tab,
+        ):
             return
 
         analysis = self._analysis
@@ -1064,8 +1072,10 @@ class AnalysisWindow(QMainWindow):
             )
             if tab is self._groups_tab:
                 self._groups_tab.display(structure)
-            else:
+            elif tab is self._population_tab:
                 self._population_tab.display(structure, analysis.values[index])
+            else:
+                self._group_behaviour_tab.display(structure, analysis.values[index])
 
     def _display_metadata(self, analysis: RunAnalysis) -> None:
         """
