@@ -310,8 +310,13 @@ class AnalysisWindow(QMainWindow):
         self._replay_zoom.setAccessibleName("Zoom")
         self._replay_zoom.setToolTip("Zoom the replay viewport. Drag the view to pan.")
         self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
+        self._group_chart_export_button = QPushButton("Export Chart")
+        self._group_chart_export_button.clicked.connect(self._export_group_chart)
         self._replay_controls = ReplayControls(
-            self._replay, self._view_export_button, zoom_slider=self._replay_zoom
+            self._replay,
+            self._view_export_button,
+            zoom_slider=self._replay_zoom,
+            group_behaviour_action=self._group_chart_export_button,
         )
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
@@ -349,10 +354,10 @@ class AnalysisWindow(QMainWindow):
         self._tabs.currentChanged.connect(self._update_replay_actions)
 
     def _update_replay_actions(self) -> None:
-        """Show viewport controls on the Replay tab."""
-        self._replay_controls.set_view_actions_visible(
-            self._tabs.currentWidget() is self._replay_tab
-        )
+        """Show the transport-row actions for the selected analysis tab."""
+        tab = self._tabs.currentWidget()
+        self._replay_controls.set_view_actions_visible(tab is self._replay_tab)
+        self._group_chart_export_button.setVisible(tab is self._group_behaviour_tab)
 
     def _change_replay_zoom(self, percent: int) -> None:
         """Apply the selected viewport magnification."""
@@ -698,35 +703,53 @@ class AnalysisWindow(QMainWindow):
         if analysis is None or sample is None:
             return
 
-        # Capture before opening the picker so playback can continue while
-        # the chosen frame and its overlays stay fixed for export.
-        image = self._replay_view.grab()
-        source = analysis.source
-        dialog = QFileDialog(
-            self, "Export View", str(source.parent), "PNG image (*.png)"
+        self._choose_view_png(
+            self._replay_view.grab(),
+            analysis.source.with_name(f"{analysis.source.stem}-step-{sample.step}.png"),
+            "Export View",
         )
-        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
-        dialog.setDefaultSuffix("png")
-        dialog.selectFile(f"{source.stem}-step-{sample.step}.png")
-        dialog.fileSelected.connect(
-            lambda filename: self._save_view_png(image, filename, "Export View")
-        )
-        dialog.finished.connect(dialog.deleteLater)
-        dialog.finished.connect(self._restore_analysis_focus)
-        dialog.open()
 
     def _export_density_charts(self) -> None:
         """Capture both density maps and prompt for a PNG destination."""
         if self._analysis is None:
             return
 
-        image = self._density_tab.capture_charts()
         source = self._analysis.source
-        title = "Export charts"
-        dialog = QFileDialog(self, title, str(source.parent), "PNG image (*.png)")
+        self._choose_view_png(
+            self._density_tab.capture_charts(),
+            source.with_name(f"{source.stem}-density.png"),
+            "Export charts",
+        )
+
+    def _export_group_chart(self) -> None:
+        """Capture the current sample's behavioural scatter plot and legend."""
+        analysis, sample = self._analysis, self._replay.sample
+        if analysis is None or sample is None:
+            return
+
+        source = analysis.source
+        self._choose_view_png(
+            self._group_behaviour_tab.grab(),
+            source.with_name(f"{source.stem}-group-behaviour-step-{sample.step}.png"),
+            "Export Chart",
+        )
+
+    def _choose_view_png(
+        self, image: QPixmap, suggested_path: Path, title: str
+    ) -> None:
+        """
+        Prompt for the destination of a captured analysis view.
+
+        :param image: View captured at click time, before playback can advance.
+        :param suggested_path: Initial save directory and PNG filename.
+        :param title: Export dialog title.
+        """
+        dialog = QFileDialog(
+            self, title, str(suggested_path.parent), "PNG image (*.png)"
+        )
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setDefaultSuffix("png")
-        dialog.selectFile(f"{source.stem}-density.png")
+        dialog.selectFile(suggested_path.name)
         dialog.fileSelected.connect(
             lambda filename: self._save_view_png(image, filename, title)
         )

@@ -6,8 +6,10 @@ from threading import Event
 from unittest.mock import Mock
 
 import numpy as np
+import pytest
 from PySide6.QtCore import QRectF
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog
 
 from shoalsim.analysis import analyse
 from shoalsim.analysis_window import AnalysisWindow
@@ -81,5 +83,71 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         assert not plot.groups
         assert plot.population is not None
         assert "No groups in this sample" in tab._availability.text()
+    finally:
+        window.close()
+
+
+def test_group_chart_export_captures_sample_and_restores_focus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Save the scatter plot at click time and restore Analysis focus on cancel.
+
+    :param tmp_path: Directory for the recording source path and PNG.
+    :param monkeypatch: Fixture to intercept the save picker and window activation.
+    """
+    application = QApplication.instance() or QApplication([])
+    config = replace(DEFAULTS, population=2, boundary=Boundary.ENCLOSED)
+    headings = np.zeros(2)
+    initial = Snapshot(np.array([[5, 5], [6, 5]]), headings, 0)
+    final = Snapshot(np.array([[5, 5], [15, 5]]), headings, 10)
+    recording = RunRecording(config, 10, (initial, final), False)
+    result = analyse(
+        tmp_path / "groups.json", recording, DEFAULT_ENCOUNTER_DISTANCE, Event(), Mock()
+    )
+    open_dialog = Mock()
+    monkeypatch.setattr(QFileDialog, "open", open_dialog)
+    window = AnalysisWindow()
+    try:
+        window._display(result)
+        window.show()
+        export = window._group_chart_export_button
+        assert not export.isVisible()
+        tab = window._group_behaviour_tab
+        window._tabs.setCurrentWidget(tab)
+        application.processEvents()
+        assert export.isVisible()
+        assert export.x() > window._replay_controls._speed.geometry().right()
+
+        raise_window = Mock()
+        activate_window = Mock()
+        monkeypatch.setattr(window, "raise_", raise_window)
+        monkeypatch.setattr(window, "activateWindow", activate_window)
+        destination = tmp_path / "groups-group-behaviour-step-0.png"
+        dialogs = set(window.findChildren(QFileDialog))
+        export.click()
+        (cancelled,) = set(window.findChildren(QFileDialog)) - dialogs
+        assert cancelled.selectedFiles() == [str(destination)]
+        cancelled.reject()
+        application.processEvents()
+        assert not destination.exists()
+        raise_window.assert_called_once_with()
+        activate_window.assert_called_once_with()
+
+        expected = tab.grab().toImage()
+        dialogs = set(window.findChildren(QFileDialog))
+        export.click()
+        (accepted,) = set(window.findChildren(QFileDialog)) - dialogs
+        window._replay.seek(1)
+        assert tab.grab().toImage() != expected
+        accepted.fileSelected.emit(str(destination))
+        accepted.done(QDialog.DialogCode.Accepted)
+
+        exported = QImage(str(destination), "PNG")
+        assert not exported.isNull()
+        assert exported.convertToFormat(expected.format()) == expected
+        window._tabs.setCurrentWidget(window._replay_tab)
+        assert not export.isVisible()
+        assert window._view_export_button.isVisible()
     finally:
         window.close()
