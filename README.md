@@ -31,7 +31,27 @@ _ShoalSim_ implements a two-dimensional adaptation of the three-zone model of co
 | Orientation | Adjusting direction to match neighbouring individuals    |
 | Attraction  | Moving towards neighbouring individuals                  |
 
+Repulsion takes precedence whenever a neighbouring fish is within the repulsion zone. Otherwise, orientation and attraction contribute equally to the preferred direction of movement when both are present.
+
+The model extends these schooling mechanisms to incorporate predator avoidance, drawing on research by Vabø & Nøttestad (1997), Zheng et al. (2005), Herbert-Read et al. (2015) and Pertzelan et al. (2023).
+
+| Mechanism                             | Description                                                                            |
+| ------------------------------------- | -------------------------------------------------------------------------------------- |
+| Local predator detection              | Detecting a predator within an individual's detection radius                           |
+| Directional predator avoidance        | Developing a steering preference away from a detected predator                         |
+| Distance-dependent avoidance strength | Increasing the strength of the avoidance response as a predator approaches             |
+| Escape speed                          | Temporarily increasing swimming speed in response to a threat                          |
+| Social transmission                   | Responding to escape behaviour exhibited by neighbouring individuals                   |
+| Reaction latency                      | Introducing a delay before responding to socially transmitted escape cues              |
+| Recovery                              | Gradually returning to normal swimming speed when escape stimuli are no longer present |
+
+These mechanisms operate at the individual level, allowing collective antipredator behaviour to emerge through local interactions rather than through explicitly prescribed school-level manoeuvres.
+
+Whilst the behavioural principles are informed by published scientific research, their mathematical representation and integration into the existing schooling model incorporate modelling choices specific to _ShoalSim_. The application does not attempt to reproduce any single published predator-avoidance model in its entirety.
+
 The application is intended as a tool for exploring the emergence of collective behaviour and conducting reproducible computational experiments, rather than as a validated predictive model of the behaviour of any particular fish species.
+
+Further details of the behavioural rules, mathematical formulations, implementation and supporting scientific literature are provided in the project [Wiki](https://github.com/davewalker5/ShoalSim/wiki).
 
 ## References
 
@@ -39,15 +59,20 @@ _ShoalSim_ draws on published scientific research into collective animal behavio
 
 The relationship between these sources and the methods implemented in _ShoalSim_, including adaptations and application-specific metrics, is described in the [ShoalSim Wiki](https://github.com/davewalker5/ShoalSim/wiki).
 
+### Core Behavioural Rules
+
 1. Couzin, I. D., Krause, J., James, R., Ruxton, G. D. & Franks, N. R. (2002). _Collective memory and spatial sorting in animal groups._ Journal of Theoretical Biology, 218(1), 1–11. [https://doi.org/10.1006/jtbi.2002.3065](https://doi.org/10.1006/jtbi.2002.3065)
-
 2. Tunstrøm, K., Katz, Y., Ioannou, C. C., Huepe, C., Lutz, M. J. & Couzin, I. D. (2013). _Collective states, multistability and transitional behavior in schooling fish._ PLOS Computational Biology, 9(2), e1002915. [https://doi.org/10.1371/journal.pcbi.1002915](https://doi.org/10.1371/journal.pcbi.1002915)
-
 3. Lopez, U., Gautrais, J., Couzin, I. D. & Theraulaz, G. (2012). _From behavioural analyses to models of collective motion in fish schools._ Interface Focus, 2(6), 693–707. [https://doi.org/10.1098/rsfs.2012.0033](https://doi.org/10.1098/rsfs.2012.0033)
-
 4. Xue, T., Li, X., Lin, G., Escobedo, R., Han, Z., Chen, X. et al. (2023). _Tuning social interactions' strength drives collective response to light intensity in schooling fish._ PLOS Computational Biology, 19(11), e1011636. [https://doi.org/10.1371/journal.pcbi.1011636](https://doi.org/10.1371/journal.pcbi.1011636)
-
 5. International Union of Pure and Applied Chemistry (IUPAC). _Radius of gyration._ Compendium of Chemical Terminology (the Gold Book). [https://doi.org/10.1351/goldbook.R05121](https://doi.org/10.1351/goldbook.R05121)
+
+### Predator Avoidance
+
+6. Vabø, R. & Nøttestad, L. (1997). An individual based model of fish school reactions: predicting antipredator behaviour as observed in nature. *Fisheries Oceanography*, **6**(3), 155–171. [https://doi.org/10.1046/j.1365-2419.1997.00037.x](https://doi.org/10.1046/j.1365-2419.1997.00037.x), [https://www.researchgate.net/publication/227815062_An_individual_based_model_of_fish_school_reactions_Predicting_antipredator_behaviour_as_observed_in_nature](https://www.researchgate.net/publication/227815062_An_individual_based_model_of_fish_school_reactions_Predicting_antipredator_behaviour_as_observed_in_nature)
+7. Zheng, M., Kashimori, Y., Hoshino, O., Fujita, K. & Kambara, T. (2005). Behavior pattern (innate action) of individuals in fish schools generating efficient collective evasion from predation. *Journal of Theoretical Biology*, **235**(2), 153–167. [https://doi.org/10.1016/j.jtbi.2004.12.025](https://doi.org/10.1016/j.jtbi.2004.12.025), [https://pubmed.ncbi.nlm.nih.gov/15862586/](https://pubmed.ncbi.nlm.nih.gov/15862586/)
+8. Herbert-Read, J. E., Buhl, J., Hu, F., Ward, A. J. W. & Sumpter, D. J. T. (2015). Initiation and spread of escape waves within animal groups. *Royal Society Open Science*, **2**, 140355. [https://doi.org/10.1098/rsos.140355](https://doi.org/10.1098/rsos.140355), [https://pmc.ncbi.nlm.nih.gov/articles/PMC4448869/](https://pmc.ncbi.nlm.nih.gov/articles/PMC4448869/)
+9.  Pertzelan, A., Ariel, G. & Kiflawi, M. (2023). Schooling of light reflecting fish. *PLOS ONE*, **18**(7), e0289026. [https://doi.org/10.1371/journal.pone.0289026](https://doi.org/10.1371/journal.pone.0289026)
 
 ## Documentation
 
