@@ -1,4 +1,7 @@
-"""Select observable neighbour movements for the P5 escape response."""
+"""Select and time observable neighbour cues for the escape response."""
+
+from fractions import Fraction
+from math import ceil
 
 import numpy as np
 from numpy.typing import NDArray
@@ -40,3 +43,36 @@ def social_targets(
     # each other. Equal distances favour the first fish in snapshot order.
     targets = np.argmin(np.where(eligible, distances, np.inf), axis=1)
     return np.where(eligible.any(axis=1), targets, -1)
+
+
+class SocialReaction:
+    """Track how long each fish has continuously selected the same social cue."""
+
+    def __init__(self, config: Configuration) -> None:
+        """Set the reaction delay and start without any pending cues.
+
+        :param config: Population, time step and reaction latency in seconds.
+        """
+        # Round the requested latency up to a whole simulation step. Use the
+        # decimal settings so rounding error cannot add an extra step.
+        self._delay_steps = ceil(
+            Fraction(str(config.social_reaction_latency))
+            / Fraction(str(config.time_step))
+        )
+        self._targets = np.full(config.population, -1, dtype=np.intp)
+        self._selected_since = np.zeros(config.population, dtype=np.intp)
+
+    def ready(self, targets: NDArray[np.intp], step: int) -> NDArray[np.bool_]:
+        """Return the fish whose currently selected cue has lasted long enough.
+
+        :param targets: Selected neighbours, or minus one where copying is unavailable.
+        :param step: Completed steps at the time the fish observe these cues.
+        :return: Mask of fish ready to copy their selected neighbour.
+        """
+        # Start the clock again when a cue is lost or a different neighbour is
+        # selected. A returning cue starts a new wait, even from the same fish.
+        self._selected_since = np.where(
+            targets != self._targets, step, self._selected_since
+        )
+        self._targets[:] = targets
+        return (targets >= 0) & (step - self._selected_since >= self._delay_steps)

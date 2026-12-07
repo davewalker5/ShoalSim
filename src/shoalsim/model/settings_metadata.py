@@ -37,6 +37,7 @@ GROUPS = (
             "social_speed_threshold",
             "social_turn_threshold",
             "social_response_strength",
+            "social_reaction_latency",
         ),
     ),
     ("Initial conditions", ("headings", "seed")),

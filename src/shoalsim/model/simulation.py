@@ -8,7 +8,7 @@ from numpy.typing import NDArray
 from shoalsim.model.configuration import Boundary, Configuration, Headings
 from shoalsim.model.predator import avoidance_steering, predator_offsets
 from shoalsim.model.pursuit import Pursuit
-from shoalsim.model.social_response import social_targets
+from shoalsim.model.social_response import SocialReaction, social_targets
 from shoalsim.model.state import FloatArray as FloatArray
 from shoalsim.model.state import PredatorState
 from shoalsim.model.state import Snapshot as Snapshot
@@ -97,6 +97,11 @@ class Simulation:
         )
 
         self._last_turn_rates: FloatArray | None = None
+        self._social_reaction = (
+            SocialReaction(config)
+            if config.social_response_enabled and config.social_reaction_latency > 0
+            else None
+        )
 
         # Store headings in radians from minus pi up to, but excluding, plus pi.
         self._snapshot = self._freeze(
@@ -240,7 +245,16 @@ class Simulation:
             targets = social_targets(
                 config, distances, visible, speeds, self._last_turn_rates
             )
-            copying = (targets >= 0) & ~detected
+            targets[detected] = -1
+
+            # P6 waits for the current cue to persist. Direct detection clears
+            # the pending cue so the fish can respond to the predator at once.
+            reaction = self._social_reaction
+            copying = (
+                targets >= 0
+                if reaction is None
+                else reaction.ready(targets, self.snapshot.step)
+            )
             preference[copying] += (
                 config.social_response_strength * directions[targets[copying]]
             )

@@ -140,6 +140,9 @@ NUMERIC_CONTROLS = {
     "social_response_strength": NumericControl(
         "Social steering weight", 0, 10, 3, "Use zero to disable copying."
     ),
+    "social_reaction_latency": NumericControl(
+        "Social reaction latency (s)", 0, 60, 3, "Time a social cue must persist."
+    ),
     "time_step": NumericControl(
         "Time step (s)", 0.01, 1, 3, "Fixed interval advanced by each model step."
     ),
@@ -183,6 +186,7 @@ class Configuration:
     social_speed_threshold: float = 1.2
     social_turn_threshold: float = 30.0
     social_response_strength: float = 2.0
+    social_reaction_latency: float = 0.0
 
     @property
     def social_response_enabled(self) -> bool:
@@ -301,6 +305,7 @@ class Configuration:
         # files can omit later settings, but incomplete sets can hide mistakes.
         parameters = data.get("parameters")
         fields = asdict(DEFAULTS).keys()
+        stage_three_fields = fields - {"social_reaction_latency"}
         stage_two_fields = {name for name in fields if not name.startswith("social_")}
         stage_one_fields = stage_two_fields - {
             "escape_speed_multiplier",
@@ -316,6 +321,7 @@ class Configuration:
 
         if parameters.keys() not in (
             fields,
+            stage_three_fields,
             stage_two_fields,
             stage_one_fields,
             legacy_fields,

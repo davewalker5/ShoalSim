@@ -8,7 +8,7 @@ import pytest
 
 from shoalsim.model.configuration import DEFAULTS, Configuration
 from shoalsim.model.simulation import Simulation
-from shoalsim.model.social_response import social_targets
+from shoalsim.model.social_response import SocialReaction, social_targets
 
 ENCOUNTER = replace(
     DEFAULTS,
@@ -75,6 +75,8 @@ def test_fish_copies_a_neighbour_outside_direct_detection() -> None:
         {"social_escape_enabled": 1},
         {"social_speed_threshold": 0.9},
         {"social_turn_threshold": 0},
+        {"social_reaction_latency": -0.1},
+        {"social_reaction_latency": float("inf")},
         {"social_response_strength": float("nan")},
     ],
 )
@@ -98,3 +100,58 @@ def test_existing_stage_two_configuration_defaults_to_no_social_response() -> No
     }
     restored = Configuration.from_json(json.dumps(data))
     assert restored == replace(ENCOUNTER, social_escape_enabled=False)
+
+
+def test_latency_restarts_when_selected_neighbour_changes() -> None:
+    """Require a continuous cue and round non-integral delays up."""
+    config = replace(ENCOUNTER, time_step=0.1, social_reaction_latency=0.21)
+    reaction = SocialReaction(config)
+    selections = [1, 1, -1, 1, 1, 0, 0, 0, 0, -1, 0]
+    expected = [
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+        False,
+        False,
+    ]
+    actual = [
+        reaction.ready(np.array([target, -1], dtype=np.intp), step)[0]
+        for step, target in enumerate(selections)
+    ]
+    assert actual == expected
+
+
+def test_latency_delays_steering_and_acceleration_by_one_step() -> None:
+    """Apply both parts of copying after the delay and direct escape immediately."""
+    config = replace(ENCOUNTER, turn_rate=90)
+    positions = np.array([[11.0, 10.0], [14.0, 10.0]])
+    headings = np.array([np.pi / 2, np.pi])
+    immediate = Simulation(config, positions=positions, headings=headings)
+    delayed = Simulation(
+        replace(config, social_reaction_latency=0.25),
+        positions=positions,
+        headings=headings,
+    )
+    np.testing.assert_array_equal(immediate.advance().speeds, [3, 2])
+    np.testing.assert_array_equal(delayed.advance().speeds, [3, 2])
+    second_immediate = immediate.advance()
+    second_delayed = delayed.advance()
+    np.testing.assert_array_equal(second_immediate.speeds, [4, 3])
+    np.testing.assert_array_equal(second_delayed.speeds, [4, 2])
+    assert second_delayed.headings[1] != pytest.approx(second_immediate.headings[1])
+    third_delayed = delayed.advance()
+    assert third_delayed.speeds is not None
+    assert third_delayed.speeds[1] == 3
+
+
+def test_existing_stage_three_configuration_defaults_to_zero_latency() -> None:
+    """Keep immediate copying for configurations saved before Stage 4."""
+    data = json.loads(ENCOUNTER.to_json())
+    del data["parameters"]["social_reaction_latency"]
+    assert Configuration.from_json(json.dumps(data)) == ENCOUNTER
