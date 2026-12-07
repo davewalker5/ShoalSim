@@ -11,14 +11,14 @@ from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog
 
-from shoalsim.analysis import analyse
-from shoalsim.analysis_window import AnalysisWindow
-from shoalsim.configuration import DEFAULTS, Boundary
-from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
-from shoalsim.recording import RunRecording
-from shoalsim.spatial import SpatialGroupSettings
-from shoalsim.state import Snapshot
-from shoalsim.viewport import group_colour
+from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
+from shoalsim.analysis.run_analysis import analyse
+from shoalsim.model.configuration import DEFAULTS, Boundary
+from shoalsim.model.spatial import SpatialGroupSettings
+from shoalsim.model.state import Snapshot
+from shoalsim.persistence.recording import RunRecording
+from shoalsim.ui.analysis.analysis_window import AnalysisWindow
+from shoalsim.ui.shared.viewport import group_colour
 
 
 def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None:

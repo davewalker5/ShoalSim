@@ -1,15 +1,16 @@
 """Verify snapshot capture and the offline recording reader."""
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from shoalsim import recording
-from shoalsim.configuration import DEFAULTS
-from shoalsim.model import Simulation
-from shoalsim.recording import Recorder, RunRecording
+from shoalsim.model.configuration import DEFAULTS
+from shoalsim.model.simulation import Simulation
+from shoalsim.persistence import recording
+from shoalsim.persistence.recording import Recorder, RunRecording
 
 
 def test_recording_round_trip(tmp_path: Path) -> None:
@@ -29,7 +30,8 @@ def test_recording_round_trip(tmp_path: Path) -> None:
             expected.append(snapshot)
 
     path = tmp_path / "recording.json"
-    path.write_bytes(b"".join(recorder.json_chunks()))
+    recorder.save(path)
+    assert not recorder.unsaved
     run = RunRecording.load(path)
     assert run.config == DEFAULTS
     assert run.interval == 2
@@ -100,3 +102,36 @@ def test_recording_reader_rejects_invalid_inputs(tmp_path: Path) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="Invalid fish states"):
         RunRecording.load(path)
+
+
+def test_recording_save_failure_allows_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep the original file and unsaved recording if encoding stops partway.
+
+    :param tmp_path: Directory for the existing recording.
+    :param monkeypatch: Fixture for simulating an encoding failure.
+    """
+    simulation = Simulation(DEFAULTS)
+    recorder = Recorder(DEFAULTS, 1, simulation.snapshot)
+    path = tmp_path / "recording.json"
+    recorder.save(path)
+    original = path.read_bytes()
+    recorder.capture(simulation.advance())
+
+    def incomplete_recording() -> Iterator[bytes]:
+        """Yield some data before simulating an encoding failure."""
+        yield b"partial recording"
+        raise ValueError("Invalid snapshot.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recorder, "json_chunks", incomplete_recording)
+        with pytest.raises(ValueError, match="Invalid snapshot"):
+            recorder.save(path)
+
+    assert recorder.unsaved
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+    recorder.save(path)
+    assert not recorder.unsaved
+    assert RunRecording.load(path).samples[-1].step == 1

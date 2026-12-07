@@ -11,15 +11,15 @@ import pytest
 from openpyxl import load_workbook
 from xlsxwriter.exceptions import FileCreateError
 
-from shoalsim import analysis_export
-from shoalsim.analysis import METRICS, RunAnalysis, analyse
-from shoalsim.analysis_export import ExportDataset
-from shoalsim.configuration import DEFAULTS
-from shoalsim.group_measurement import measure_groups
-from shoalsim.model import Simulation
-from shoalsim.recording import Recorder
-from shoalsim.spatial import SpatialGroupSettings, group_label, identify_groups
-from shoalsim.state import Snapshot
+from shoalsim.analysis.group_measurement import measure_groups
+from shoalsim.analysis.run_analysis import METRICS, RunAnalysis, analyse
+from shoalsim.model.configuration import DEFAULTS
+from shoalsim.model.simulation import Simulation
+from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_groups
+from shoalsim.model.state import Snapshot
+from shoalsim.persistence import analysis_export
+from shoalsim.persistence.analysis_export import ExportDataset
+from shoalsim.persistence.recording import Recorder
 
 
 @pytest.fixture

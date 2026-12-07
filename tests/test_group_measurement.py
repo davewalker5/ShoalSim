@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
-from shoalsim.configuration import Configuration
-from shoalsim.group_measurement import GroupAnalysis, measure_groups
-from shoalsim.measurement import measure
-from shoalsim.spatial import SpatialGroupSettings, identify_groups
-from shoalsim.state import Snapshot
+from shoalsim.analysis.group_measurement import GroupAnalysis, measure_groups
+from shoalsim.analysis.measurement import measure
+from shoalsim.model.configuration import Configuration
+from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
+from shoalsim.model.state import Snapshot
 
 
 def _measure_sample(

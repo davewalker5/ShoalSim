@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from shoalsim.configuration import Boundary, Configuration
-from shoalsim.spatial import SpatialGroupSettings, identify_groups
-from shoalsim.state import Snapshot
+from shoalsim.model.configuration import Boundary, Configuration
+from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
+from shoalsim.model.state import Snapshot
 
 
 def test_transitive_groups_and_isolated_fish() -> None:

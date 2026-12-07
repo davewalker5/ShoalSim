@@ -7,16 +7,15 @@ from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from itertools import combinations
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from threading import Event
 
-from shoalsim.analysis import analyse
-from shoalsim.analysis_export import ExportDataset, export_analysis
-from shoalsim.analysis_preset import AnalysisPreset
-from shoalsim.model import Simulation
-from shoalsim.preset import Preset
-from shoalsim.recording import Recorder, RunRecording
-from shoalsim.spatial import SpatialGroupSettings
+from shoalsim.analysis.run_analysis import analyse
+from shoalsim.model.simulation import Simulation
+from shoalsim.model.spatial import SpatialGroupSettings
+from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
+from shoalsim.persistence.analysis_preset import AnalysisPreset
+from shoalsim.persistence.preset import Preset
+from shoalsim.persistence.recording import Recorder, RunRecording
 
 
 def _duration(value: str) -> Decimal:
@@ -146,12 +145,7 @@ def _simulate(preset: Preset, duration: Decimal, destination: Path) -> None:
                 "Recording capacity exceeded. Use a larger recording interval."
             )
 
-    with TemporaryDirectory(dir=destination.parent) as directory:
-        temporary = Path(directory) / destination.name
-        with temporary.open("wb") as stream:
-            stream.writelines(recorder.json_chunks())
-
-        temporary.replace(destination)
+    recorder.save(destination)
 
     print(f"Saved {recorder.sample_count:,} samples to {destination}.")
 
@@ -170,7 +164,7 @@ def _export_density(
     from PySide6.QtCore import QIODevice, QSaveFile
     from PySide6.QtWidgets import QApplication
 
-    from shoalsim.density_tab import DensityTab
+    from shoalsim.ui.analysis.density_tab import DensityTab
 
     application = QApplication.instance() or QApplication(
         ["shoalsim-cli", "-platform", "offscreen"]

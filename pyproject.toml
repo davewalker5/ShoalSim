@@ -33,7 +33,7 @@ testpaths = ["tests"]
 shoalsim-cli = "shoalsim.cli:main"
 
 [project.gui-scripts]
-shoalsim = "shoalsim.application:main"
+shoalsim = "shoalsim.ui.main.application:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

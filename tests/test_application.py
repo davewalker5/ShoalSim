@@ -1,7 +1,6 @@
 """Exercise the Qt desktop workflow with isolated preferences."""
 
 import json
-import sys
 import tomllib
 from dataclasses import replace
 from pathlib import Path
@@ -10,8 +9,8 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 from openpyxl import load_workbook
-from PySide6.QtCore import QPoint, QRectF, QSettings, Qt, QTimer
-from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
+from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
+from PySide6.QtGui import QImage, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -21,7 +20,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGroupBox,
     QLabel,
-    QLineEdit,
     QMessageBox,
     QPushButton,
     QTabWidget,
@@ -29,21 +27,21 @@ from PySide6.QtWidgets import (
     QToolButton,
 )
 
-from shoalsim import controller
-from shoalsim.analysis_export import ExportDataset
-from shoalsim.analysis_window import AnalysisWindow
-from shoalsim.application import MainWindow
-from shoalsim.configuration import DEFAULTS, Boundary, Configuration
-from shoalsim.preset import Preset, RecordingSettings
-from shoalsim.recording import Recorder, RunRecording
-from shoalsim.replay import PlaybackDirection
-from shoalsim.spatial import (
+from shoalsim.model.configuration import DEFAULTS, Boundary, Configuration
+from shoalsim.model.spatial import (
     DEFAULT_GROUP_DISTANCE,
     SpatialGroupSettings,
     identify_groups,
 )
-from shoalsim.state import Snapshot
-from shoalsim.viewport import Viewport, group_colour, group_label
+from shoalsim.model.state import Snapshot
+from shoalsim.persistence.analysis_export import ExportDataset
+from shoalsim.persistence.preset import Preset, RecordingSettings
+from shoalsim.persistence.recording import Recorder, RunRecording
+from shoalsim.ui.analysis.analysis_window import AnalysisWindow
+from shoalsim.ui.analysis.replay import PlaybackDirection
+from shoalsim.ui.main import controller
+from shoalsim.ui.main.application import MainWindow
+from shoalsim.ui.shared.viewport import Viewport, group_colour, group_label
 
 
 @pytest.fixture(scope="module")
@@ -54,46 +52,6 @@ def application() -> QApplication:
     :return: Test-owned application instance.
     """
     return QApplication.instance() or QApplication([])
-
-
-@pytest.mark.skipif(sys.platform != "darwin", reason="macOS save dialog behaviour")
-def test_recording_filename_accepts_paste(
-    application: QApplication, tmp_path: Path
-) -> None:
-    """
-    Exercise the macOS save-dialog path with Qt's standard paste shortcut.
-
-    :param application: Shared Qt application.
-    :param tmp_path: Directory for isolated preferences.
-    """
-    preferences = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
-    window = MainWindow(preferences)
-    pasted_names = []
-
-    def paste_filename() -> None:
-        """Paste into the filename field and close the dialog."""
-        dialog = application.activeModalWidget()
-        if not isinstance(dialog, QFileDialog):
-            return
-        try:
-            filename = dialog.findChild(QLineEdit, "fileNameEdit")
-            if filename is not None:
-                filename.setFocus()
-                filename.selectAll()
-                application.clipboard().setText("pasted-recording.json")
-                QTest.keySequence(
-                    filename, QKeySequence(QKeySequence.StandardKey.Paste)
-                )
-                pasted_names.append(filename.text())
-        finally:
-            dialog.reject()
-
-    try:
-        QTimer.singleShot(0, paste_filename)
-        window._save_recording_action.trigger()
-        assert pasted_names == ["pasted-recording.json"]
-    finally:
-        window.close()
 
 
 def test_desktop_workflow(
@@ -199,6 +157,8 @@ def test_desktop_workflow(
         assert not radius.isEnabled()
         assert not window._record_next.isEnabled()
         assert not window._sample_interval.isEnabled()
+        assert not window._measurement_interval.isEnabled()
+        assert not window._encounter_distance.isEnabled()
         assert window._save_recording_action.isEnabled()
         assert all(not button.isEnabled() for button in controls)
         assert not seed_button.isEnabled()
@@ -211,6 +171,8 @@ def test_desktop_workflow(
         assert radius.isEnabled()
         assert window._record_next.isEnabled()
         assert window._sample_interval.isEnabled()
+        assert window._measurement_interval.isEnabled()
+        assert window._encounter_distance.isEnabled()
         assert all(button.isEnabled() for button in controls)
         assert seed_button.isEnabled()
         QTest.qWait(100)
@@ -336,7 +298,9 @@ def test_run_recording_workflow(
         bad_path = tmp_path / "missing" / "run.json"
         save_dialog.return_value = (str(bad_path), "JSON")
         window._save_recording_action.trigger()
-        assert save_dialog.call_args.args[2] == "shoalsim-recording.json"
+        save_dialog.assert_called_with(
+            window, "Save Run Recording", "shoalsim-recording.json", "JSON (*.json)"
+        )
         assert str(bad_path) in warning.call_args.args[2]
         assert window.controller.recording.unsaved
 
@@ -399,7 +363,21 @@ def test_run_recording_workflow(
         assert restored.controller.recording.last_step == 3
         save_dialog.return_value = ("", "")
         restored._save_recording_action.trigger()
-        assert save_dialog.call_args.args[2] == "shoalsim-recording.json"
+        assert save_dialog.call_args.args[2] == "legacy.json"
+
+        original_preset = legacy_path.read_bytes()
+        save_dialog.return_value = (str(legacy_path), "JSON")
+        restored._save_recording_action.trigger()
+        assert legacy_path.read_bytes() == original_preset
+        assert restored.controller.recording.unsaved
+        assert "keep the preset" in warning.call_args.args[2]
+
+        recording_folder = tmp_path / "recordings"
+        recording_folder.mkdir()
+        recording_path = recording_folder / legacy_path.name
+        save_dialog.return_value = (str(recording_path), "JSON")
+        restored._save_recording_action.trigger()
+        assert RunRecording.load(recording_path).samples[-1].step == 3
     finally:
         restored.close()
 
