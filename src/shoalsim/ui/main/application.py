@@ -78,7 +78,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("ShoalSim")
         self.setWindowIcon(_application_icon())
-        self.resize(1390, 800)
+        self.resize(1130, 760)
         self._preferences = preferences
         self._analysis_window: AnalysisWindow | None = None
         self._preset_path: Path | None = None
@@ -137,7 +137,7 @@ class MainWindow(QMainWindow):
         self.controller.updated.connect(self._refresh)
         self.viewport.rate_changed.connect(self._update_status)
         self._restore_preferences()
-        self._fit_settings_panel(toolbar)
+        self._fit_settings_panel()
         self._set_recording_interval()
         self._restore_preset()
         self._refresh()
@@ -331,8 +331,6 @@ class MainWindow(QMainWindow):
         settings_controls.addWidget(defaults)
         settings_layout.addWidget(self._preset_controls)
 
-        self._settings_panel.setMinimumWidth(265)
-
         display = QWidget()
         display_layout = QVBoxLayout(display)
         header = self._build_header()
@@ -350,44 +348,25 @@ class MainWindow(QMainWindow):
         self._main_splitter.addWidget(self._settings_panel)
         self._main_splitter.setChildrenCollapsible(False)
         self._main_splitter.setStretchFactor(0, 1)
-        self._main_splitter.setSizes([740, 650])
+        self._main_splitter.setSizes([750, 380])
         self.setCentralWidget(self._main_splitter)
 
-    def _fit_settings_panel(self, toolbar: QToolBar) -> None:
-        """Make room for the settings columns when the screen can accommodate them.
-
-        :param toolbar: Transport toolbar above the simulation and settings.
-        """
+    def _fit_settings_panel(self) -> None:
+        """Fit the widest settings row and reserve room for vertical scrolling."""
         content = self.editor.widget()
-        editor_frame = 2 * self.editor.frameWidth()
         margins = self._settings_panel.layout().contentsMargins()
-        settings_width = content.minimumSizeHint().width() + editor_frame
-        settings_width += margins.left() + margins.right()
-        display_width = self._main_splitter.widget(0).minimumSizeHint().width()
-        handle = self._main_splitter.handleWidth()
-        available = self.screen().availableGeometry()
-        minimum_width = display_width + settings_width + handle
-        # Include the toolbars, preset buttons and layout margins in the height.
-        settings_height = content.minimumSizeHint().height() + editor_frame
-        settings_height += (
-            margins.top()
-            + margins.bottom()
-            + self._settings_panel.layout().spacing()
-            + self._preset_controls.sizeHint().height()
-            + self.statusBar().sizeHint().height()
-            + toolbar.sizeHint().height()
+        settings_width = (
+            content.minimumSizeHint().width()
+            + self.editor.verticalScrollBar().sizeHint().width()
+            + 2 * self.editor.frameWidth()
+            + margins.left()
+            + margins.right()
         )
-        width = min(max(self.width(), minimum_width), available.width())
-        height = min(max(self.height(), settings_height), available.height())
-        self.resize(width, height)
-        if minimum_width > available.width():
-            return
 
-        saved_width = self._main_splitter.sizes()[1]
-        panel_width = min(
-            max(saved_width, settings_width), width - display_width - handle
-        )
-        self._main_splitter.setSizes([width - panel_width - handle, panel_width])
+        # A restored splitter position may come from a narrower settings layout.
+        self._settings_panel.setMinimumWidth(settings_width)
+        display_width, saved_width = self._main_splitter.sizes()
+        self._main_splitter.setSizes([display_width, max(saved_width, settings_width)])
 
     def _build_header(self) -> QWidget:
         """

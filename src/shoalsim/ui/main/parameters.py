@@ -36,11 +36,7 @@ class ParameterEditor(QScrollArea):
         self._controls: dict[str, Control] = {}
         self._model_groups: list[QGroupBox] = []
         panel = QWidget()
-        columns = QHBoxLayout(panel)
-        model_cards = QVBoxLayout()
-        self._predator_cards = QVBoxLayout()
-        columns.addLayout(model_cards, 1)
-        columns.addLayout(self._predator_cards, 1)
+        self._cards = QVBoxLayout(panel)
         for title, names in GROUPS:
             group = QGroupBox(title)
             form = QFormLayout(group)
@@ -55,20 +51,16 @@ class ParameterEditor(QScrollArea):
                     form.addRow(label, control)
 
             self._model_groups.append(group)
-            column = (
-                self._predator_cards if "predator_enabled" in names else model_cards
-            )
-            column.addWidget(group)
+            self._cards.addWidget(group)
 
-        model_cards.addStretch()
-        self._predator_cards.addStretch()
+        self._cards.addStretch()
         self.setWidget(panel)
         self.setWidgetResizable(True)
         self.load(DEFAULTS)
 
     def add_card(self, card: QGroupBox) -> None:
         """
-        Append a run settings card below the predator settings.
+        Append a run settings card below the simulation settings.
 
         :param card: Card to insert before the trailing spacer.
         """
@@ -76,7 +68,7 @@ class ParameterEditor(QScrollArea):
         if isinstance(layout, QFormLayout):
             layout.setVerticalSpacing(SETTINGS_ROW_SPACING)
 
-        self._predator_cards.insertWidget(self._predator_cards.count() - 1, card)
+        self._cards.insertWidget(self._cards.count() - 1, card)
 
     def set_model_controls_enabled(self, enabled: bool) -> None:
         """
