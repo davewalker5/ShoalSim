@@ -18,9 +18,10 @@ class PredatorState:
 
 @dataclass(frozen=True)
 class Snapshot:
-    """Positions in BL, headings in counterclockwise radians and simulation step."""
+    """Fish positions in BL, headings in radians and optional speeds in BL/s."""
 
     positions: FloatArray
     headings: FloatArray
     step: int
     predator: PredatorState | None = None
+    speeds: FloatArray | None = None

@@ -15,11 +15,13 @@ from shoalsim.persistence.write_atomic import write_atomically
 
 FILE_TYPE = "shoalsim-run-recording"
 LEGACY_SCHEMA_VERSION = 1
-SCHEMA_VERSION = 2
-SNAPSHOT_UNITS = {
+PURSUIT_SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+LEGACY_SNAPSHOT_UNITS = {
     "position": "BL",
     "heading": "counterclockwise radians from positive x",
 }
+SNAPSHOT_UNITS = {**LEGACY_SNAPSHOT_UNITS, "speed": "BL/s"}
 DEFAULT_INTERVAL = 10
 
 # Bound both retained array data and per-snapshot overhead for small populations.
@@ -60,6 +62,7 @@ class RunRecording:
         schema_version = data.get("schema_version")
         if type(schema_version) is not int or schema_version not in (
             LEGACY_SCHEMA_VERSION,
+            PURSUIT_SCHEMA_VERSION,
             SCHEMA_VERSION,
         ):
             raise ValueError("Unsupported run recording schema version.")
@@ -70,12 +73,20 @@ class RunRecording:
         ):
             raise ValueError("Unsupported run recording model version.")
 
-        if data.get("snapshot_units") != SNAPSHOT_UNITS:
+        units = (
+            SNAPSHOT_UNITS
+            if schema_version == SCHEMA_VERSION
+            else LEGACY_SNAPSHOT_UNITS
+        )
+        if data.get("snapshot_units") != units:
             raise ValueError("Unsupported snapshot units.")
 
         config = Configuration.from_json(json.dumps(data.get("configuration")))
         if config.predator_enabled and schema_version == LEGACY_SCHEMA_VERSION:
             raise ValueError("Pursuit requires a recording with predator snapshots.")
+
+        if config.escape_speed_enabled and schema_version < SCHEMA_VERSION:
+            raise ValueError("Escape speed requires a recording with fish speeds.")
 
         coverage = data.get("coverage")
         samples = data.get("samples")
@@ -160,8 +171,25 @@ def _decode_snapshot(sample: object, step: int, config: Configuration) -> Snapsh
 
         predator = PredatorState((float(pose[0]), float(pose[1])), float(pose[2]))
 
+    speeds = None
+    if config.escape_speed_enabled:
+        values = sample.get("speeds")
+        if (
+            not isinstance(values, list)
+            or len(values) != config.population
+            or any(
+                type(value) not in (int, float)
+                or not config.speed <= value <= config.escape_speed
+                for value in values
+            )
+        ):
+            raise ValueError(f"Invalid fish speeds at step {step}.")
+
+        speeds = np.array(values, dtype=float)
+        speeds.setflags(write=False)
+
     states.setflags(write=False)
-    return Snapshot(states[:, :2], states[:, 2], step, predator)
+    return Snapshot(states[:, :2], states[:, 2], step, predator, speeds)
 
 
 class Recorder:
@@ -181,12 +209,18 @@ class Recorder:
         if config.predator_enabled and initial.predator is None:
             raise ValueError("Pursuit recording requires an initial predator pose.")
 
+        if config.escape_speed_enabled and initial.speeds is None:
+            raise ValueError("Escape speed recording requires initial fish speeds.")
+
         self.config = config
         self.interval = interval
         self._samples = [initial]
         sample_bytes = initial.positions.nbytes + initial.headings.nbytes
         if initial.predator is not None:
             sample_bytes += 3 * np.dtype(np.float64).itemsize
+
+        if initial.speeds is not None:
+            sample_bytes += initial.speeds.nbytes
 
         self._capacity = min(MAX_SNAPSHOTS, max(1, MAX_SAMPLE_BYTES // sample_bytes))
         self.interrupted = False
@@ -214,6 +248,11 @@ class Recorder:
         if self.config.predator_enabled and snapshot.predator is None:
             raise ValueError(
                 "Pursuit recording requires a predator pose in each sample."
+            )
+
+        if self.config.escape_speed_enabled and snapshot.speeds is None:
+            raise ValueError(
+                "Escape speed recording requires fish speeds in each sample."
             )
 
         self.unsaved = True
@@ -261,6 +300,9 @@ class Recorder:
             predator = snapshot.predator
             if predator is not None:
                 sample_state["predator"] = [*predator.position, predator.heading]
+
+            if snapshot.speeds is not None:
+                sample_state["speeds"] = snapshot.speeds.tolist()
 
             sample = json.dumps(
                 sample_state,

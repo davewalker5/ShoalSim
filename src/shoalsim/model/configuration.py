@@ -60,7 +60,9 @@ NUMERIC_CONTROLS = {
     "attraction_radius": NumericControl(
         "Attraction (BL)", 0, 1000, 3, "Outer radius of movement towards neighbours."
     ),
-    "speed": NumericControl("Speed (BL/s)", 0, 100, 3, "Constant swimming speed."),
+    "speed": NumericControl(
+        "Speed (BL/s)", 0, 100, 3, "Normal swimming speed before any escape boost."
+    ),
     "turn_rate": NumericControl(
         "Max turn (°/s)", 0, 3600, 3, "Maximum steering rate before wall reflections."
     ),
@@ -119,6 +121,12 @@ NUMERIC_CONTROLS = {
     "predator_chase_interval": NumericControl(
         "Target refresh (s)", 0.001, 60, 3, "Time between target selections."
     ),
+    "escape_speed_multiplier": NumericControl(
+        "Escape speed multiplier", 1, 10, 3, "Use 1 to disable the speed boost."
+    ),
+    "escape_acceleration": NumericControl(
+        "Escape acceleration (BL/s²)", 0.001, 1000, 3, "Maximum speed gain per second."
+    ),
     "time_step": NumericControl(
         "Time step (s)", 0.01, 1, 3, "Fixed interval advanced by each model step."
     ),
@@ -156,6 +164,22 @@ class Configuration:
     predator_chase_radius: float = 20.0
     predator_chase_group_distance: float = 5.0
     predator_chase_interval: float = 0.25
+    escape_speed_multiplier: float = 2.0
+    escape_acceleration: float = 4.0
+
+    @property
+    def escape_speed_enabled(self) -> bool:
+        """Return whether fish can accelerate in response to a predator."""
+        return (
+            self.predator_enabled
+            and self.escape_speed_multiplier > 1
+            and self.speed > 0
+        )
+
+    @property
+    def escape_speed(self) -> float:
+        """Return the maximum escape swimming speed in BL/s."""
+        return self.speed * self.escape_speed_multiplier
 
     def __post_init__(self) -> None:
         """
@@ -238,13 +262,16 @@ class Configuration:
 
         parameters = data.get("parameters")
         fields = asdict(DEFAULTS).keys()
-        legacy_fields = {name for name in fields if not name.startswith("predator_")}
+        stage_one_fields = fields - {"escape_speed_multiplier", "escape_acceleration"}
+        legacy_fields = {
+            name for name in stage_one_fields if not name.startswith("predator_")
+        }
         if not isinstance(parameters, dict):
             raise ValueError(
                 "The configuration must contain the complete parameter set."
             )
 
-        if parameters.keys() not in (fields, legacy_fields):
+        if parameters.keys() not in (fields, stage_one_fields, legacy_fields):
             raise ValueError(
                 "The configuration must contain the complete parameter set."
             )

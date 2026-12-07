@@ -26,6 +26,8 @@ GROUPS = (
             "predator_detection_radius",
             "predator_avoidance_weight",
             "predator_avoidance_exponent",
+            "escape_speed_multiplier",
+            "escape_acceleration",
         ),
     ),
     ("Initial conditions", ("headings", "seed")),

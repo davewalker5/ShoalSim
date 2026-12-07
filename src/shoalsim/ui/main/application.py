@@ -78,7 +78,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("ShoalSim")
         self.setWindowIcon(_application_icon())
-        self.resize(1130, 760)
+        self.resize(1390, 800)
         self._preferences = preferences
         self._analysis_window: AnalysisWindow | None = None
         self._preset_path: Path | None = None
@@ -137,6 +137,7 @@ class MainWindow(QMainWindow):
         self.controller.updated.connect(self._refresh)
         self.viewport.rate_changed.connect(self._update_status)
         self._restore_preferences()
+        self._fit_settings_panel(toolbar)
         self._set_recording_interval()
         self._restore_preset()
         self._refresh()
@@ -307,7 +308,8 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(self.editor, 1)
         self._recording_card = self._build_recording_card()
         self.editor.add_card(self._recording_card)
-        self.editor.add_card(self._build_monitoring_card())
+        self._monitoring_card = self._build_monitoring_card()
+        self.editor.add_card(self._monitoring_card)
         self._preset_controls = QWidget()
         settings_controls = QHBoxLayout(self._preset_controls)
         settings_controls.setContentsMargins(0, 0, 0, 0)
@@ -348,8 +350,44 @@ class MainWindow(QMainWindow):
         self._main_splitter.addWidget(self._settings_panel)
         self._main_splitter.setChildrenCollapsible(False)
         self._main_splitter.setStretchFactor(0, 1)
-        self._main_splitter.setSizes([825, 305])
+        self._main_splitter.setSizes([740, 650])
         self.setCentralWidget(self._main_splitter)
+
+    def _fit_settings_panel(self, toolbar: QToolBar) -> None:
+        """Make room for the settings columns when the screen can accommodate them.
+
+        :param toolbar: Transport toolbar above the simulation and settings.
+        """
+        content = self.editor.widget()
+        editor_frame = 2 * self.editor.frameWidth()
+        margins = self._settings_panel.layout().contentsMargins()
+        settings_width = content.minimumSizeHint().width() + editor_frame
+        settings_width += margins.left() + margins.right()
+        display_width = self._main_splitter.widget(0).minimumSizeHint().width()
+        handle = self._main_splitter.handleWidth()
+        available = self.screen().availableGeometry()
+        minimum_width = display_width + settings_width + handle
+        # Include the toolbars, preset buttons and layout margins in the height.
+        settings_height = content.minimumSizeHint().height() + editor_frame
+        settings_height += (
+            margins.top()
+            + margins.bottom()
+            + self._settings_panel.layout().spacing()
+            + self._preset_controls.sizeHint().height()
+            + self.statusBar().sizeHint().height()
+            + toolbar.sizeHint().height()
+        )
+        width = min(max(self.width(), minimum_width), available.width())
+        height = min(max(self.height(), settings_height), available.height())
+        self.resize(width, height)
+        if minimum_width > available.width():
+            return
+
+        saved_width = self._main_splitter.sizes()[1]
+        panel_width = min(
+            max(saved_width, settings_width), width - display_width - handle
+        )
+        self._main_splitter.setSizes([width - panel_width - handle, panel_width])
 
     def _build_header(self) -> QWidget:
         """
@@ -617,6 +655,7 @@ class MainWindow(QMainWindow):
         self._monitor.display(self.controller.measurements)
         self.editor.set_model_controls_enabled(not running)
         self._recording_card.setEnabled(not running)
+        self._monitoring_card.setEnabled(not running)
         self._preset_controls.setEnabled(not running)
         self._start_action.setEnabled(not running)
         self._pause_action.setEnabled(running)

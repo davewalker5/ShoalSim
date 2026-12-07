@@ -9,7 +9,7 @@ from shoalsim.model.configuration import Boundary, Configuration
 from shoalsim.model.spatial import pair_distances
 from shoalsim.model.state import FloatArray, Snapshot
 
-METRIC_VERSION = 2
+METRIC_VERSION = 3
 DEFAULT_MEASUREMENT_INTERVAL = 10
 DEFAULT_ENCOUNTER_DISTANCE = 1.0
 _CENTRE_TOLERANCE = 1e-12
@@ -166,7 +166,7 @@ def measure(
     encounter_distance: float = DEFAULT_ENCOUNTER_DISTANCE,
 ) -> Measurements:
     """
-    Measure a snapshot using its arena and configured constant swimming speed.
+    Measure a snapshot using its arena and recorded or configured fish speeds.
 
     :param snapshot: Finite Cartesian positions in BL and headings in radians.
     :param config: Applied simulation settings for the snapshot.
@@ -194,6 +194,16 @@ def measure(
     if type(snapshot.step) is not int or snapshot.step < 0:
         raise ValueError("The snapshot step must be a non-negative integer.")
 
+    speeds = snapshot.speeds
+    if speeds is not None and (
+        speeds.shape != headings.shape
+        or not np.isfinite(speeds).all()
+        or np.any(speeds < 0)
+    ):
+        raise ValueError(
+            "A snapshot must have one finite, non-negative speed per fish."
+        )
+
     if not len(positions):
         return Measurements(
             snapshot.step, encounter_distance, None, None, None, None, None, 0
@@ -211,8 +221,8 @@ def measure(
     )
     spacing, encounters = _pair_metrics(positions, periodic_size, encounter_distance)
 
-    # Every fish swims at the configured speed, so that speed is also the
-    # population mean for this snapshot.
+    # Use the actual speeds when fish can accelerate independently.
+    mean_speed = config.speed if speeds is None else float(speeds.mean())
     return Measurements(
         snapshot.step,
         encounter_distance,
@@ -220,6 +230,6 @@ def measure(
         rotation,
         spacing,
         spread,
-        config.speed,
+        mean_speed,
         encounters,
     )

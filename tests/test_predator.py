@@ -133,7 +133,7 @@ def test_predator_settings_and_legacy_configuration() -> None:
     legacy["parameters"] = {
         name: value
         for name, value in legacy["parameters"].items()
-        if not name.startswith("predator_")
+        if not name.startswith(("predator_", "escape_"))
     }
     assert Configuration.from_json(json.dumps(legacy)) == DEFAULTS
 

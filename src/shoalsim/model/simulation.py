@@ -6,7 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from shoalsim.model.configuration import Boundary, Configuration, Headings
-from shoalsim.model.predator import avoidance_steering
+from shoalsim.model.predator import avoidance_steering, predator_offsets
 from shoalsim.model.pursuit import Pursuit
 from shoalsim.model.state import FloatArray as FloatArray
 from shoalsim.model.state import PredatorState
@@ -87,9 +87,15 @@ class Simulation:
         self._pursuit = Pursuit(config) if config.predator_enabled else None
         predator = self._pursuit.initial if self._pursuit is not None else None
 
+        speeds = (
+            np.full(config.population, config.speed, dtype=float)
+            if config.escape_speed_enabled
+            else None
+        )
+
         # Store headings in radians from minus pi up to, but excluding, plus pi.
         self._snapshot = self._freeze(
-            positions, (headings + np.pi) % tau - np.pi, 0, predator
+            positions, (headings + np.pi) % tau - np.pi, 0, predator, speeds
         )
 
     @property
@@ -107,6 +113,7 @@ class Simulation:
         headings: FloatArray,
         step: int,
         predator: PredatorState | None,
+        speeds: FloatArray | None,
     ) -> Snapshot:
         """
         Mark arrays read-only before publishing the state.
@@ -115,12 +122,16 @@ class Simulation:
         :param headings: Owned heading array.
         :param step: Completed step count.
         :param predator: Pursuing predator pose at the same step, if active.
+        :param speeds: Owned per-fish speed array in BL/s, if escape speed is active.
         :return: Coherent snapshot.
         """
         # Every fish reads the same positions and headings when choosing how to steer.
         positions.setflags(write=False)
         headings.setflags(write=False)
-        return Snapshot(positions, headings, step, predator)
+        if speeds is not None:
+            speeds.setflags(write=False)
+
+        return Snapshot(positions, headings, step, predator, speeds)
 
     def _visible(self, bearings: FloatArray, directions: FloatArray) -> BoolArray:
         """
@@ -228,17 +239,45 @@ class Simulation:
         wrapped = positions % self._size
         return np.where(wrapped >= self._size, 0, wrapped)
 
-    def _move(self, headings: FloatArray) -> tuple[FloatArray, FloatArray]:
+    def _next_speeds(self) -> FloatArray | None:
+        """Apply P4 using direct detection at the start of the step.
+
+        :return: Swimming speeds in BL/s, or None for constant-speed movement.
+        """
+        current = self.snapshot.speeds
+        if current is None:
+            return None
+
+        config = self.config
+        predator = self.snapshot.predator
+        assert predator is not None
+        offsets = predator_offsets(config, self.snapshot.positions, predator.position)
+        detected = (
+            np.hypot(offsets[:, 0], offsets[:, 1]) < config.predator_detection_radius
+        )
+
+        # Accelerate while the predator is detected. Once it leaves detection
+        # range, use normal speed immediately for this step's movement.
+        accelerated = np.minimum(
+            current + config.escape_acceleration * config.time_step, config.escape_speed
+        )
+        return np.where(detected, accelerated, config.speed)
+
+    def _move(
+        self, headings: FloatArray, speeds: FloatArray | None
+    ) -> tuple[FloatArray, FloatArray]:
         """
         Translate the agents and resolve periodic or specular wall crossings.
 
         :param headings: Steering-limited angles in radians.
+        :param speeds: Per-fish speeds in BL/s, or None for normal swimming speed.
         :return: Updated positions and post-boundary headings.
         """
-        # Swim along the new heading at the configured speed for one time step.
+        # Swim along the new heading at the speed chosen for this step.
         velocities = np.column_stack((np.cos(headings), np.sin(headings)))
+        speed = self.config.speed if speeds is None else speeds[:, None]
         positions = self.snapshot.positions + velocities * (
-            self.config.speed * self.config.time_step
+            speed * self.config.time_step
         )
         if self.config.boundary is Boundary.PERIODIC:
             return self._wrap(positions), headings
@@ -285,7 +324,8 @@ class Simulation:
         # The same limit applies to shoaling and predator avoidance.
         limit = np.deg2rad(config.turn_rate) * config.time_step
         headings = headings + np.clip(delta, -limit, limit)
-        positions, headings = self._move(headings)
+        speeds = self._next_speeds()
+        positions, headings = self._move(headings, speeds)
 
         # Both sides respond to the same start-of-step snapshot.
         predator = self.snapshot.predator
@@ -299,5 +339,6 @@ class Simulation:
             (headings + np.pi) % tau - np.pi,
             self.snapshot.step + 1,
             predator,
+            speeds,
         )
         return self._snapshot

@@ -161,7 +161,10 @@ def measure_groups(
         # the recorded arena boundaries, including wraparound where enabled.
         indices = np.array(members, dtype=np.intp)
         subset = Snapshot(
-            snapshot.positions[indices], snapshot.headings[indices], snapshot.step
+            snapshot.positions[indices],
+            snapshot.headings[indices],
+            snapshot.step,
+            speeds=snapshot.speeds[indices] if snapshot.speeds is not None else None,
         )
         behaviour = measure(subset, config, encounter_distance)
         measurements.append(GroupMeasurement(component_id, len(members), behaviour))
