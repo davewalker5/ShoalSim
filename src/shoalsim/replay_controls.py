@@ -94,6 +94,7 @@ class ReplayControls(QWidget):
         view_action: QWidget | None = None,
         *,
         zoom_slider: QSlider | None = None,
+        group_behaviour_action: QWidget | None = None,
     ) -> None:
         """
         Lay out the transport commands and recorded sample scrubber.
@@ -101,6 +102,7 @@ class ReplayControls(QWidget):
         :param replay: Shared source of playback state.
         :param view_action: Optional replay-tab action beside the speed selector.
         :param zoom_slider: Optional replay-tab viewport magnification control.
+        :param group_behaviour_action: Optional Group Behaviour tab chart action.
         """
         super().__init__()
         self._replay = replay
@@ -166,6 +168,10 @@ class ReplayControls(QWidget):
         if view_action is not None:
             buttons.addWidget(view_action)
             self._view_actions.append(view_action)
+
+        if group_behaviour_action is not None:
+            buttons.addWidget(group_behaviour_action)
+            group_behaviour_action.hide()
 
         self.set_view_actions_visible(False)
 

@@ -65,6 +65,7 @@ from shoalsim.analysis_tables import (
 from shoalsim.chart_selection import DEFAULT_CHART_COLUMNS, ChartSelectionDialog
 from shoalsim.configuration import Configuration
 from shoalsim.density_tab import DensityTab
+from shoalsim.group_behaviour_tab import GroupBehaviourTab
 from shoalsim.group_measurement import measure_groups
 from shoalsim.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.recording import MAX_SNAPSHOTS, RunRecording
@@ -309,12 +310,18 @@ class AnalysisWindow(QMainWindow):
         self._replay_zoom.setAccessibleName("Zoom")
         self._replay_zoom.setToolTip("Zoom the replay viewport. Drag the view to pan.")
         self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
+        self._group_chart_export_button = QPushButton("Export Chart")
+        self._group_chart_export_button.clicked.connect(self._export_group_chart)
         self._replay_controls = ReplayControls(
-            self._replay, self._view_export_button, zoom_slider=self._replay_zoom
+            self._replay,
+            self._view_export_button,
+            zoom_slider=self._replay_zoom,
+            group_behaviour_action=self._group_chart_export_button,
         )
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
+        self._group_behaviour_tab = GroupBehaviourTab()
         self._group_sample: Snapshot | None = None
         self._spatial_groups: SpatialGroups | None = None
         self._chart = AnalysisChart()
@@ -347,10 +354,10 @@ class AnalysisWindow(QMainWindow):
         self._tabs.currentChanged.connect(self._update_replay_actions)
 
     def _update_replay_actions(self) -> None:
-        """Show viewport controls on the Replay tab."""
-        self._replay_controls.set_view_actions_visible(
-            self._tabs.currentWidget() is self._replay_tab
-        )
+        """Show the transport-row actions for the selected analysis tab."""
+        tab = self._tabs.currentWidget()
+        self._replay_controls.set_view_actions_visible(tab is self._replay_tab)
+        self._group_chart_export_button.setVisible(tab is self._group_behaviour_tab)
 
     def _change_replay_zoom(self, percent: int) -> None:
         """Apply the selected viewport magnification."""
@@ -391,6 +398,7 @@ class AnalysisWindow(QMainWindow):
         tabs.addTab(self._density_tab, "Density")
         tabs.addTab(self._groups_tab, "Groups")
         tabs.addTab(self._population_tab, "Population")
+        tabs.addTab(self._group_behaviour_tab, "Group Behaviour")
         tabs.addTab(self._summary_tab(), "Summary")
         tabs.addTab(self._settings, "Settings")
         tabs.addTab(self._metadata, "Metadata")
@@ -695,35 +703,53 @@ class AnalysisWindow(QMainWindow):
         if analysis is None or sample is None:
             return
 
-        # Capture before opening the picker so playback can continue while
-        # the chosen frame and its overlays stay fixed for export.
-        image = self._replay_view.grab()
-        source = analysis.source
-        dialog = QFileDialog(
-            self, "Export View", str(source.parent), "PNG image (*.png)"
+        self._choose_view_png(
+            self._replay_view.grab(),
+            analysis.source.with_name(f"{analysis.source.stem}-step-{sample.step}.png"),
+            "Export View",
         )
-        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
-        dialog.setDefaultSuffix("png")
-        dialog.selectFile(f"{source.stem}-step-{sample.step}.png")
-        dialog.fileSelected.connect(
-            lambda filename: self._save_view_png(image, filename, "Export View")
-        )
-        dialog.finished.connect(dialog.deleteLater)
-        dialog.finished.connect(self._restore_analysis_focus)
-        dialog.open()
 
     def _export_density_charts(self) -> None:
         """Capture both density maps and prompt for a PNG destination."""
         if self._analysis is None:
             return
 
-        image = self._density_tab.capture_charts()
         source = self._analysis.source
-        title = "Export charts"
-        dialog = QFileDialog(self, title, str(source.parent), "PNG image (*.png)")
+        self._choose_view_png(
+            self._density_tab.capture_charts(),
+            source.with_name(f"{source.stem}-density.png"),
+            "Export charts",
+        )
+
+    def _export_group_chart(self) -> None:
+        """Capture the current sample's behavioural scatter plot and legend."""
+        analysis, sample = self._analysis, self._replay.sample
+        if analysis is None or sample is None:
+            return
+
+        source = analysis.source
+        self._choose_view_png(
+            self._group_behaviour_tab.grab(),
+            source.with_name(f"{source.stem}-group-behaviour-step-{sample.step}.png"),
+            "Export Chart",
+        )
+
+    def _choose_view_png(
+        self, image: QPixmap, suggested_path: Path, title: str
+    ) -> None:
+        """
+        Prompt for the destination of a captured analysis view.
+
+        :param image: View captured at click time, before playback can advance.
+        :param suggested_path: Initial save directory and PNG filename.
+        :param title: Export dialog title.
+        """
+        dialog = QFileDialog(
+            self, title, str(suggested_path.parent), "PNG image (*.png)"
+        )
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setDefaultSuffix("png")
-        dialog.selectFile(f"{source.stem}-density.png")
+        dialog.selectFile(suggested_path.name)
         dialog.fileSelected.connect(
             lambda filename: self._save_view_png(image, filename, title)
         )
@@ -1026,9 +1052,14 @@ class AnalysisWindow(QMainWindow):
         self._replay_readings.setText(self._chart.replay_readings())
 
     def _sync_sample_tab(self) -> None:
-        """Present the selected sample with shared connectivity in either group view."""
+        """Present the selected sample with shared connectivity across sample views."""
         tab = self._tabs.currentWidget()
-        if tab not in (self._replay_tab, self._groups_tab, self._population_tab):
+        if tab not in (
+            self._replay_tab,
+            self._groups_tab,
+            self._population_tab,
+            self._group_behaviour_tab,
+        ):
             return
 
         analysis = self._analysis
@@ -1064,8 +1095,10 @@ class AnalysisWindow(QMainWindow):
             )
             if tab is self._groups_tab:
                 self._groups_tab.display(structure)
-            else:
+            elif tab is self._population_tab:
                 self._population_tab.display(structure, analysis.values[index])
+            else:
+                self._group_behaviour_tab.display(structure, analysis.values[index])
 
     def _display_metadata(self, analysis: RunAnalysis) -> None:
         """
