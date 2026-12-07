@@ -4,15 +4,17 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from hashlib import sha256
+from math import pi
 from pathlib import Path
 
 import numpy as np
 
 from shoalsim.configuration import MODEL_VERSION, Configuration
-from shoalsim.state import Snapshot
+from shoalsim.state import PredatorState, Snapshot
 
 FILE_TYPE = "shoalsim-run-recording"
-SCHEMA_VERSION = 1
+LEGACY_SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SNAPSHOT_UNITS = {
     "position": "BL",
     "heading": "counterclockwise radians from positive x",
@@ -33,6 +35,7 @@ class RunRecording:
     samples: tuple[Snapshot, ...]
     interrupted: bool
     source_checksum: str = ""
+    schema_version: int = SCHEMA_VERSION
 
     @classmethod
     def load(cls, path: Path) -> RunRecording:
@@ -53,9 +56,10 @@ class RunRecording:
         if not isinstance(data, dict) or data.get("file_type") != FILE_TYPE:
             raise ValueError("A ShoalSim run recording is required.")
 
-        if (
-            type(data.get("schema_version")) is not int
-            or data["schema_version"] != SCHEMA_VERSION
+        schema_version = data.get("schema_version")
+        if type(schema_version) is not int or schema_version not in (
+            LEGACY_SCHEMA_VERSION,
+            SCHEMA_VERSION,
         ):
             raise ValueError("Unsupported run recording schema version.")
 
@@ -69,6 +73,9 @@ class RunRecording:
             raise ValueError("Unsupported snapshot units.")
 
         config = Configuration.from_json(json.dumps(data.get("configuration")))
+        if config.predator_enabled and schema_version == LEGACY_SCHEMA_VERSION:
+            raise ValueError("Pursuit requires a recording with predator snapshots.")
+
         coverage = data.get("coverage")
         samples = data.get("samples")
         if (
@@ -93,19 +100,19 @@ class RunRecording:
             raise ValueError("Invalid recording coverage.")
 
         snapshots = tuple(
-            _decode_snapshot(sample, index * interval, config.population)
+            _decode_snapshot(sample, index * interval, config)
             for index, sample in enumerate(samples)
         )
-        return cls(config, interval, snapshots, interrupted, checksum)
+        return cls(config, interval, snapshots, interrupted, checksum, schema_version)
 
 
-def _decode_snapshot(sample: object, step: int, population: int) -> Snapshot:
+def _decode_snapshot(sample: object, step: int, config: Configuration) -> Snapshot:
     """
     Validate one sample and recover the model's array representation.
 
     :param sample: Decoded JSON sample.
     :param step: Expected simulation step.
-    :param population: Expected number of fish.
+    :param config: Applied settings for fish and predator validation.
     :return: Read-only snapshot.
     :raises ValueError: The sample has an invalid step or fish state.
     """
@@ -119,7 +126,7 @@ def _decode_snapshot(sample: object, step: int, population: int) -> Snapshot:
     fish = sample.get("fish")
     if (
         not isinstance(fish, list)
-        or len(fish) != population
+        or len(fish) != config.population
         or any(
             not isinstance(state, list)
             or len(state) != 3
@@ -137,8 +144,23 @@ def _decode_snapshot(sample: object, step: int, population: int) -> Snapshot:
     if not np.all(np.isfinite(states)):
         raise ValueError(f"Invalid fish states at step {step}.")
 
+    predator = None
+    if config.predator_enabled:
+        pose = sample.get("predator")
+        if (
+            not isinstance(pose, list)
+            or len(pose) != 3
+            or any(type(value) not in (int, float) for value in pose)
+            or not 0 <= pose[0] <= config.width
+            or not 0 <= pose[1] <= config.height
+            or not -pi <= pose[2] < pi
+        ):
+            raise ValueError(f"Invalid pursuit predator state at step {step}.")
+
+        predator = PredatorState((float(pose[0]), float(pose[1])), float(pose[2]))
+
     states.setflags(write=False)
-    return Snapshot(states[:, :2], states[:, 2], step)
+    return Snapshot(states[:, :2], states[:, 2], step, predator)
 
 
 class Recorder:
@@ -155,10 +177,16 @@ class Recorder:
         if type(interval) is not int or interval < 1 or initial.step != 0:
             raise ValueError("Recording requires step zero and a positive interval.")
 
+        if config.predator_enabled and initial.predator is None:
+            raise ValueError("Pursuit recording requires an initial predator pose.")
+
         self.config = config
         self.interval = interval
         self._samples = [initial]
         sample_bytes = initial.positions.nbytes + initial.headings.nbytes
+        if initial.predator is not None:
+            sample_bytes += 3 * np.dtype(np.float64).itemsize
+
         self._capacity = min(MAX_SNAPSHOTS, max(1, MAX_SAMPLE_BYTES // sample_bytes))
         self.interrupted = False
         self.unsaved = True
@@ -181,6 +209,11 @@ class Recorder:
         """
         if self.interrupted or snapshot.step % self.interval:
             return
+
+        if self.config.predator_enabled and snapshot.predator is None:
+            raise ValueError(
+                "Pursuit recording requires a predator pose in each sample."
+            )
 
         self.unsaved = True
         if self.sample_count >= self._capacity:
@@ -213,8 +246,13 @@ class Recorder:
         )
         for index, snapshot in enumerate(self._samples):
             fish = np.column_stack((snapshot.positions, snapshot.headings)).tolist()
+            sample_state = {"step": snapshot.step, "fish": fish}
+            predator = snapshot.predator
+            if predator is not None:
+                sample_state["predator"] = [*predator.position, predator.heading]
+
             sample = json.dumps(
-                {"step": snapshot.step, "fish": fish},
+                sample_state,
                 allow_nan=False,
                 separators=(",", ":"),
             )

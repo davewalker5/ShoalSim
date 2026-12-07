@@ -1,4 +1,4 @@
-"""Verify prescribed predator motion and local steering through the model."""
+"""Verify predator motion and local steering through the model."""
 
 import json
 from dataclasses import replace
@@ -8,7 +8,7 @@ import pytest
 
 from shoalsim.configuration import DEFAULTS, Boundary, Configuration
 from shoalsim.model import Simulation
-from shoalsim.predator import avoidance_steering, predator_position
+from shoalsim.predator import avoidance_steering
 
 ENCOUNTER = replace(
     DEFAULTS,
@@ -16,6 +16,7 @@ ENCOUNTER = replace(
     width=20,
     height=20,
     predator_enabled=True,
+    predator_chase_speed=0,
     predator_detection_radius=5,
     noise=0,
 )
@@ -34,7 +35,7 @@ def test_response_curve(exponent: int) -> None:
         [[0, 1], [0.8**exponent, 0], [0.4**exponent, 0], [0, 0], [0, 0]]
     )
     np.testing.assert_allclose(
-        avoidance_steering(config, 0, positions, headings), expected
+        avoidance_steering(config, positions, headings, (10, 10)), expected
     )
 
 
@@ -70,17 +71,26 @@ def test_avoidance_competes_with_repulsion() -> None:
 @pytest.mark.parametrize(
     ("boundary", "expected_x"), [(Boundary.PERIODIC, 2.0), (Boundary.ENCLOSED, 18.0)]
 )
-def test_prescribed_path(boundary: Boundary, expected_x: float) -> None:
-    """Evaluate motion across an edge directly at the requested step.
+def test_pursuit_boundary(boundary: Boundary, expected_x: float) -> None:
+    """Wrap or reflect a pursuing predator as it swims across the edge.
 
     :param boundary: Configured domain boundary rule.
     :param expected_x: Predator X after crossing the right edge, in BL.
     """
     config = replace(
-        ENCOUNTER, boundary=boundary, predator_x_percent=90, predator_velocity_x=4
+        ENCOUNTER,
+        boundary=boundary,
+        predator_x_percent=90,
+        predator_chase_speed=4,
+        predator_chase_turn_rate=0,
     )
-    assert predator_position(config, 0) == pytest.approx((18, 10))
-    assert predator_position(config, 20) == pytest.approx((expected_x, 10))
+    simulation = Simulation(config)
+    for _ in range(20):
+        simulation.advance()
+
+    predator = simulation.snapshot.predator
+    assert predator is not None
+    assert predator.position == pytest.approx((expected_x, 10))
 
 
 def test_periodic_detection() -> None:
@@ -89,11 +99,11 @@ def test_periodic_detection() -> None:
     positions = np.array([[19.0, 10.0]])
     directions = np.array([[0.0, 1.0]])
     np.testing.assert_allclose(
-        avoidance_steering(config, 0, positions, directions), [[-1.8, 0]]
+        avoidance_steering(config, positions, directions, (1, 10)), [[-1.8, 0]]
     )
     np.testing.assert_array_equal(
         avoidance_steering(
-            replace(config, boundary=Boundary.ENCLOSED), 0, positions, directions
+            replace(config, boundary=Boundary.ENCLOSED), positions, directions, (1, 10)
         ),
         [[0, 0]],
     )
@@ -101,7 +111,7 @@ def test_periodic_detection() -> None:
 
 def test_seeded_runs_and_zero_weight() -> None:
     """Preserve the baseline at zero weight and reproduce an active moving run."""
-    config = replace(DEFAULTS, predator_enabled=True, predator_velocity_x=7)
+    config = replace(DEFAULTS, predator_enabled=True, predator_chase_speed=7)
     baseline = Simulation(DEFAULTS)
     neutral = Simulation(replace(config, predator_avoidance_weight=0))
     active = Simulation(config)
@@ -117,7 +127,7 @@ def test_seeded_runs_and_zero_weight() -> None:
 
 def test_predator_settings_and_legacy_configuration() -> None:
     """Round-trip predator settings and preserve defaults for old files."""
-    config = replace(ENCOUNTER, predator_velocity_x=-4, predator_avoidance_exponent=2)
+    config = replace(ENCOUNTER, predator_chase_speed=4, predator_avoidance_exponent=2)
     assert Configuration.from_json(config.to_json()) == config
     legacy = json.loads(DEFAULTS.to_json())
     legacy["parameters"] = {
@@ -136,7 +146,7 @@ def test_predator_settings_and_legacy_configuration() -> None:
         {"predator_avoidance_weight": -1},
         {"predator_avoidance_exponent": 0},
         {"predator_x_percent": 101},
-        {"predator_velocity_y": float("inf")},
+        {"predator_chase_speed": float("inf")},
     ],
 )
 def test_invalid_predator_settings(settings: dict[str, int | float]) -> None:

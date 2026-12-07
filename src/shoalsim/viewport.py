@@ -1,7 +1,7 @@
 """Aspect-preserving Qt painting for model snapshots."""
 
 from itertools import product
-from math import floor, log10
+from math import degrees, floor, log10
 from time import perf_counter
 from typing import override
 
@@ -12,7 +12,6 @@ from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Boundary, Configuration
 from shoalsim.measurement import group_centre, heading_vectors
-from shoalsim.predator import predator_pose
 from shoalsim.spatial import SpatialGroups
 from shoalsim.spatial import group_label as group_label
 from shoalsim.state import Snapshot
@@ -584,12 +583,13 @@ class Viewport(QWidget):
             painter.drawPath(FISH_GLYPH)
             painter.restore()
 
-        if self._config.predator_enabled:
-            (x, y), heading = predator_pose(self._config, self._snapshot.step)
+        predator = self._snapshot.predator
+        if predator is not None:
+            x, y = predator.position
             painter.save()
             painter.setBrush(PREDATOR)
             painter.translate(domain.left() + x * scale, domain.bottom() - y * scale)
-            painter.rotate(-heading)
+            painter.rotate(-degrees(predator.heading))
             size = glyph_size * PREDATOR_GLYPH_SCALE
             painter.scale(size, size)
             painter.drawPath(FISH_GLYPH)

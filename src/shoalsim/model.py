@@ -7,7 +7,9 @@ from numpy.typing import NDArray
 
 from shoalsim.configuration import Boundary, Configuration, Headings
 from shoalsim.predator import avoidance_steering
+from shoalsim.pursuit import Pursuit
 from shoalsim.state import FloatArray as FloatArray
+from shoalsim.state import PredatorState
 from shoalsim.state import Snapshot as Snapshot
 
 BoolArray = NDArray[np.bool_]
@@ -82,8 +84,13 @@ class Simulation:
         if config.boundary is Boundary.PERIODIC:
             positions = self._wrap(positions)
 
+        self._pursuit = Pursuit(config) if config.predator_enabled else None
+        predator = self._pursuit.initial if self._pursuit is not None else None
+
         # Store headings in radians from minus pi up to, but excluding, plus pi.
-        self._snapshot = self._freeze(positions, (headings + np.pi) % tau - np.pi, 0)
+        self._snapshot = self._freeze(
+            positions, (headings + np.pi) % tau - np.pi, 0, predator
+        )
 
     @property
     def snapshot(self) -> Snapshot:
@@ -95,19 +102,25 @@ class Simulation:
         return self._snapshot
 
     @staticmethod
-    def _freeze(positions: FloatArray, headings: FloatArray, step: int) -> Snapshot:
+    def _freeze(
+        positions: FloatArray,
+        headings: FloatArray,
+        step: int,
+        predator: PredatorState | None,
+    ) -> Snapshot:
         """
         Mark arrays read-only before publishing the state.
 
         :param positions: Owned position array.
         :param headings: Owned heading array.
         :param step: Completed step count.
+        :param predator: Pursuing predator pose at the same step, if active.
         :return: Coherent snapshot.
         """
         # Every fish reads the same positions and headings when choosing how to steer.
         positions.setflags(write=False)
         headings.setflags(write=False)
-        return Snapshot(positions, headings, step)
+        return Snapshot(positions, headings, step, predator)
 
     def _visible(self, bearings: FloatArray, directions: FloatArray) -> BoolArray:
         """
@@ -190,9 +203,13 @@ class Simulation:
         # P3 gives closer predators more weight and gives zero weight at and
         # beyond the detection radius. Add this influence to the shoaling
         # preference before choosing a heading so the weights can compete.
-        if config.predator_enabled and config.predator_avoidance_weight > 0:
+        predator = self.snapshot.predator
+        if predator is not None and config.predator_avoidance_weight > 0:
             preference += avoidance_steering(
-                config, self.snapshot.step, positions, directions
+                config,
+                positions,
+                directions,
+                predator.position,
             )
 
         # Keep the current heading if there is no clear steering preference.
@@ -270,8 +287,17 @@ class Simulation:
         headings = headings + np.clip(delta, -limit, limit)
         positions, headings = self._move(headings)
 
-        # Publish the new positions and headings together once all fish have moved.
+        # Both sides respond to the same start-of-step snapshot.
+        predator = self.snapshot.predator
+        if self._pursuit is not None:
+            assert predator is not None
+            predator = self._pursuit.advance(self.snapshot, predator)
+
+        # Publish the new predator and fish poses together.
         self._snapshot = self._freeze(
-            positions, (headings + np.pi) % tau - np.pi, self.snapshot.step + 1
+            positions,
+            (headings + np.pi) % tau - np.pi,
+            self.snapshot.step + 1,
+            predator,
         )
         return self._snapshot

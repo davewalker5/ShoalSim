@@ -9,9 +9,18 @@ FloatArray = NDArray[np.float64]
 
 
 @dataclass(frozen=True)
+class PredatorState:
+    """Pursuit position in BL and heading in counterclockwise radians from +X."""
+
+    position: tuple[float, float]
+    heading: float
+
+
+@dataclass(frozen=True)
 class Snapshot:
     """Positions in BL, headings in counterclockwise radians and simulation step."""
 
     positions: FloatArray
     headings: FloatArray
     step: int
+    predator: PredatorState | None = None

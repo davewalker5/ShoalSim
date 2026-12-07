@@ -31,6 +31,13 @@ class Headings(StrEnum):
     ALIGNED = "Aligned"
 
 
+class PredatorMode(StrEnum):
+    """Local pursuit target selection policies."""
+
+    NEAREST = "Nearest group"
+    LARGEST = "Largest group"
+
+
 @dataclass(frozen=True)
 class NumericControl:
     """Range, precision and description shared by validation and the editor."""
@@ -84,16 +91,6 @@ NUMERIC_CONTROLS = {
     "predator_y_percent": NumericControl(
         "Start Y (%)", 0, 100, 3, "Initial Y as a percentage of domain height."
     ),
-    "predator_velocity_x": NumericControl(
-        "X velocity (BL/s)",
-        -100,
-        100,
-        3,
-        "Initial horizontal velocity, right positive.",
-    ),
-    "predator_velocity_y": NumericControl(
-        "Y velocity (BL/s)", -100, 100, 3, "Initial vertical velocity, up positive."
-    ),
     "predator_detection_radius": NumericControl(
         "Detection (BL)", 0.001, 1000, 3, "Omnidirectional predator detection radius."
     ),
@@ -102,6 +99,25 @@ NUMERIC_CONTROLS = {
     ),
     "predator_avoidance_exponent": NumericControl(
         "Response exponent", 0.001, 100, 3, "Use 1 for linear or 2 for quadratic."
+    ),
+    "predator_chase_speed": NumericControl(
+        "Chase speed (BL/s)", 0, 100, 3, "Swimming speed in chase modes."
+    ),
+    "predator_chase_turn_rate": NumericControl(
+        "Chase max turn (°/s)", 0, 3600, 3, "Maximum steering rate in chase modes."
+    ),
+    "predator_chase_radius": NumericControl(
+        "Search radius (BL)",
+        0.001,
+        1000,
+        3,
+        "Distance at which the predator sees fish.",
+    ),
+    "predator_chase_group_distance": NumericControl(
+        "Group link (BL)", 0, 1000, 3, "Connect visible fish within this distance."
+    ),
+    "predator_chase_interval": NumericControl(
+        "Target refresh (s)", 0.001, 60, 3, "Time between target selections."
     ),
     "time_step": NumericControl(
         "Time step (s)", 0.01, 1, 3, "Fixed interval advanced by each model step."
@@ -130,11 +146,16 @@ class Configuration:
     predator_enabled: bool = False
     predator_x_percent: float = 50.0
     predator_y_percent: float = 50.0
-    predator_velocity_x: float = 0.0
-    predator_velocity_y: float = 0.0
     predator_detection_radius: float = 10.0
     predator_avoidance_weight: float = 3.0
     predator_avoidance_exponent: float = 1.0
+    predator_mode: PredatorMode = PredatorMode.NEAREST
+    predator_chase_headings: Headings = Headings.ALIGNED
+    predator_chase_speed: float = 4.0
+    predator_chase_turn_rate: float = 90.0
+    predator_chase_radius: float = 20.0
+    predator_chase_group_distance: float = 5.0
+    predator_chase_interval: float = 0.25
 
     def __post_init__(self) -> None:
         """
@@ -144,6 +165,11 @@ class Configuration:
         """
         if type(self.predator_enabled) is not bool:
             raise ValueError("Predator enabled must be true or false.")
+
+        if not isinstance(self.predator_mode, PredatorMode) or not isinstance(
+            self.predator_chase_headings, Headings
+        ):
+            raise ValueError("Choose a supported predator mode and initial heading.")
 
         for name, control in NUMERIC_CONTROLS.items():
             value = getattr(self, name)
@@ -195,7 +221,7 @@ class Configuration:
     @classmethod
     def from_json(cls, content: str) -> Configuration:
         """
-        Decode current or legacy settings, defaulting legacy runs to no predator.
+        Decode current or legacy settings, using defaults for newer fields.
 
         :param content: JSON text.
         :return: Validated model settings.
@@ -213,16 +239,24 @@ class Configuration:
         parameters = data.get("parameters")
         fields = asdict(DEFAULTS).keys()
         legacy_fields = {name for name in fields if not name.startswith("predator_")}
-        if not isinstance(parameters, dict) or parameters.keys() not in (
-            fields,
-            legacy_fields,
-        ):
+        if not isinstance(parameters, dict):
+            raise ValueError(
+                "The configuration must contain the complete parameter set."
+            )
+
+        if parameters.keys() not in (fields, legacy_fields):
             raise ValueError(
                 "The configuration must contain the complete parameter set."
             )
 
         parameters["boundary"] = Boundary(parameters["boundary"])
         parameters["headings"] = Headings(parameters["headings"])
+        if "predator_mode" in parameters:
+            parameters["predator_mode"] = PredatorMode(parameters["predator_mode"])
+            parameters["predator_chase_headings"] = Headings(
+                parameters["predator_chase_headings"]
+            )
+
         return cls(**parameters)
 
     @classmethod

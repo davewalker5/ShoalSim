@@ -5,7 +5,6 @@ from collections.abc import Iterator
 from shoalsim.analysis import METRICS, RunAnalysis, format_value
 from shoalsim.configuration import MODEL_VERSION, NUMERIC_CONTROLS, Configuration
 from shoalsim.parameters import CHOICES, GROUPS, PREDATOR_ENABLED_LABEL
-from shoalsim.recording import SCHEMA_VERSION
 
 SUMMARY_HEADERS = (
     "Metric",
@@ -97,7 +96,7 @@ def metadata_rows(analysis: RunAnalysis) -> tuple[tuple[str, str], ...]:
         ),
         ("Samples", f"{len(recording.samples):,}"),
         ("Model version", str(MODEL_VERSION)),
-        ("Recording schema version", str(SCHEMA_VERSION)),
+        ("Recording schema version", str(analysis.recording.schema_version)),
         ("Metrics version", str(analysis.metric_version)),
         ("Encounter threshold (BL)", format_value(analysis.encounter_distance)),
         ("Coverage", coverage),
