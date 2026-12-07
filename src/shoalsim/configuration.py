@@ -62,19 +62,46 @@ NUMERIC_CONTROLS = {
         0,
         360,
         3,
-        "Full viewing angle for alignment and attraction. Repulsion sees all directions.",
+        "Full viewing angle for alignment and attraction. "
+        "Repulsion sees all directions.",
     ),
     "noise": NumericControl(
         "Noise (°)",
         0,
         180,
         3,
-        "Gaussian angular standard deviation per square root second, before turn limiting.",
+        "Gaussian angular standard deviation per square root second, "
+        "before turn limiting.",
     ),
     "width": NumericControl("Width (BL)", 1, 1000, 3, "Horizontal domain extent."),
     "height": NumericControl("Height (BL)", 1, 1000, 3, "Vertical domain extent."),
     "seed": NumericControl(
         "Seed", 0, 2**31 - 1, 0, "Seed for initial state and noise."
+    ),
+    "predator_x_percent": NumericControl(
+        "Start X (%)", 0, 100, 3, "Initial X as a percentage of domain width."
+    ),
+    "predator_y_percent": NumericControl(
+        "Start Y (%)", 0, 100, 3, "Initial Y as a percentage of domain height."
+    ),
+    "predator_velocity_x": NumericControl(
+        "X velocity (BL/s)",
+        -100,
+        100,
+        3,
+        "Initial horizontal velocity, right positive.",
+    ),
+    "predator_velocity_y": NumericControl(
+        "Y velocity (BL/s)", -100, 100, 3, "Initial vertical velocity, up positive."
+    ),
+    "predator_detection_radius": NumericControl(
+        "Detection (BL)", 0.001, 1000, 3, "Omnidirectional predator detection radius."
+    ),
+    "predator_avoidance_weight": NumericControl(
+        "Max weight", 0, 1000, 3, "Maximum predator steering contribution."
+    ),
+    "predator_avoidance_exponent": NumericControl(
+        "Response exponent", 0.001, 100, 3, "Use 1 for linear or 2 for quadratic."
     ),
     "time_step": NumericControl(
         "Time step (s)", 0.01, 1, 3, "Fixed interval advanced by each model step."
@@ -100,6 +127,14 @@ class Configuration:
     headings: Headings = Headings.RANDOM
     seed: int = 42
     time_step: float = 0.05
+    predator_enabled: bool = False
+    predator_x_percent: float = 50.0
+    predator_y_percent: float = 50.0
+    predator_velocity_x: float = 0.0
+    predator_velocity_y: float = 0.0
+    predator_detection_radius: float = 10.0
+    predator_avoidance_weight: float = 3.0
+    predator_avoidance_exponent: float = 1.0
 
     def __post_init__(self) -> None:
         """
@@ -107,6 +142,9 @@ class Configuration:
 
         :raises ValueError: A setting falls outside the supported model inputs.
         """
+        if type(self.predator_enabled) is not bool:
+            raise ValueError("Predator enabled must be true or false.")
+
         for name, control in NUMERIC_CONTROLS.items():
             value = getattr(self, name)
             valid_types = (int, float) if control.decimals else (int,)
@@ -157,7 +195,7 @@ class Configuration:
     @classmethod
     def from_json(cls, content: str) -> Configuration:
         """
-        Decode a complete configuration for this version of the model.
+        Decode current or legacy settings, defaulting legacy runs to no predator.
 
         :param content: JSON text.
         :return: Validated model settings.
@@ -173,9 +211,11 @@ class Configuration:
             raise ValueError("Unsupported model version or units.")
 
         parameters = data.get("parameters")
-        if (
-            not isinstance(parameters, dict)
-            or parameters.keys() != asdict(DEFAULTS).keys()
+        fields = asdict(DEFAULTS).keys()
+        legacy_fields = {name for name in fields if not name.startswith("predator_")}
+        if not isinstance(parameters, dict) or parameters.keys() not in (
+            fields,
+            legacy_fields,
         ):
             raise ValueError(
                 "The configuration must contain the complete parameter set."

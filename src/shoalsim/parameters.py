@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -23,6 +24,8 @@ from shoalsim.configuration import (
     Headings,
 )
 
+Control = QSpinBox | QDoubleSpinBox | QComboBox | QCheckBox
+
 GROUPS = (
     ("Population", ("population",)),
     (
@@ -31,9 +34,24 @@ GROUPS = (
     ),
     ("Movement and perception", ("speed", "turn_rate", "field_of_view", "noise")),
     ("Environment", ("width", "height", "boundary")),
+    (
+        "Predator Avoidance",
+        (
+            "predator_enabled",
+            "predator_x_percent",
+            "predator_y_percent",
+            "predator_velocity_x",
+            "predator_velocity_y",
+            "predator_detection_radius",
+            "predator_avoidance_weight",
+            "predator_avoidance_exponent",
+        ),
+    ),
     ("Initial conditions", ("headings", "seed")),
     ("Execution", ("time_step",)),
 )
+PREDATOR_ENABLED_LABEL = "Enable predator"
+
 CHOICES = {
     "boundary": ("Boundary", Boundary, "Wrap at edges or reflect at solid walls."),
     "headings": (
@@ -53,7 +71,7 @@ class ParameterEditor(QScrollArea):
     def __init__(self) -> None:
         """Build grouped controls inside a scrollable panel."""
         super().__init__()
-        self._controls: dict[str, QSpinBox | QDoubleSpinBox | QComboBox] = {}
+        self._controls: dict[str, Control] = {}
         self._model_groups: list[QGroupBox] = []
         panel = QWidget()
         self._cards = QVBoxLayout(panel)
@@ -64,6 +82,7 @@ class ParameterEditor(QScrollArea):
                 label, control = self._create_control(name)
                 self._controls[name] = control
                 if name == "seed":
+                    assert isinstance(control, QSpinBox)
                     form.addRow(label, self._seed_row(control))
                 else:
                     form.addRow(label, control)
@@ -117,15 +136,19 @@ class ParameterEditor(QScrollArea):
         layout.addStretch()
         return row
 
-    def _create_control(
-        self, name: str
-    ) -> tuple[str, QSpinBox | QDoubleSpinBox | QComboBox]:
+    def _create_control(self, name: str) -> tuple[str, Control]:
         """
         Build a control whose range and precision match the model.
 
         :param name: Configuration field.
         :return: Label and native input widget.
         """
+        if name == "predator_enabled":
+            checkbox = QCheckBox()
+            checkbox.setAccessibleName(PREDATOR_ENABLED_LABEL)
+            checkbox.toggled.connect(self.changed)
+            return PREDATOR_ENABLED_LABEL, checkbox
+
         if name in CHOICES:
             label, enum_type, tooltip = CHOICES[name]
             choices = QComboBox()
@@ -162,6 +185,8 @@ class ParameterEditor(QScrollArea):
             control.blockSignals(True)
             if isinstance(control, QComboBox):
                 control.setCurrentText(value.value)
+            elif isinstance(control, QCheckBox):
+                control.setChecked(value)
             else:
                 control.setValue(value)
 
@@ -200,6 +225,8 @@ class ParameterEditor(QScrollArea):
         for name, control in self._controls.items():
             if isinstance(control, QComboBox):
                 values[name] = CHOICES[name][1](control.currentText())
+            elif isinstance(control, QCheckBox):
+                values[name] = control.isChecked()
             else:
                 values[name] = control.value()
 

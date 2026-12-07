@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QWidget
 
 from shoalsim.configuration import Boundary, Configuration
 from shoalsim.measurement import group_centre, heading_vectors
+from shoalsim.predator import predator_pose
 from shoalsim.spatial import SpatialGroups
 from shoalsim.spatial import group_label as group_label
 from shoalsim.state import Snapshot
@@ -20,6 +21,8 @@ BACKGROUND = QColor("#10242e")
 DOMAIN = QColor("#163642")
 BOUNDARY = QColor("#52747e")
 FISH = QColor("#8ddacc")
+PREDATOR = QColor("#ff5656")
+PREDATOR_GLYPH_SCALE = 1.5
 GROUP_HUE_STEP = 137
 GROUP_OUTLINE_PADDING = 2.0
 GROUP_DIRECTION_LENGTH = 48.0
@@ -578,6 +581,17 @@ class Viewport(QWidget):
             painter.translate(domain.left() + x * scale, domain.bottom() - y * scale)
             painter.rotate(-heading)
             painter.scale(glyph_size, glyph_size)
+            painter.drawPath(FISH_GLYPH)
+            painter.restore()
+
+        if self._config.predator_enabled:
+            (x, y), heading = predator_pose(self._config, self._snapshot.step)
+            painter.save()
+            painter.setBrush(PREDATOR)
+            painter.translate(domain.left() + x * scale, domain.bottom() - y * scale)
+            painter.rotate(-heading)
+            size = glyph_size * PREDATOR_GLYPH_SCALE
+            painter.scale(size, size)
             painter.drawPath(FISH_GLYPH)
             painter.restore()
 
