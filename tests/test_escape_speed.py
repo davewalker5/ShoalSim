@@ -128,8 +128,9 @@ def test_stage_one_recording_loads_with_escape_speed_disabled(tmp_path: Path) ->
     data["schema_version"] = 2
     del data["snapshot_units"]["speed"]
     parameters = data["configuration"]["parameters"]
-    del parameters["escape_speed_multiplier"]
-    del parameters["escape_acceleration"]
+    for name in tuple(parameters):
+        if name.startswith(("escape_", "social_")):
+            del parameters[name]
     assert Configuration.from_json(json.dumps(data["configuration"])) == config
 
     path = tmp_path / "stage-one.json"

@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from shoalsim.analysis.run_analysis import METRICS, RunAnalysis, format_value
 from shoalsim.model.configuration import MODEL_VERSION, NUMERIC_CONTROLS, Configuration
-from shoalsim.model.settings_metadata import CHOICES, GROUPS, PREDATOR_ENABLED_LABEL
+from shoalsim.model.settings_metadata import CHOICES, GROUPS, TOGGLES
 
 SUMMARY_HEADERS = (
     "Metric",
@@ -51,8 +51,8 @@ def settings_rows(config: Configuration) -> list[tuple[str, str | int | float]]:
     for _, names in GROUPS:
         for name in names:
             value = getattr(config, name)
-            if name == "predator_enabled":
-                rows.append((PREDATOR_ENABLED_LABEL, "On" if value else "Off"))
+            if name in TOGGLES:
+                rows.append((TOGGLES[name], "On" if value else "Off"))
             elif name in CHOICES:
                 rows.append((CHOICES[name][0], value.value))
             else:

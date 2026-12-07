@@ -30,10 +30,22 @@ GROUPS = (
             "escape_acceleration",
         ),
     ),
+    (
+        "Social Response",
+        (
+            "social_escape_enabled",
+            "social_speed_threshold",
+            "social_turn_threshold",
+            "social_response_strength",
+        ),
+    ),
     ("Initial conditions", ("headings", "seed")),
     ("Execution", ("time_step",)),
 )
-PREDATOR_ENABLED_LABEL = "Enable predator"
+TOGGLES = {
+    "predator_enabled": "Enable predator",
+    "social_escape_enabled": "Enable social response",
+}
 
 CHOICES = {
     "predator_mode": (

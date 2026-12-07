@@ -127,6 +127,19 @@ NUMERIC_CONTROLS = {
     "escape_acceleration": NumericControl(
         "Escape acceleration (BL/s²)", 0.001, 1000, 3, "Maximum speed gain per second."
     ),
+    "social_speed_threshold": NumericControl(
+        "Social speed threshold (×)",
+        1,
+        10,
+        3,
+        "Minimum neighbour speed as a multiple of normal swimming speed.",
+    ),
+    "social_turn_threshold": NumericControl(
+        "Social turn threshold (°/s)", 0.001, 18000, 3, "Minimum observed turn rate."
+    ),
+    "social_response_strength": NumericControl(
+        "Social steering weight", 0, 10, 3, "Use zero to disable copying."
+    ),
     "time_step": NumericControl(
         "Time step (s)", 0.01, 1, 3, "Fixed interval advanced by each model step."
     ),
@@ -166,10 +179,27 @@ class Configuration:
     predator_chase_interval: float = 0.25
     escape_speed_multiplier: float = 2.0
     escape_acceleration: float = 4.0
+    social_escape_enabled: bool = False
+    social_speed_threshold: float = 1.2
+    social_turn_threshold: float = 30.0
+    social_response_strength: float = 2.0
+
+    @property
+    def social_response_enabled(self) -> bool:
+        """Return whether fish can copy an observed escape movement."""
+        # P5 needs a speed boost to produce an observable cue. A zero steering
+        # weight disables both copying the heading and accelerating in response.
+        return (
+            self.social_escape_enabled
+            and self.escape_speed_enabled
+            and self.social_response_strength > 0
+        )
 
     @property
     def escape_speed_enabled(self) -> bool:
         """Return whether fish can accelerate in response to a predator."""
+        # The boost is relative to normal swimming speed, so stationary fish
+        # still stay in place. A multiplier of one keeps the normal speed.
         return (
             self.predator_enabled
             and self.escape_speed_multiplier > 1
@@ -190,11 +220,16 @@ class Configuration:
         if type(self.predator_enabled) is not bool:
             raise ValueError("Predator enabled must be true or false.")
 
+        if type(self.social_escape_enabled) is not bool:
+            raise ValueError("Social escape enabled must be true or false.")
+
         if not isinstance(self.predator_mode, PredatorMode) or not isinstance(
             self.predator_chase_headings, Headings
         ):
             raise ValueError("Choose a supported predator mode and initial heading.")
 
+        # Presets use the same ranges and precision as the settings editor so
+        # opening a preset cannot silently round or clamp its values.
         for name, control in NUMERIC_CONTROLS.items():
             value = getattr(self, name)
             valid_types = (int, float) if control.decimals else (int,)
@@ -212,6 +247,8 @@ class Configuration:
                     f"{control.label} supports {control.decimals} decimal places."
                 )
 
+        # The radii mark successive outer edges. Equal radii leave an empty
+        # zone, so a run can omit that schooling response.
         if (
             not self.repulsion_radius
             <= self.orientation_radius
@@ -260,9 +297,15 @@ class Configuration:
         ):
             raise ValueError("Unsupported model version or units.")
 
+        # Accept the complete set of fields from each supported stage. Older
+        # files can omit later settings, but incomplete sets can hide mistakes.
         parameters = data.get("parameters")
         fields = asdict(DEFAULTS).keys()
-        stage_one_fields = fields - {"escape_speed_multiplier", "escape_acceleration"}
+        stage_two_fields = {name for name in fields if not name.startswith("social_")}
+        stage_one_fields = stage_two_fields - {
+            "escape_speed_multiplier",
+            "escape_acceleration",
+        }
         legacy_fields = {
             name for name in stage_one_fields if not name.startswith("predator_")
         }
@@ -271,11 +314,18 @@ class Configuration:
                 "The configuration must contain the complete parameter set."
             )
 
-        if parameters.keys() not in (fields, stage_one_fields, legacy_fields):
+        if parameters.keys() not in (
+            fields,
+            stage_two_fields,
+            stage_one_fields,
+            legacy_fields,
+        ):
             raise ValueError(
                 "The configuration must contain the complete parameter set."
             )
 
+        # Presets store choices as text. Restore the model's named choices
+        # before applying the same validation as settings entered in the editor.
         parameters["boundary"] = Boundary(parameters["boundary"])
         parameters["headings"] = Headings(parameters["headings"])
         if "predator_mode" in parameters:
@@ -283,6 +333,11 @@ class Configuration:
             parameters["predator_chase_headings"] = Headings(
                 parameters["predator_chase_headings"]
             )
+
+        # Stage 1 of predator avoidance used constant fish speeds even with an
+        # active predator.
+        if parameters.get("predator_enabled") is True:
+            parameters.setdefault("escape_speed_multiplier", 1.0)
 
         return cls(**parameters)
 

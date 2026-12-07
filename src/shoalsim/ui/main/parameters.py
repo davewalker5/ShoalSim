@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from shoalsim.model.configuration import DEFAULTS, NUMERIC_CONTROLS, Configuration
-from shoalsim.model.settings_metadata import CHOICES, GROUPS, PREDATOR_ENABLED_LABEL
+from shoalsim.model.settings_metadata import CHOICES, GROUPS, TOGGLES
 
 SETTINGS_ROW_SPACING = 3
 
@@ -110,11 +110,11 @@ class ParameterEditor(QScrollArea):
         :param name: Configuration field.
         :return: Label and native input widget.
         """
-        if name == "predator_enabled":
+        if name in TOGGLES:
             checkbox = QCheckBox()
-            checkbox.setAccessibleName(PREDATOR_ENABLED_LABEL)
+            checkbox.setAccessibleName(TOGGLES[name])
             checkbox.toggled.connect(self.changed)
-            return PREDATOR_ENABLED_LABEL, checkbox
+            return TOGGLES[name], checkbox
 
         if name in CHOICES:
             label, enum_type, tooltip = CHOICES[name]

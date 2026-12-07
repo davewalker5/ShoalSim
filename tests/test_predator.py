@@ -17,6 +17,7 @@ ENCOUNTER = replace(
     height=20,
     predator_enabled=True,
     predator_chase_speed=0,
+    escape_speed_multiplier=1,
     predator_detection_radius=5,
     noise=0,
 )
@@ -113,7 +114,9 @@ def test_seeded_runs_and_zero_weight() -> None:
     """Preserve the baseline at zero weight and reproduce an active moving run."""
     config = replace(DEFAULTS, predator_enabled=True, predator_chase_speed=7)
     baseline = Simulation(DEFAULTS)
-    neutral = Simulation(replace(config, predator_avoidance_weight=0))
+    neutral = Simulation(
+        replace(config, predator_avoidance_weight=0, escape_speed_multiplier=1)
+    )
     active = Simulation(config)
     repeated = Simulation(config)
     for _ in range(15):
@@ -133,7 +136,7 @@ def test_predator_settings_and_legacy_configuration() -> None:
     legacy["parameters"] = {
         name: value
         for name, value in legacy["parameters"].items()
-        if not name.startswith(("predator_", "escape_"))
+        if not name.startswith(("predator_", "escape_", "social_"))
     }
     assert Configuration.from_json(json.dumps(legacy)) == DEFAULTS
 

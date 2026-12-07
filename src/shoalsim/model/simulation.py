@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from shoalsim.model.configuration import Boundary, Configuration, Headings
 from shoalsim.model.predator import avoidance_steering, predator_offsets
 from shoalsim.model.pursuit import Pursuit
+from shoalsim.model.social_response import social_targets
 from shoalsim.model.state import FloatArray as FloatArray
 from shoalsim.model.state import PredatorState
 from shoalsim.model.state import Snapshot as Snapshot
@@ -23,6 +24,8 @@ def _unit_vectors(vectors: FloatArray) -> FloatArray:
     :param vectors: Cartesian vectors.
     :return: Unit vectors, with negligible inputs mapped to zero.
     """
+    # Opposing steering influences can nearly cancel. Leave those vectors
+    # at zero so rounding cannot turn a tiny remainder into a full direction.
     lengths = np.hypot(vectors[..., 0], vectors[..., 1])[..., None]
     return np.divide(
         vectors,
@@ -93,6 +96,8 @@ class Simulation:
             else None
         )
 
+        self._last_turn_rates: FloatArray | None = None
+
         # Store headings in radians from minus pi up to, but excluding, plus pi.
         self._snapshot = self._freeze(
             positions, (headings + np.pi) % tau - np.pi, 0, predator, speeds
@@ -150,12 +155,15 @@ class Simulation:
         threshold = np.cos(np.deg2rad(self.config.field_of_view / 2))
         return alignment >= threshold - DIRECTION_TOLERANCE
 
-    def _desired_directions(self, directions: FloatArray) -> FloatArray:
+    def _desired_directions(
+        self, directions: FloatArray, detected: BoolArray | None
+    ) -> tuple[FloatArray, BoolArray | None]:
         """
-        Combine schooling and direct avoidance using the current snapshot.
+        Combine schooling and escape steering using the current snapshot.
 
         :param directions: Current Cartesian unit headings.
-        :return: Desired unit headings, retaining current headings on cancellation.
+        :param detected: Fish in direct detection range, if speed boosts are active.
+        :return: Desired headings and the mask of fish copying a social cue, if any.
         """
         config = self.config
         positions = self.snapshot.positions
@@ -223,9 +231,23 @@ class Simulation:
                 predator.position,
             )
 
+        # P5 copies one visible neighbour's direction. Fish that detect the
+        # predator themselves keep their direct response.
+        copying = None
+        if config.social_response_enabled and self._last_turn_rates is not None:
+            speeds = self.snapshot.speeds
+            assert speeds is not None and detected is not None
+            targets = social_targets(
+                config, distances, visible, speeds, self._last_turn_rates
+            )
+            copying = (targets >= 0) & ~detected
+            preference[copying] += (
+                config.social_response_strength * directions[targets[copying]]
+            )
+
         # Keep the current heading if there is no clear steering preference.
         desired = _unit_vectors(preference)
-        return np.where(desired.any(axis=1)[:, None], desired, directions)
+        return np.where(desired.any(axis=1)[:, None], desired, directions), copying
 
     def _wrap(self, positions: FloatArray) -> FloatArray:
         """
@@ -239,29 +261,50 @@ class Simulation:
         wrapped = positions % self._size
         return np.where(wrapped >= self._size, 0, wrapped)
 
-    def _next_speeds(self) -> FloatArray | None:
-        """Apply P4 using direct detection at the start of the step.
+    def _direct_detection(self) -> BoolArray | None:
+        """Find direct detections when escape speed is active.
 
+        :return: Fish strictly inside detection range, or None at constant speed.
+        """
+        if self.snapshot.speeds is None:
+            return None
+
+        predator = self.snapshot.predator
+        assert predator is not None
+
+        # P4 uses the same distance as direct avoidance. A fish at the edge
+        # of the detection radius receives no direct speed boost.
+        offsets = predator_offsets(
+            self.config, self.snapshot.positions, predator.position
+        )
+        return (
+            np.hypot(offsets[:, 0], offsets[:, 1])
+            < self.config.predator_detection_radius
+        )
+
+    def _next_speeds(
+        self, detected: BoolArray | None, copying: BoolArray | None
+    ) -> FloatArray | None:
+        """Choose swimming speeds from direct detection and current social cues.
+
+        :param detected: Fish currently detecting the predator.
+        :param copying: Fish currently responding to neighbours' movements.
         :return: Swimming speeds in BL/s, or None for constant-speed movement.
         """
-        current = self.snapshot.speeds
-        if current is None:
+        if detected is None:
             return None
 
         config = self.config
-        predator = self.snapshot.predator
-        assert predator is not None
-        offsets = predator_offsets(config, self.snapshot.positions, predator.position)
-        detected = (
-            np.hypot(offsets[:, 0], offsets[:, 1]) < config.predator_detection_radius
-        )
+        current = self.snapshot.speeds
+        assert current is not None
 
-        # Accelerate while the predator is detected. Once it leaves detection
-        # range, use normal speed immediately for this step's movement.
+        # Direct and social responses use the same acceleration and speed cap.
+        # As soon as both cues are absent, the fish swims at normal speed.
+        responding = detected if copying is None else detected | copying
         accelerated = np.minimum(
             current + config.escape_acceleration * config.time_step, config.escape_speed
         )
-        return np.where(detected, accelerated, config.speed)
+        return np.where(responding, accelerated, config.speed)
 
     def _move(
         self, headings: FloatArray, speeds: FloatArray | None
@@ -311,7 +354,8 @@ class Simulation:
 
         # Find the turn from each fish's current heading to its preferred heading.
         directions = np.column_stack((np.cos(headings), np.sin(headings)))
-        desired = self._desired_directions(directions)
+        detected = self._direct_detection()
+        desired, copying = self._desired_directions(directions, detected)
         delta = np.arctan2(desired[:, 1], desired[:, 0]) - headings
 
         # Add independent Gaussian noise to each fish's turn. Its standard deviation
@@ -321,10 +365,10 @@ class Simulation:
         delta = (delta + np.pi) % tau - np.pi
 
         # Limit the turn by how far the fish can rotate in one step, then let it swim.
-        # The same limit applies to shoaling and predator avoidance.
+        # Shoaling, direct avoidance and social copying share this limit.
         limit = np.deg2rad(config.turn_rate) * config.time_step
         headings = headings + np.clip(delta, -limit, limit)
-        speeds = self._next_speeds()
+        speeds = self._next_speeds(detected, copying)
         positions, headings = self._move(headings, speeds)
 
         # Both sides respond to the same start-of-step snapshot.
@@ -332,6 +376,12 @@ class Simulation:
         if self._pursuit is not None:
             assert predator is not None
             predator = self._pursuit.advance(self.snapshot, predator)
+
+        # Remember the turn visible between completed steps for the next
+        # social response, including changes caused by wall reflections.
+        if config.social_response_enabled:
+            change = (headings - self.snapshot.headings + np.pi) % tau - np.pi
+            self._last_turn_rates = np.rad2deg(np.abs(change)) / config.time_step
 
         # Publish the new predator and fish poses together.
         self._snapshot = self._freeze(
