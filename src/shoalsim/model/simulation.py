@@ -8,6 +8,7 @@ from numpy.typing import NDArray
 from shoalsim.model.configuration import Boundary, Configuration, Headings
 from shoalsim.model.predator import avoidance_steering, predator_offsets
 from shoalsim.model.pursuit import Pursuit
+from shoalsim.model.recovery import EscapeRecovery
 from shoalsim.model.social_response import SocialReaction, social_targets
 from shoalsim.model.state import FloatArray as FloatArray
 from shoalsim.model.state import PredatorState
@@ -96,6 +97,11 @@ class Simulation:
             else None
         )
 
+        self._recovery = (
+            EscapeRecovery(config)
+            if config.escape_speed_enabled and config.escape_recovery_timescale > 0
+            else None
+        )
         self._last_turn_rates: FloatArray | None = None
         self._social_reaction = (
             SocialReaction(config)
@@ -299,7 +305,7 @@ class Simulation:
     def _next_speeds(
         self, detected: BoolArray | None, copying: BoolArray | None
     ) -> FloatArray | None:
-        """Choose swimming speeds from direct detection and current social cues.
+        """Choose swimming speeds for escape responses and recovery.
 
         :param detected: Fish currently detecting the predator.
         :param copying: Fish currently responding to neighbours' movements.
@@ -313,11 +319,15 @@ class Simulation:
         assert current is not None
 
         # Direct and social responses use the same acceleration and speed cap.
-        # As soon as both cues are absent, the fish swims at normal speed.
         responding = detected if copying is None else detected | copying
         accelerated = np.minimum(
             current + config.escape_acceleration * config.time_step, config.escape_speed
         )
+        # P7 starts when neither cue drives an escape response. Zero recovery
+        # time keeps the immediate return to normal speed from earlier stages.
+        if self._recovery is not None:
+            return self._recovery.speeds(responding, accelerated, self.snapshot.step)
+
         return np.where(responding, accelerated, config.speed)
 
     def _move(

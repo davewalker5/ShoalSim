@@ -127,6 +127,9 @@ NUMERIC_CONTROLS = {
     "escape_acceleration": NumericControl(
         "Escape acceleration (BL/s²)", 0.001, 1000, 3, "Maximum speed gain per second."
     ),
+    "escape_recovery_timescale": NumericControl(
+        "Escape recovery time (s)", 0, 60, 3, "Time to return to normal speed."
+    ),
     "social_speed_threshold": NumericControl(
         "Social speed threshold (×)",
         1,
@@ -187,6 +190,7 @@ class Configuration:
     social_turn_threshold: float = 30.0
     social_response_strength: float = 2.0
     social_reaction_latency: float = 0.0
+    escape_recovery_timescale: float = 0.0
 
     @property
     def social_response_enabled(self) -> bool:
@@ -305,8 +309,11 @@ class Configuration:
         # files can omit later settings, but incomplete sets can hide mistakes.
         parameters = data.get("parameters")
         fields = asdict(DEFAULTS).keys()
-        stage_three_fields = fields - {"social_reaction_latency"}
-        stage_two_fields = {name for name in fields if not name.startswith("social_")}
+        stage_four_fields = fields - {"escape_recovery_timescale"}
+        stage_three_fields = stage_four_fields - {"social_reaction_latency"}
+        stage_two_fields = {
+            name for name in stage_three_fields if not name.startswith("social_")
+        }
         stage_one_fields = stage_two_fields - {
             "escape_speed_multiplier",
             "escape_acceleration",
@@ -321,6 +328,7 @@ class Configuration:
 
         if parameters.keys() not in (
             fields,
+            stage_four_fields,
             stage_three_fields,
             stage_two_fields,
             stage_one_fields,

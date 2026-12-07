@@ -261,17 +261,15 @@ class MainWindow(QMainWindow):
         if recording is None:
             return
 
+        preset_path = self._preset_path
+        suggested_name = (
+            f"{preset_path.stem}.json" if preset_path else "shoalsim-recording.json"
+        )
         filename, _ = QFileDialog.getSaveFileName(
             self,
             "Save Run Recording",
-            "shoalsim-recording.json",
+            suggested_name,
             "JSON (*.json)",
-            # The Qt filename field handles Command+V directly on macOS.
-            options=(
-                QFileDialog.Option.DontUseNativeDialog
-                if sys.platform == "darwin"
-                else QFileDialog.Option(0)
-            ),
         )
         if not filename:
             return
@@ -293,6 +291,11 @@ class MainWindow(QMainWindow):
                 return
 
         try:
+            if preset_path is not None and path.resolve() == preset_path.resolve():
+                raise ValueError(
+                    "Choose a different folder or filename to keep the preset."
+                )
+
             recording.save(path)
         except (OSError, ValueError) as error:
             QMessageBox.warning(

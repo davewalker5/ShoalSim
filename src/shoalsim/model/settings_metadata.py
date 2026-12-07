@@ -28,6 +28,7 @@ GROUPS = (
             "predator_avoidance_exponent",
             "escape_speed_multiplier",
             "escape_acceleration",
+            "escape_recovery_timescale",
         ),
     ),
     (

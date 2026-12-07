@@ -42,11 +42,22 @@ def test_social_cue_uses_both_thresholds_and_local_visibility() -> None:
     np.testing.assert_array_equal(result, [5, -1, -1, -1, -1, -1, -1, -1])
 
 
-def test_fish_copies_a_neighbour_outside_direct_detection() -> None:
-    """Copy the last completed movement and stop when its cue goes away."""
+@pytest.mark.parametrize(("recovery", "speed_after_cue"), [(0.0, 2.0), (1.0, 2.75)])
+def test_fish_copies_a_neighbour_outside_direct_detection(
+    recovery: float, speed_after_cue: float
+) -> None:
+    """Copy a neighbour and apply the configured recovery once its cue ends.
+
+    :param recovery: Configured recovery duration in seconds.
+    :param speed_after_cue: Expected swimming speed after one step without a cue.
+    """
     positions = np.array([[11.0, 10.0], [13.0, 10.0]])
     headings = np.array([np.pi / 2, np.pi])
-    enabled = Simulation(ENCOUNTER, positions=positions, headings=headings)
+    enabled = Simulation(
+        replace(ENCOUNTER, escape_recovery_timescale=recovery),
+        positions=positions,
+        headings=headings,
+    )
     control = Simulation(
         replace(ENCOUNTER, social_escape_enabled=False),
         positions=positions,
@@ -66,7 +77,7 @@ def test_fish_copies_a_neighbour_outside_direct_detection() -> None:
 
     third = enabled.advance()
     assert third.speeds is not None
-    assert third.speeds[1] == 2
+    assert third.speeds[1] == pytest.approx(speed_after_cue)
 
 
 @pytest.mark.parametrize(
@@ -96,7 +107,7 @@ def test_existing_stage_two_configuration_defaults_to_no_social_response() -> No
     data["parameters"] = {
         name: value
         for name, value in data["parameters"].items()
-        if not name.startswith("social_")
+        if not name.startswith("social_") and name != "escape_recovery_timescale"
     }
     restored = Configuration.from_json(json.dumps(data))
     assert restored == replace(ENCOUNTER, social_escape_enabled=False)
@@ -154,4 +165,5 @@ def test_existing_stage_three_configuration_defaults_to_zero_latency() -> None:
     """Keep immediate copying for configurations saved before Stage 4."""
     data = json.loads(ENCOUNTER.to_json())
     del data["parameters"]["social_reaction_latency"]
+    del data["parameters"]["escape_recovery_timescale"]
     assert Configuration.from_json(json.dumps(data)) == ENCOUNTER

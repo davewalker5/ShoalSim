@@ -138,3 +138,66 @@ def test_stage_one_recording_loads_with_escape_speed_disabled(tmp_path: Path) ->
     run = RunRecording.load(path)
     assert run.config == config
     assert measure(run.samples[0], config).mean_speed == config.speed
+
+
+def test_recovery_decays_the_actual_boost_and_returns_to_normal_speed() -> None:
+    """Decay a partially accelerated fish over a non-integral number of steps."""
+    config = replace(
+        ENCOUNTER,
+        population=1,
+        predator_detection_radius=1.5,
+        escape_recovery_timescale=0.6,
+    )
+    simulation = Simulation(
+        config, positions=np.array([[11.0, 10.0]]), headings=np.zeros(1)
+    )
+    for expected in (3, 2 + 0.35 / 0.6, 2 + 0.1 / 0.6, 2, 2):
+        sample = simulation.advance()
+        np.testing.assert_allclose(sample.speeds, [expected])
+
+
+def test_renewed_detection_interrupts_recovery() -> None:
+    """Resume capped acceleration when a wrapping fish re-enters detection range."""
+    config = replace(
+        ENCOUNTER,
+        population=1,
+        width=8,
+        predator_detection_radius=1.5,
+        escape_recovery_timescale=4,
+    )
+    simulation = Simulation(
+        config, positions=np.array([[5.0, 10.0]]), headings=np.zeros(1)
+    )
+    for _ in range(16):
+        before = simulation.snapshot
+        assert before.speeds is not None
+        after = simulation.advance()
+        if before.step and abs(before.positions[0, 0] - 4) < 1.5:
+            assert 2 < before.speeds[0] < 3
+            np.testing.assert_allclose(
+                after.speeds, [min(before.speeds[0] + 1, config.escape_speed)]
+            )
+            break
+    else:
+        pytest.fail("Fish did not return to the predator during recovery.")
+
+
+@pytest.mark.parametrize("duration", [-0.001, 60.001, float("nan")])
+def test_invalid_recovery_duration(duration: float) -> None:
+    """Reject recovery times outside the settings range.
+
+    :param duration: Invalid recovery time in seconds.
+    """
+    with pytest.raises(ValueError, match="Escape recovery time"):
+        replace(DEFAULTS, escape_recovery_timescale=duration)
+
+
+def test_stage_four_configuration_defaults_to_immediate_recovery() -> None:
+    """Use zero recovery time when loading data recorded before Stage 5."""
+    config = replace(ENCOUNTER, escape_recovery_timescale=0.5)
+    assert Configuration.from_json(config.to_json()) == config
+    data = json.loads(config.to_json())
+    del data["parameters"]["escape_recovery_timescale"]
+    assert Configuration.from_json(json.dumps(data)) == replace(
+        config, escape_recovery_timescale=0
+    )
