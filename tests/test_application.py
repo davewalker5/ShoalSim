@@ -29,21 +29,21 @@ from PySide6.QtWidgets import (
     QToolButton,
 )
 
-from shoalsim import controller
-from shoalsim.analysis_export import ExportDataset
-from shoalsim.analysis_window import AnalysisWindow
-from shoalsim.application import MainWindow
-from shoalsim.configuration import DEFAULTS, Boundary, Configuration
-from shoalsim.preset import Preset, RecordingSettings
-from shoalsim.recording import Recorder, RunRecording
-from shoalsim.replay import PlaybackDirection
-from shoalsim.spatial import (
+from shoalsim.model.configuration import DEFAULTS, Boundary, Configuration
+from shoalsim.model.spatial import (
     DEFAULT_GROUP_DISTANCE,
     SpatialGroupSettings,
     identify_groups,
 )
-from shoalsim.state import Snapshot
-from shoalsim.viewport import Viewport, group_colour, group_label
+from shoalsim.model.state import Snapshot
+from shoalsim.persistence.analysis_export import ExportDataset
+from shoalsim.persistence.preset import Preset, RecordingSettings
+from shoalsim.persistence.recording import Recorder, RunRecording
+from shoalsim.ui.analysis.analysis_window import AnalysisWindow
+from shoalsim.ui.analysis.replay import PlaybackDirection
+from shoalsim.ui.main import controller
+from shoalsim.ui.main.application import MainWindow
+from shoalsim.ui.shared.viewport import Viewport, group_colour, group_label
 
 
 @pytest.fixture(scope="module")

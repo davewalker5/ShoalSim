@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from shoalsim.configuration import Boundary, Configuration
-from shoalsim.density import spatial_maps
-from shoalsim.recording import RunRecording
-from shoalsim.state import Snapshot
+from shoalsim.analysis.density import spatial_maps
+from shoalsim.model.configuration import Boundary, Configuration
+from shoalsim.model.state import Snapshot
+from shoalsim.persistence.recording import RunRecording
 
 
 def test_spatial_maps_weight_unequal_intervals_and_count_occupied_cells_once() -> None:

@@ -5,8 +5,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from shoalsim.configuration import DEFAULTS, Boundary, Headings
-from shoalsim.model import Simulation
+from shoalsim.model.configuration import DEFAULTS, Boundary, Headings
+from shoalsim.model.simulation import Simulation
 
 CONTROLLED = replace(
     DEFAULTS, noise=0, field_of_view=360, turn_rate=3600, headings=Headings.ALIGNED
@@ -78,7 +78,7 @@ def test_orientation_and_attraction_combine() -> None:
 
 
 def test_turn_rate_limits_shortest_turn() -> None:
-    """Steering crosses the angle seam along the shortest route at the configured limit."""
+    """Cross the angle seam along the shortest route at the turn limit."""
     model = Simulation(
         replace(CONTROLLED, population=2, turn_rate=90),
         positions=np.array([[20.0, 20.0], [23.0, 20.0]]),

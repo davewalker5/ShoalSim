@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from shoalsim.configuration import DEFAULTS
-from shoalsim.recording import RunRecording
-from shoalsim.replay import PlaybackDirection, ReplayController
-from shoalsim.state import Snapshot
+from shoalsim.model.configuration import DEFAULTS
+from shoalsim.model.state import Snapshot
+from shoalsim.persistence.recording import RunRecording
+from shoalsim.ui.analysis.replay import PlaybackDirection, ReplayController
 
 
 @pytest.fixture

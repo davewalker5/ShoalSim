@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from shoalsim.configuration import DEFAULTS, Boundary, Configuration, Headings
+from shoalsim.model.configuration import DEFAULTS, Boundary, Configuration, Headings
 
 
 def test_configuration_round_trip(tmp_path: Path) -> None:

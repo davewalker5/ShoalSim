@@ -7,14 +7,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from shoalsim.configuration import (
+from shoalsim.model.configuration import (
     DEFAULTS,
     Boundary,
     Headings,
     PredatorMode,
 )
-from shoalsim.model import Simulation
-from shoalsim.recording import Recorder, RunRecording
+from shoalsim.model.simulation import Simulation
+from shoalsim.persistence.recording import Recorder, RunRecording
 
 CHASE = replace(
     DEFAULTS,

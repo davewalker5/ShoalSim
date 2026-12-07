@@ -3,9 +3,9 @@
 import numpy as np
 import pytest
 
-from shoalsim.configuration import Configuration
-from shoalsim.measurement import measure
-from shoalsim.state import Snapshot
+from shoalsim.analysis.measurement import measure
+from shoalsim.model.configuration import Configuration
+from shoalsim.model.state import Snapshot
 
 
 @pytest.mark.parametrize("centre", [(5.0, 5.0), (0.0, 9.0)])

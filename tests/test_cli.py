@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-from shoalsim.analysis_preset import AnalysisPreset
-from shoalsim.configuration import Configuration
-from shoalsim.preset import Preset, RecordingSettings
-from shoalsim.recording import RunRecording
+from shoalsim.model.configuration import Configuration
+from shoalsim.persistence.analysis_preset import AnalysisPreset
+from shoalsim.persistence.preset import Preset, RecordingSettings
+from shoalsim.persistence.recording import RunRecording
 
 
 def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:

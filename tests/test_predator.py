@@ -6,9 +6,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from shoalsim.configuration import DEFAULTS, Boundary, Configuration
-from shoalsim.model import Simulation
-from shoalsim.predator import avoidance_steering
+from shoalsim.model.configuration import DEFAULTS, Boundary, Configuration
+from shoalsim.model.predator import avoidance_steering
+from shoalsim.model.simulation import Simulation
 
 ENCOUNTER = replace(
     DEFAULTS,
