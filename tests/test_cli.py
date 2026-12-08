@@ -33,6 +33,8 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
     recording = tmp_path / "run.json"
     workbook = tmp_path / "results.xlsx"
     density = tmp_path / "density.png"
+    order_chart = tmp_path / "order.png"
+    comparison_chart = tmp_path / "comparison.png"
     command = [sys.executable, "-m", "shoalsim.cli"]
     analyse = [
         "-A",
@@ -54,6 +56,12 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
             *analyse,
             "-d",
             str(density),
+            "--chart-png",
+            "Polarisation and rotational order",
+            str(order_chart),
+            "-c",
+            "Mean speed · population and groups",
+            str(comparison_chart),
         ],
         capture_output=True,
         check=True,
@@ -72,7 +80,34 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
         image.width() // 4, image.height() // 2
     ) != image.pixelColor(0, 0)
 
+    order = QImage(str(order_chart))
+    comparison = QImage(str(comparison_chart))
+    assert order.width() >= 1000
+    assert order.height() >= 400
+    assert comparison.size() == order.size()
+    assert order != comparison
+    assert any(
+        order.pixelColor(x, order.height() // 2) != order.pixelColor(0, 0)
+        for x in range(order.width())
+    )
+
     original_workbook = workbook.read_bytes()
+    duplicate = subprocess.run(
+        [
+            *command,
+            *analyse,
+            "-d",
+            str(density),
+            "-c",
+            "Polarisation and rotational order",
+            str(density),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert duplicate.returncode == 2
+    assert "output paths must be distinct" in duplicate.stderr
+    assert workbook.read_bytes() == original_workbook
     payload["settings"]["end_sample"] = 4
     analysis_preset.write_text(json.dumps(payload), encoding="utf-8")
     rejected = subprocess.run([*command, *analyse], capture_output=True, text=True)

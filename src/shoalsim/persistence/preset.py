@@ -5,8 +5,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from shoalsim.model.configuration import Configuration
-from shoalsim.persistence.write_atomic import write_atomically
 from shoalsim.persistence.recording import DEFAULT_INTERVAL
+from shoalsim.persistence.write_atomic import write_atomically
 
 MAX_INTERVAL = 1_000_000
 

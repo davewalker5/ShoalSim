@@ -12,14 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from shoalsim.analysis.run_analysis import (
-    AGGREGATE_METRICS,
-    CHART_METRICS,
-    METRICS,
-    STRUCTURE_METRICS,
-)
-
-DEFAULT_CHART_COLUMNS = (0, 1)
+from shoalsim.analysis.chart_options import CHART_GROUPS, DEFAULT_CHART_COLUMNS
 
 
 class ChartSelectionDialog(QDialog):
@@ -39,12 +32,15 @@ class ChartSelectionDialog(QDialog):
         content = QWidget()
         columns = QHBoxLayout(content)
         left = QVBoxLayout()
-        left.addWidget(self._population_options())
-        left.addWidget(self._structure_options())
+        groups = [
+            self._build_group(name, options) for name, options in CHART_GROUPS.items()
+        ]
+        left.addWidget(groups[0])
+        left.addWidget(groups[1])
         left.addStretch()
         columns.addLayout(left)
         right = QVBoxLayout()
-        right.addWidget(self._aggregate_options())
+        right.addWidget(groups[2])
         right.addStretch()
         columns.addLayout(right)
         self._options[DEFAULT_CHART_COLUMNS].setChecked(True)
@@ -99,55 +95,17 @@ class ChartSelectionDialog(QDialog):
         self._options[columns] = checkbox
         layout.addWidget(checkbox)
 
-    def _population_options(self) -> QGroupBox:
+    def _build_group(self, name: str, options: dict[str, tuple[int, ...]]) -> QGroupBox:
         """
-        Build options for the original whole-population series.
+        Build the checkboxes for a chart category.
 
-        :return: Whole-population chart group.
+        :param name: Category heading.
+        :param options: Chart names mapped to metric columns.
+        :return: Group containing the category's chart options.
         """
-        group = QGroupBox("Whole-population behaviour")
+        group = QGroupBox(name)
         layout = QVBoxLayout(group)
-        for index, metric in enumerate(METRICS):
-            self._add_option(layout, metric.heading, (index,))
-
-        self._add_option(
-            layout, "Polarisation and rotational order", DEFAULT_CHART_COLUMNS
-        )
-        return group
-
-    def _structure_options(self) -> QGroupBox:
-        """
-        Build options for time series of population spatial organisation.
-
-        :return: Spatial structure chart group.
-        """
-        group = QGroupBox("Population spatial structure")
-        layout = QVBoxLayout(group)
-        for index, metric in enumerate(STRUCTURE_METRICS, start=len(METRICS)):
-            self._add_option(layout, metric.heading, (index,))
-
-        return group
-
-    def _aggregate_options(self) -> QGroupBox:
-        """
-        Build aggregate and whole-population comparison options.
-
-        :return: Group behaviour chart group.
-        """
-        group = QGroupBox("Aggregate group behaviour and comparisons")
-        layout = QVBoxLayout(group)
-        next_column = len(METRICS) + len(STRUCTURE_METRICS)
-        for population_column, aggregates in enumerate(AGGREGATE_METRICS):
-            columns = tuple(range(next_column, next_column + len(aggregates)))
-            for column in columns:
-                self._add_option(layout, CHART_METRICS[column].heading, (column,))
-
-            metric = METRICS[population_column]
-            self._add_option(
-                layout,
-                f"{metric.label} · population and groups",
-                (population_column, *columns),
-            )
-            next_column += len(columns)
+        for label, columns in options.items():
+            self._add_option(layout, label, columns)
 
         return group

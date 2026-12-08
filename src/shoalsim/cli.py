@@ -1,5 +1,7 @@
 """Run simulations and analyse recordings without opening the desktop application."""
 
+from __future__ import annotations
+
 import argparse
 import sys
 from collections.abc import Sequence
@@ -8,7 +10,9 @@ from fractions import Fraction
 from itertools import combinations
 from pathlib import Path
 from threading import Event
+from typing import TYPE_CHECKING
 
+from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
 from shoalsim.analysis.run_analysis import analyse
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
@@ -16,6 +20,9 @@ from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.preset import Preset
 from shoalsim.persistence.recording import Recorder, RunRecording
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QImage, QPixmap
 
 
 def _duration(value: str) -> Decimal:
@@ -62,6 +69,21 @@ def _parser() -> argparse.ArgumentParser:
         "-o", "--spreadsheet", type=Path, help="analysis workbook (.xlsx)"
     )
     parser.add_argument("-d", "--density-png", type=Path, help="density charts (.png)")
+    parser.add_argument(
+        "-c",
+        "--chart-png",
+        action="append",
+        nargs=2,
+        default=[],
+        metavar=("CHART", "FILE"),
+        help="Charts tab selection and PNG destination (repeatable)",
+    )
+    parser.add_argument(
+        "-l",
+        "--list-charts",
+        action="store_true",
+        help="list chart groups and names for --chart-png and exit",
+    )
     return parser
 
 
@@ -93,6 +115,9 @@ def _validate_arguments(
     if options.density_png is not None and not options.analyse:
         parser.error("--density-png requires --analyse")
 
+    if options.chart_png and not options.analyse:
+        parser.error("--chart-png requires --analyse")
+
     inputs = []
     outputs = []
     if options.simulate:
@@ -111,6 +136,18 @@ def _validate_arguments(
         outputs.append(options.density_png)
         if options.density_png.suffix.lower() != ".png":
             parser.error("--density-png must end in .png")
+
+    for name, filename in options.chart_png:
+        if name not in CHART_OPTIONS:
+            parser.error(
+                f"unknown chart {name!r}. Use --list-charts to see chart names"
+            )
+
+        destination = Path(filename)
+        if destination.suffix.lower() != ".png":
+            parser.error("--chart-png destinations must end in .png")
+
+        outputs.append(destination)
 
     pairs = list(combinations(outputs, 2))
     pairs.extend((output, source) for output in outputs for source in inputs)
@@ -161,14 +198,8 @@ def _export_density(
     :param destination: PNG image to write.
     :raises OSError: The PNG could not be written.
     """
-    from PySide6.QtCore import QIODevice, QSaveFile
-    from PySide6.QtWidgets import QApplication
-
     from shoalsim.ui.analysis.density_tab import DensityTab
 
-    application = QApplication.instance() or QApplication(
-        ["shoalsim-cli", "-platform", "offscreen"]
-    )
     tab = DensityTab()
     tab.resize(1200, 600)
     tab.set_recording(recording)
@@ -176,9 +207,21 @@ def _export_density(
         preset.grid_columns, preset.grid_rows, preset.start_sample, preset.end_sample
     )
     tab.ensurePolished()
-    application.processEvents()
     tab.layout().activate()
-    image = tab.capture_charts()
+    _save_png(tab.capture_charts(), destination)
+    print(f"Saved density charts to {destination}.")
+
+
+def _save_png(image: QImage | QPixmap, destination: Path) -> None:
+    """
+    Save a rendered chart as an atomic PNG output.
+
+    :param image: Rendered chart.
+    :param destination: PNG image to write.
+    :raises OSError: The PNG could not be written.
+    """
+    from PySide6.QtCore import QIODevice, QSaveFile
+
     output = QSaveFile(str(destination))
     if not (
         output.open(QIODevice.OpenModeFlag.WriteOnly)
@@ -186,8 +229,6 @@ def _export_density(
         and output.commit()
     ):
         raise OSError(f"Could not save {destination}: {output.errorString()}")
-
-    print(f"Saved density charts to {destination}.")
 
 
 def _analyse(options: argparse.Namespace) -> None:
@@ -221,8 +262,25 @@ def _analyse(options: argparse.Namespace) -> None:
     export_analysis(result, options.spreadsheet, datasets, group_settings)
     print(f"Saved analysis workbook to {options.spreadsheet}.")
 
-    if options.density_png is not None:
-        _export_density(recording, preset, options.density_png)
+    if options.density_png is not None or options.chart_png:
+        from PySide6.QtWidgets import QApplication
+
+        from shoalsim.ui.analysis.analysis_chart import AnalysisChart
+
+        application = QApplication.instance() or QApplication(
+            ["shoalsim-cli", "-platform", "offscreen"]
+        )
+        application.processEvents()
+        if options.density_png is not None:
+            _export_density(recording, preset, options.density_png)
+
+        if options.chart_png:
+            chart = AnalysisChart()
+            chart.resize(1200, 600)
+            for name, filename in options.chart_png:
+                chart.display(result, CHART_OPTIONS[name])
+                _save_png(chart.grab(), Path(filename))
+                print(f"Saved {name} to {filename}.")
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -234,6 +292,15 @@ def main(arguments: Sequence[str] | None = None) -> int:
     """
     parser = _parser()
     options = parser.parse_args(arguments)
+    if options.list_charts:
+        group_header = "Chart group"
+        group_width = max(map(len, (group_header, *CHART_GROUPS)))
+        print(f"{group_header:<{group_width}}  Chart name")
+        for group in sorted(CHART_GROUPS, key=str.casefold):
+            for name in sorted(CHART_GROUPS[group], key=str.casefold):
+                print(f"{group:<{group_width}}  {name}")
+        return 0
+
     try:
         _validate_arguments(parser, options)
         if options.simulate:
