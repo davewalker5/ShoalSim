@@ -1,0 +1,11 @@
+{
+  "file_type": "shoalsim-analysis-preset",
+  "schema_version": 1,
+  "settings": {
+    "encounter_distance": 1.0,
+    "group_distance": 5.0,
+    "trajectory_duration": 2.0,
+    "grid_columns": 128,
+    "grid_rows": 128
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "model_version": 1,
+  "units": {
+    "distance": "BL",
+    "speed": "BL/s",
+    "angle": "degrees",
+    "turn_rate": "degrees/s",
+    "time": "s"
+  },
+  "parameters": {
+    "population": 100,
+    "repulsion_radius": 1.0,
+    "orientation_radius": 2.0,
+    "attraction_radius": 15.0,
+    "speed": 3.0,
+    "turn_rate": 70.0,
+    "field_of_view": 270.0,
+    "noise": 1.0,
+    "width": 100.0,
+    "height": 65.0,
+    "boundary": "Periodic",
+    "headings": "Random",
+    "seed": 2026,
+    "time_step": 0.05,
+    "predator_enabled": false,
+    "predator_x_percent": 50.0,
+    "predator_y_percent": 50.0,
+    "predator_detection_radius": 10.0,
+    "predator_avoidance_weight": 3.0,
+    "predator_avoidance_exponent": 1.0,
+    "predator_mode": "Nearest group",
+    "predator_chase_headings": "Aligned",
+    "predator_chase_speed": 4.0,
+    "predator_chase_turn_rate": 90.0,
+    "predator_chase_radius": 20.0,
+    "predator_chase_group_distance": 5.0,
+    "predator_chase_interval": 0.25,
+    "escape_speed_multiplier": 2.0,
+    "escape_acceleration": 4.0,
+    "social_escape_enabled": false,
+    "social_speed_threshold": 1.2,
+    "social_turn_threshold": 30.0,
+    "social_response_strength": 2.0,
+    "social_reaction_latency": 0.0,
+    "escape_recovery_timescale": 0.0
+  },
+  "recording": {
+    "enabled": true,
+    "interval": 10
+  }
+}
