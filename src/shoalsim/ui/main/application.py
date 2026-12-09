@@ -270,6 +270,7 @@ class MainWindow(QMainWindow):
             "Save Run Recording",
             suggested_name,
             "JSON (*.json)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if not filename:
             return
@@ -571,7 +572,11 @@ class MainWindow(QMainWindow):
     def _load_configuration(self) -> None:
         """Validate a selected JSON file before applying its settings."""
         filename, _ = QFileDialog.getOpenFileName(
-            self, "Load settings", "", "JSON (*.json)"
+            self,
+            "Load settings",
+            "",
+            "JSON (*.json)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if not filename:
             return
@@ -608,7 +613,11 @@ class MainWindow(QMainWindow):
         config = self.controller.simulation.config
         suggested_path = str(self._preset_path or "shoalsim-settings.json")
         filename, _ = QFileDialog.getSaveFileName(
-            self, "Save settings", suggested_path, "JSON (*.json)"
+            self,
+            "Save settings",
+            suggested_path,
+            "JSON (*.json)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if not filename:
             return

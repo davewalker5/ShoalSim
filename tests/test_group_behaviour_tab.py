@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QTableWidgetItem
 
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.analysis.run_analysis import analyse
@@ -18,6 +18,7 @@ from shoalsim.model.spatial import SpatialGroupSettings
 from shoalsim.model.state import Snapshot
 from shoalsim.persistence.recording import RunRecording
 from shoalsim.ui.analysis.analysis_window import AnalysisWindow
+from shoalsim.ui.analysis.group_behaviour_tab import GroupBehaviourTab
 from shoalsim.ui.shared.viewport import group_colour
 
 
@@ -57,6 +58,13 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
 
         plot = tab._plot
         assert [group.component_id for group, _ in plot.groups] == [1, 2]
+        assert [tab._geometry.item(0, col).text() for col in range(5)] == [
+            "G1",
+            "15.5",
+            "5",
+            "1",
+            "0",
+        ]
         assert np.allclose(plot.groups[0][1], (1, 0))
         assert np.allclose(plot.groups[1][1], (0, 1))
         assert np.allclose(plot.population, result.values[0, :2])
@@ -68,8 +76,8 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         assert np.allclose((aligned[0].x(), aligned[0].y()), (120, 80))
         assert np.isclose(rotating[1] ** 2 / aligned[1] ** 2, 4 / 2)
         assert [call.args[0] for call in painter.setBrush.call_args_list[:2]] == [
-            group_colour(2),
             group_colour(1),
+            group_colour(0),
         ]
         painter.drawPolygon.assert_called_once()
 
@@ -77,9 +85,27 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         assert not plot.groups
         assert plot.population is None
         assert "Groups with undefined readings: 1" in tab._availability.text()
+        assert tab._geometry.rowCount() == 1
+        assert [tab._geometry.item(0, col).text() for col in range(5)] == [
+            "G2",
+            "10",
+            "10",
+            "0",
+            "0",
+        ]
 
         window._replay.seek(0)
-        window._group_distance.setValue(0.25)
+        window._display(
+            analyse(
+                result.source,
+                recording,
+                DEFAULT_ENCOUNTER_DISTANCE,
+                Event(),
+                Mock(),
+                group_settings=SpatialGroupSettings(0.25),
+            )
+        )
+        assert tab._geometry.rowCount() == 0
         assert not plot.groups
         assert plot.population is not None
         assert "No groups in this sample" in tab._availability.text()
@@ -151,3 +177,36 @@ def test_group_chart_export_captures_sample_and_restores_focus(
         assert window._view_export_button.isVisible()
     finally:
         window.close()
+
+
+def test_group_chart_capture_includes_rows_below_scroll_area() -> None:
+    """Capture the last geometry row independently of the table's scroll position."""
+    application = QApplication.instance() or QApplication([])
+    tab = GroupBehaviourTab()
+    tab.resize(640, 480)
+    table = tab._geometry
+    table.setRowCount(40)
+    for row in range(table.rowCount()):
+        for column in range(table.columnCount()):
+            table.setItem(row, column, QTableWidgetItem(str(row + 1)))
+
+    tab.show()
+    try:
+        application.processEvents()
+        scroll = table.verticalScrollBar()
+        assert scroll.maximum() > 0
+        assert scroll.value() == 0
+        first = tab.capture_chart()
+        assert first.deviceIndependentSize().height() > tab.height()
+
+        # Editing an offscreen row must change the captured image.
+        table.item(table.rowCount() - 1, 0).setText("Last group")
+        updated = tab.capture_chart().toImage()
+        assert updated != first.toImage()
+        assert scroll.value() == 0
+
+        scroll.setValue(scroll.maximum())
+        assert tab.capture_chart().toImage() == updated
+        assert scroll.value() == scroll.maximum()
+    finally:
+        tab.close()

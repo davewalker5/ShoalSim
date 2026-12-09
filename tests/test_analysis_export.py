@@ -15,7 +15,7 @@ from shoalsim.analysis.group_measurement import measure_groups
 from shoalsim.analysis.run_analysis import METRICS, RunAnalysis, analyse
 from shoalsim.model.configuration import DEFAULTS
 from shoalsim.model.simulation import Simulation
-from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_groups
+from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.model.state import Snapshot
 from shoalsim.persistence import analysis_export
 from shoalsim.persistence.analysis_export import ExportDataset
@@ -264,7 +264,16 @@ def test_group_export_matches_replay_measurements(
     workbook = load_workbook(destination, read_only=True)
     try:
         headings, *groups = workbook["Groups"].values
-        assert headings[3] == "Sample-local Group ID"
+        assert headings[3] == "Persistent Group ID"
+        assert headings[-4:] == (
+            "Centre X (BL)",
+            "Centre Y (BL)",
+            "X extent (BL)",
+            "Y extent (BL)",
+        )
+        assert groups[0][-4:] == pytest.approx((0, 1, 1, 0))
+        assert groups[1][-4:] == pytest.approx((20, 1, 0, 0))
+        assert [row[3] for row in groups] == ["G1", "G2", "G3", "G3", "G4", "G5"]
         _, *population = workbook["Samples"].values
         _, *structure = workbook["Spatial Structure"].values
         _, *aggregates = workbook["Population"].values
@@ -293,8 +302,10 @@ def test_group_export_matches_replay_measurements(
             assert len(sample_groups) == measured.group_count
             assert sum(row[4] for row in sample_groups) == measured.grouped_count
             for row, group in zip(sample_groups, measured.groups, strict=True):
-                assert row[3:5] == (group_label(group.component_id), group.size)
-                for value, metric in zip(row[5:], METRICS, strict=True):
+                assert row[4] == group.size
+                for value, metric in zip(
+                    row[5 : 5 + len(METRICS)], METRICS, strict=True
+                ):
                     expected = getattr(group.behaviour, metric.field)
                     if expected is None:
                         assert value is None
@@ -309,12 +320,12 @@ def test_group_export_matches_replay_measurements(
                     means.individual_weighted
                 )
 
-            assert aggregate[-1] == sum(row[-1] for row in sample_groups)
+            assert aggregate[-1] == sum(row[4 + len(METRICS)] for row in sample_groups)
 
         metadata = dict(workbook["Metadata"].values)
         assert metadata["Group distance (BL)"] == 1
-        assert metadata["Group identity scope"] == "Sample-local"
-        assert metadata["Export schema version"] == 2
+        assert metadata["Group identity scope"] == "Recording and group distance"
+        assert metadata["Export schema version"] == 4
         assert "Individual group measurements" in metadata["Exported datasets"]
     finally:
         workbook.close()

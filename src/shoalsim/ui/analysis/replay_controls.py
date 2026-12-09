@@ -99,6 +99,8 @@ class ReplayControls(QWidget):
         *,
         zoom_slider: QSlider | None = None,
         group_behaviour_action: QWidget | None = None,
+        density_action: QWidget | None = None,
+        chart_actions: tuple[QWidget, ...] = (),
     ) -> None:
         """
         Lay out the transport commands and recorded sample scrubber.
@@ -107,6 +109,8 @@ class ReplayControls(QWidget):
         :param view_action: Optional replay-tab action beside the speed selector.
         :param zoom_slider: Optional replay-tab viewport magnification control.
         :param group_behaviour_action: Optional Group Behaviour tab chart action.
+        :param density_action: Optional Density tab export action.
+        :param chart_actions: Charts tab buttons in display order.
         """
         super().__init__()
         self._replay = replay
@@ -173,10 +177,16 @@ class ReplayControls(QWidget):
             buttons.addWidget(view_action)
             self._view_actions.append(view_action)
 
-        if group_behaviour_action is not None:
-            buttons.addWidget(group_behaviour_action)
-            group_behaviour_action.hide()
+        for action in (group_behaviour_action, density_action):
+            if action is not None:
+                buttons.addWidget(action)
+                action.hide()
 
+        self._chart_actions = chart_actions
+        for action in self._chart_actions:
+            buttons.addWidget(action)
+
+        self.set_chart_actions_visible(False)
         self.set_view_actions_visible(False)
 
         layout.addLayout(buttons)
@@ -189,6 +199,14 @@ class ReplayControls(QWidget):
         """Show or hide controls specific to the replay viewport."""
         for control in self._view_actions:
             control.setVisible(visible)
+
+    def set_chart_actions_visible(self, visible: bool) -> None:
+        """Show or hide the Charts tab buttons beside playback speed.
+
+        :param visible: Whether the Charts tab is active.
+        """
+        for action in self._chart_actions:
+            action.setVisible(visible)
 
     def _change_speed(self, index: int) -> None:
         """

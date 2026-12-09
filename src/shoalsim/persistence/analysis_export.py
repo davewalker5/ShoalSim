@@ -1,5 +1,6 @@
 """Export completed recording measurements and their provenance as a workbook."""
 
+from dataclasses import astuple
 from enum import Flag, auto
 from math import isfinite
 from pathlib import Path
@@ -17,13 +18,13 @@ from shoalsim.analysis.analysis_tables import (
     summary_rows,
 )
 from shoalsim.analysis.group_identity import GroupIdentityTracker
-from shoalsim.analysis.group_measurement import measure_groups
+from shoalsim.analysis.group_measurement import GROUP_GEOMETRY_HEADERS, measure_groups
 from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis
 from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_groups
 from shoalsim.version import application_version
 
 _MAX_SAMPLE_ROWS = 1_048_575  # Excel reserves one row for the column headings.
-_SCHEMA_VERSION = 3
+_SCHEMA_VERSION = 4
 _SAMPLE_INDEX = "Sample index"
 _SAMPLE_KEYS = (_SAMPLE_INDEX, *SAMPLE_HEADERS[:2])
 _WEIGHTED_METRICS = tuple(
@@ -260,6 +261,7 @@ def _write_group_datasets(
                 *SAMPLE_HEADERS[2:],
                 "Member fish indices",
                 "Predecessor overlaps",
+                *GROUP_GEOMETRY_HEADERS,
             ),
         )
 
@@ -334,6 +336,7 @@ def _write_group_datasets(
                 values = tuple(
                     getattr(group.behaviour, metric.field) for metric in METRICS
                 )
+                assert group.geometry is not None
                 groups.write_row(
                     group_row,
                     0,
@@ -344,6 +347,7 @@ def _write_group_datasets(
                         *values,
                         ", ".join(map(str, members)),
                         ", ".join(predecessor_labels.get(group_id, [])) or None,
+                        *astuple(group.geometry),
                     ),
                 )
                 group_row += 1

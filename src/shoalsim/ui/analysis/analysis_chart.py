@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPaintEvent,
+    QPalette,
     QPen,
     QPixmap,
     QWheelEvent,
@@ -27,6 +28,14 @@ from shoalsim.model.state import FloatArray
 
 _TICK_COUNT = 5
 _LEGEND_HEIGHT = 32
+_EXPORT_SIZE = QSize(1200, 600)
+_EXPORT_COLOURS = (
+    (QPalette.ColorRole.Base, "#ffffff"),
+    (QPalette.ColorRole.Text, "#000000"),
+    (QPalette.ColorRole.Midlight, "#dedede"),
+    (QPalette.ColorRole.Highlight, "#308cc6"),
+    (QPalette.ColorRole.Link, "#0000ff"),
+)
 
 
 class AnalysisChart(QWidget):
@@ -98,6 +107,30 @@ class AnalysisChart(QWidget):
 
         self._plot = None
         self.update()
+
+    def capture_chart(self) -> QPixmap:
+        """Render the current view as a fixed-size PNG source for both exports.
+
+        :return: White 1200 × 600 pixel chart with the current range and marker.
+        """
+        # Lay out the export on a separate chart so neither the live theme
+        # nor the on-screen dimensions determine the PNG's appearance.
+        chart = AnalysisChart()
+        if self._analysis is not None:
+            chart.display(self._analysis, self._columns)
+            chart._time_range = self._time_range
+            chart._replay_index = self._replay_index
+
+        palette = chart.palette()
+        for role, colour in _EXPORT_COLOURS:
+            palette.setColor(role, QColor(colour))
+
+        chart.setPalette(palette)
+        chart.resize(_EXPORT_SIZE)
+        image = QPixmap(_EXPORT_SIZE)
+        image.fill(palette.base().color())
+        chart.render(image)
+        return image
 
     def set_replay_position(self, index: int | None) -> None:
         """

@@ -5,7 +5,7 @@ from typing import override
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QImage, QPainter, QPaintEvent, QPalette, QPixmap, QShowEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from shoalsim.analysis.density import spatial_maps
 from shoalsim.analysis.run_analysis import format_value
@@ -110,10 +110,6 @@ class DensityTab(QWidget):
         self.settings = (DEFAULT_GRID_SIZE, DEFAULT_GRID_SIZE, 1, MAX_SNAPSHOTS)
         self._interval = QLabel()
         self._interval.setWordWrap(True)
-        self.export_button = QPushButton("Export charts")
-        header = QHBoxLayout()
-        header.addWidget(self._interval, 1)
-        header.addWidget(self.export_button)
 
         self._occupancy = _SpatialMap("Occupancy", "%")
         self._density = _SpatialMap("Mean density", " fish/BL²")
@@ -124,7 +120,7 @@ class DensityTab(QWidget):
         maps.addWidget(self._density, 1)
 
         layout = QVBoxLayout(self)
-        layout.addLayout(header)
+        layout.addWidget(self._interval)
         layout.addWidget(self._maps, 1)
 
     def capture_charts(self) -> QPixmap:

@@ -71,7 +71,7 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
         assert archive.testzip() is None
         assert "xl/workbook.xml" in archive.namelist()
 
-    from PySide6.QtGui import QImage
+    from PySide6.QtGui import QColor, QImage
 
     image = QImage(str(density))
     assert image.width() >= 1000
@@ -82,8 +82,8 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
 
     order = QImage(str(order_chart))
     comparison = QImage(str(comparison_chart))
-    assert order.width() >= 1000
-    assert order.height() >= 400
+    assert (order.width(), order.height()) == (1200, 600)
+    assert order.pixelColor(0, 0) == QColor("white")
     assert comparison.size() == order.size()
     assert order != comparison
     assert any(

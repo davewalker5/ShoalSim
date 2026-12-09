@@ -16,7 +16,7 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QCloseEvent, QPixmap
+from PySide6.QtGui import QCloseEvent, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -220,6 +221,8 @@ class AnalysisWindow(QMainWindow):
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.setWindowTitle("ShoalSim — Analysis")
         self.resize(1060, 675)
+        self._close_shortcut = QShortcut(QKeySequence.StandardKey.Close, self)
+        self._close_shortcut.activated.connect(self.close)
         self._analysis: RunAnalysis | None = None
 
         # Analysis runs in the background. The GUI checks for progress and
@@ -233,14 +236,16 @@ class AnalysisWindow(QMainWindow):
         self._poller.setInterval(50)
         self._poller.timeout.connect(self._poll)
 
-        self._file_dialog = QFileDialog(self, "Open run recording")
+        self._file_dialog = QFileDialog(self)
+        self._file_dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
+        self._file_dialog.setWindowTitle("Open run recording")
         self._file_dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
         self._file_dialog.setNameFilter("Run recordings (*.json);;All files (*)")
         self._file_dialog.fileSelected.connect(self._load)
-        self._open = QPushButton("Open Recording ...")
-        self._open.clicked.connect(self._file_dialog.open)
 
-        self._export_dialog = QFileDialog(self, "Export analytical data")
+        self._export_dialog = QFileDialog(self)
+        self._export_dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
+        self._export_dialog.setWindowTitle("Export analytical data")
         self._export_dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         self._export_dialog.setNameFilter("Excel workbook (*.xlsx)")
         self._export_dialog.setDefaultSuffix("xlsx")
@@ -262,9 +267,6 @@ class AnalysisWindow(QMainWindow):
         self._export_options_buttons.accepted.connect(self._export_options.accept)
         self._export_options_buttons.rejected.connect(self._export_options.reject)
         self._export_options.accepted.connect(self._choose_export_destination)
-        self._export_button = QPushButton("Export")
-        self._export_button.setEnabled(False)
-        self._export_button.clicked.connect(self._choose_export_datasets)
 
         self._threshold = _distance_control(DEFAULT_ENCOUNTER_DISTANCE)
         self._threshold.valueChanged.connect(self._recalculate)
@@ -275,7 +277,8 @@ class AnalysisWindow(QMainWindow):
             self._group_distance.value(),
         )
         self._density_tab = DensityTab()
-        self._density_tab.export_button.clicked.connect(self._export_density_charts)
+        self._density_export_button = QPushButton("Export Charts")
+        self._density_export_button.clicked.connect(self._export_density_charts)
         self._density_columns = QSpinBox()
         self._density_rows = QSpinBox()
         self._density_start = QSpinBox()
@@ -292,8 +295,6 @@ class AnalysisWindow(QMainWindow):
         self._trajectory_duration_control.setSingleStep(0.5)
         self._trajectory_duration_control.setKeyboardTracking(False)
         self._settings_dialog = self._build_settings_dialog()
-        self._settings_button = QPushButton("Settings")
-        self._settings_button.clicked.connect(self._open_settings)
 
         self._status = QLabel("Open a recording to begin analysis.")
         self._status.setWordWrap(True)
@@ -319,12 +320,6 @@ class AnalysisWindow(QMainWindow):
         self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
         self._group_chart_export_button = QPushButton("Export Chart")
         self._group_chart_export_button.clicked.connect(self._export_group_chart)
-        self._replay_controls = ReplayControls(
-            self._replay,
-            self._view_export_button,
-            zoom_slider=self._replay_zoom,
-            group_behaviour_action=self._group_chart_export_button,
-        )
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -342,13 +337,20 @@ class AnalysisWindow(QMainWindow):
         self._select_charts.clicked.connect(self._open_chart_selection)
         self._reset_zoom = QPushButton("Reset View")
         self._reset_zoom.clicked.connect(self._chart.reset_range)
-        self._chart_export_dialog = QFileDialog(self, "Export Chart")
-        self._chart_export_dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
-        self._chart_export_dialog.setNameFilter("PNG image (*.png)")
-        self._chart_export_dialog.setDefaultSuffix("png")
-        self._chart_export_dialog.fileSelected.connect(self._export_chart)
         self._chart_export_button = QPushButton("Export Chart")
         self._chart_export_button.clicked.connect(self._choose_chart_destination)
+        self._replay_controls = ReplayControls(
+            self._replay,
+            self._view_export_button,
+            zoom_slider=self._replay_zoom,
+            group_behaviour_action=self._group_chart_export_button,
+            density_action=self._density_export_button,
+            chart_actions=(
+                self._select_charts,
+                self._reset_zoom,
+                self._chart_export_button,
+            ),
+        )
         self._summary = QTableWidget(len(METRICS), len(SUMMARY_HEADERS))
         self._settings = _details_table("Setting")
         self._metadata = _details_table("Field")
@@ -359,34 +361,44 @@ class AnalysisWindow(QMainWindow):
         self._replay.changed.connect(self._sync_replay)
         self._tabs.currentChanged.connect(self._sync_sample_tab)
         self._tabs.currentChanged.connect(self._update_replay_actions)
+        self._update_replay_actions()
 
     def _update_replay_actions(self) -> None:
         """Show the transport-row actions for the selected analysis tab."""
         tab = self._tabs.currentWidget()
         self._replay_controls.set_view_actions_visible(tab is self._replay_tab)
         self._group_chart_export_button.setVisible(tab is self._group_behaviour_tab)
+        self._density_export_button.setVisible(tab is self._density_tab)
+        self._replay_controls.set_chart_actions_visible(tab is self._time_series_tab)
 
     def _change_replay_zoom(self, percent: int) -> None:
         """Apply the selected viewport magnification."""
         self._replay_view.set_zoom(percent / 100)
 
     def _build_layout(self) -> None:
-        """Arrange recording controls above the chart, samples and statistics."""
+        """Arrange the analysis toolbar, tabs and replay controls."""
+        toolbar = QToolBar("Analysis", self)
+        toolbar.setMovable(False)
+        self.addToolBar(toolbar)
+        self._open_action = toolbar.addAction("Open Recording", self._file_dialog.open)
+        self._export_action = toolbar.addAction(
+            "Export Analysis", self._choose_export_datasets
+        )
+        self._export_action.setEnabled(False)
+        toolbar.addSeparator()
+        self._settings_action = toolbar.addAction(
+            "Analysis Settings", self._open_settings
+        )
+
         central = QWidget()
         layout = QVBoxLayout(central)
         layout.setSpacing(4)
-        controls = QHBoxLayout()
-        controls.addWidget(self._open)
-        controls.addWidget(self._export_button)
-        controls.addStretch()
-
-        controls.addWidget(self._settings_button)
-        layout.addLayout(controls)
 
         # The tabs show behavioural patterns, individual observations, run
         # statistics and the settings and metadata needed to interpret them.
         tabs = self._tabs
-        tabs.addTab(self._chart_tab(), "Charts")
+        self._time_series_tab = self._chart_tab()
+        tabs.addTab(self._time_series_tab, "Charts")
 
         samples = QTableView()
         samples.setModel(self._samples)
@@ -558,7 +570,11 @@ class AnalysisWindow(QMainWindow):
         """Choose a JSON preset and apply it to the dialog after validation."""
         parent = self._settings_dialog
         filename, _ = QFileDialog.getOpenFileName(
-            parent, "Load Analysis Preset", "", "JSON files (*.json)"
+            parent,
+            "Load Analysis Preset",
+            "",
+            "JSON files (*.json)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if filename:
             try:
@@ -578,6 +594,7 @@ class AnalysisWindow(QMainWindow):
             "Save Analysis Preset",
             "analysis-preset.json",
             "JSON files (*.json)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         if not filename:
             self._restore_settings_focus()
@@ -660,18 +677,12 @@ class AnalysisWindow(QMainWindow):
 
     def _chart_tab(self) -> QWidget:
         """
-        Add series selection and time navigation controls above the plot.
+        Display the plot and its current sample readings.
 
         :return: Time-series tab.
         """
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        controls = QHBoxLayout()
-        controls.addWidget(self._select_charts)
-        controls.addWidget(self._reset_zoom)
-        controls.addWidget(self._chart_export_button)
-        controls.addStretch()
-        layout.addLayout(controls)
         layout.addWidget(self._chart, 1)
         layout.addWidget(self._replay_readings)
         instructions = QLabel(
@@ -681,22 +692,17 @@ class AnalysisWindow(QMainWindow):
         return tab
 
     def _choose_chart_destination(self) -> None:
-        """Suggest a PNG filename based on the displayed recording."""
+        """Capture the displayed chart and prompt for its PNG destination."""
         if self._analysis is None:
             return
 
         source = self._analysis.source
-        self._chart_export_dialog.setDirectory(str(source.parent))
-        self._chart_export_dialog.selectFile(f"{source.stem}-chart.png")
-        self._chart_export_dialog.open()
 
-    def _export_chart(self, filename: str) -> None:
-        """
-        Save the displayed plot, including its view range and replay marker.
-
-        :param filename: Destination selected in the PNG save dialog.
-        """
-        self._save_view_png(self._chart.grab(), filename, "Export Chart")
+        self._choose_view_png(
+            self._chart.capture_chart(),
+            source.with_name(f"{source.stem}-chart.png"),
+            "Export Chart",
+        )
 
     def _export_replay_view(self) -> None:
         """Capture the visible replay frame and prompt for its PNG destination."""
@@ -723,20 +729,23 @@ class AnalysisWindow(QMainWindow):
         )
 
     def _export_group_chart(self) -> None:
-        """Capture the current sample's behavioural scatter plot and legend."""
+        """Capture the current sample's scatter plot and full geometry table."""
         analysis, sample = self._analysis, self._replay.sample
         if analysis is None or sample is None:
             return
 
         source = analysis.source
         self._choose_view_png(
-            self._group_behaviour_tab.grab(),
+            self._group_behaviour_tab.capture_chart(),
             source.with_name(f"{source.stem}-group-behaviour-step-{sample.step}.png"),
             "Export Chart",
         )
 
     def _choose_view_png(
-        self, image: QPixmap, suggested_path: Path, title: str
+        self,
+        image: QPixmap,
+        suggested_path: Path,
+        title: str,
     ) -> None:
         """
         Prompt for the destination of a captured analysis view.
@@ -745,9 +754,12 @@ class AnalysisWindow(QMainWindow):
         :param suggested_path: Initial save directory and PNG filename.
         :param title: Export dialog title.
         """
-        dialog = QFileDialog(
-            self, title, str(suggested_path.parent), "PNG image (*.png)"
-        )
+        dialog = QFileDialog(self)
+        # A Qt-owned picker stays in Analysis's modal window stack.
+        dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
+        dialog.setWindowTitle(title)
+        dialog.setDirectory(str(suggested_path.parent))
+        dialog.setNameFilter("PNG image (*.png)")
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
         dialog.setDefaultSuffix("png")
         dialog.selectFile(suggested_path.name)
@@ -860,9 +872,9 @@ class AnalysisWindow(QMainWindow):
 
         # Keep the displayed recording and threshold tied to the dataset
         # being exported until the workbook has been written.
-        self._open.setEnabled(False)
-        self._settings_button.setEnabled(False)
-        self._export_button.setEnabled(False)
+        self._open_action.setEnabled(False)
+        self._settings_action.setEnabled(False)
+        self._export_action.setEnabled(False)
         self._progress.setRange(0, 0)
         self._status.setText("Exporting analytical data…")
         datasets = ExportDataset(0)
@@ -889,9 +901,9 @@ class AnalysisWindow(QMainWindow):
 
         self._export_job = None
         self._poller.stop()
-        self._open.setEnabled(True)
-        self._settings_button.setEnabled(True)
-        self._export_button.setEnabled(True)
+        self._open_action.setEnabled(True)
+        self._settings_action.setEnabled(True)
+        self._export_action.setEnabled(True)
         self._progress.setRange(0, 100)
         try:
             job.result()
@@ -936,9 +948,9 @@ class AnalysisWindow(QMainWindow):
 
         self._cancelled = Event()
         self._progress_updates = SimpleQueue()
-        self._open.setEnabled(False)
-        self._settings_button.setEnabled(False)
-        self._export_button.setEnabled(False)
+        self._open_action.setEnabled(False)
+        self._settings_action.setEnabled(False)
+        self._export_action.setEnabled(False)
         self._cancel.setEnabled(True)
         self._progress.setRange(0, 0)
         self._status.setText(
@@ -989,8 +1001,8 @@ class AnalysisWindow(QMainWindow):
         self._poller.stop()
         self._progress.setRange(0, 100)
         self._cancel.setEnabled(False)
-        self._open.setEnabled(True)
-        self._settings_button.setEnabled(True)
+        self._open_action.setEnabled(True)
+        self._settings_action.setEnabled(True)
         try:
             result = job.result()
             if self._cancelled.is_set():
@@ -1006,7 +1018,7 @@ class AnalysisWindow(QMainWindow):
             return
 
         self._progress.setValue(0)
-        self._export_button.setEnabled(self._analysis is not None)
+        self._export_action.setEnabled(self._analysis is not None)
         if self._analysis is not None:
             with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
                 self._threshold.setValue(self._analysis.encounter_distance)
@@ -1041,7 +1053,7 @@ class AnalysisWindow(QMainWindow):
             self._sync_replay()
 
         self._tabs.setEnabled(True)
-        self._export_button.setEnabled(True)
+        self._export_action.setEnabled(True)
 
     def _sync_replay(self) -> None:
         """Publish the same recorded sample to the chart and replay viewport."""

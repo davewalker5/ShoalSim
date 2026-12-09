@@ -1,13 +1,28 @@
 """Plot group behaviour in polarisation and rotational order space."""
 
-from math import isfinite, sqrt
+from dataclasses import astuple
+from math import ceil, isfinite, sqrt
 from typing import TypeGuard, override
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QPainter, QPaintEvent, QPen, QPolygonF
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import QPainter, QPaintEvent, QPen, QPixmap, QPolygonF
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
+    QLabel,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
-from shoalsim.analysis.group_measurement import GroupAnalysis, GroupMeasurement
+from shoalsim.analysis.group_measurement import (
+    GROUP_GEOMETRY_HEADERS,
+    GroupAnalysis,
+    GroupMeasurement,
+)
+from shoalsim.analysis.run_analysis import format_value
+from shoalsim.model.spatial import group_label
 from shoalsim.model.state import FloatArray
 from shoalsim.ui.shared.viewport import group_colour
 
@@ -40,6 +55,65 @@ class GroupBehaviourTab(QWidget):
         self._availability = QLabel()
         self._availability.setWordWrap(True)
         layout.addWidget(self._availability)
+        self._geometry = self._geometry_table()
+        layout.addWidget(self._geometry)
+
+    @staticmethod
+    def _geometry_table() -> QTableWidget:
+        """Create a read-only group geometry table for display or export.
+
+        :return: Empty table with the group identifier and geometry headings.
+        """
+        headers = ("Group", *GROUP_GEOMETRY_HEADERS)
+        table = QTableWidget(0, len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table.verticalHeader().hide()
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        return table
+
+    def capture_chart(self) -> QPixmap:
+        """Capture the chart and all geometry rows at the selected sample.
+
+        :return: Image with the table expanded to show every row.
+        """
+        image = self.grab()
+        table = self._geometry
+        if not table.verticalScrollBar().maximum():
+            return image
+
+        # Render a separate table at full height so capture does not move the
+        # live scrollbar or shrink the plot to make room for more rows.
+        expanded = self._geometry_table()
+        expanded.setFont(table.font())
+        expanded.setPalette(table.palette())
+        expanded.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        expanded.setRowCount(table.rowCount())
+        for row in range(table.rowCount()):
+            expanded.setRowHeight(row, table.rowHeight(row))
+            for column in range(table.columnCount()):
+                expanded.setItem(row, column, table.item(row, column).clone())
+
+        expanded.ensurePolished()
+        height = (
+            expanded.horizontalHeader().sizeHint().height()
+            + sum(expanded.rowHeight(row) for row in range(expanded.rowCount()))
+            + 2 * expanded.frameWidth()
+        )
+        expanded.resize(table.width(), height)
+        table_image = expanded.grab()
+
+        # Keep the original chart, legend and margins at their on-screen scale.
+        ratio = image.devicePixelRatio()
+        extra_height = height - table.height()
+        result = QPixmap(image.width(), image.height() + ceil(extra_height * ratio))
+        result.setDevicePixelRatio(ratio)
+        result.fill(self.palette().window().color())
+        with QPainter(result) as painter:
+            painter.drawPixmap(0, 0, image)
+            painter.drawPixmap(table.pos(), table_image)
+
+        return result
 
     def display(self, analysis: GroupAnalysis, population_values: FloatArray) -> None:
         """
@@ -74,6 +148,28 @@ class GroupBehaviourTab(QWidget):
             messages.append("Whole population has undefined readings")
 
         self._availability.setText("  ·  ".join(messages))
+        self._display_geometry(analysis)
+
+    def _display_geometry(self, analysis: GroupAnalysis) -> None:
+        """List geometry for every group in the selected replay sample.
+
+        :param analysis: Current sample measurements, including groups without
+            defined behavioural plot coordinates.
+        """
+        self._geometry.setRowCount(analysis.group_count)
+        for row, group in enumerate(analysis.groups):
+            label = QTableWidgetItem(group_label(group.display_id))
+            label.setBackground(group_colour(group.display_id))
+            self._geometry.setItem(row, 0, label)
+            values = (
+                astuple(group.geometry)
+                if group.geometry is not None
+                else (None,) * len(GROUP_GEOMETRY_HEADERS)
+            )
+            for column, value in enumerate(values, start=1):
+                self._geometry.setItem(
+                    row, column, QTableWidgetItem(format_value(value))
+                )
 
 
 class _BehaviourPlot(QWidget):
