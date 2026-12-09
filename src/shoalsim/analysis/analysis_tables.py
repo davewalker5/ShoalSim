@@ -117,6 +117,7 @@ def metadata_rows(analysis: RunAnalysis) -> tuple[tuple[str, str], ...]:
         if recording.interrupted
         else "Coverage ends at the last saved sample."
     )
+    rotation = analysis.rotation.settings
     return (
         ("Filename", analysis.source.name),
         ("Checksum (SHA-256)", recording.source_checksum or "Unavailable"),
@@ -141,11 +142,46 @@ def metadata_rows(analysis: RunAnalysis) -> tuple[tuple[str, str], ...]:
         ("Recording schema version", str(analysis.recording.schema_version)),
         ("Metrics version", str(analysis.metric_version)),
         ("Encounter threshold (BL)", format_value(analysis.encounter_distance)),
+        (
+            "Rotational order establishment threshold",
+            str(rotation.establishment_threshold),
+        ),
+        ("Rotational order loss threshold", str(rotation.loss_threshold)),
+        (
+            "Rotational order establishment persistence (s)",
+            str(rotation.establishment_persistence),
+        ),
+        ("Rotational order loss persistence (s)", str(rotation.loss_persistence)),
         ("Coverage", coverage),
     )
 
 
-EVENT_HEADERS = ("Simulation Timestamp (s)", "Simulation Step", "Event description")
+EVENT_HEADERS = ("Time (s)", "Step", "Event description")
+EventRow = tuple[float, int, str]
+
+
+def event_rows(analysis: RunAnalysis) -> tuple[EventRow, ...]:
+    """Combine structural and rotational transitions in simulation step order.
+
+    :param analysis: Recording analysis with completed event detection.
+    :return: Numeric onset time, step and description for each event.
+    """
+    rows = [
+        (event.timestamp, event.step, event_description(event))
+        for event in analysis.structural_events
+    ]
+    rows.extend(
+        (
+            event.timestamp,
+            event.onset_step,
+            f"{event.kind} · {group_label(event.group_id)}"
+            f" · Confirmed at {format_value(event.confirmation_time)} s"
+            f" (step {event.confirmation_step:,})",
+        )
+        for event in analysis.rotation.events
+    )
+    rows.sort(key=lambda row: row[1])
+    return tuple(rows)
 
 
 def event_description(event: StructuralEvent) -> str:

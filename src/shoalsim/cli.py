@@ -253,6 +253,7 @@ def _analyse(options: argparse.Namespace) -> None:
         Event(),
         lambda _: None,
         group_settings=group_settings,
+        rotation_settings=preset.rotational_order,
     )
     datasets = (
         ExportDataset.WHOLE_POPULATION

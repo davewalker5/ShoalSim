@@ -539,6 +539,7 @@ def test_run_analysis_workspace(
             "Population behaviour",
             "Replay",
             "Spatial groups",
+            "Rotational Order Detection",
             "Density maps",
         }
         analysis._density_columns.setValue(4)

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QProgressBar,
@@ -55,6 +56,10 @@ from shoalsim.analysis.chart_options import DEFAULT_CHART_COLUMNS
 from shoalsim.analysis.group_dynamics import GroupObservation, measure_dynamics
 from shoalsim.analysis.group_measurement import measure_groups
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
+from shoalsim.analysis.rotational_events import (
+    RotationalSettings,
+    detect_rotational_order,
+)
 from shoalsim.analysis.run_analysis import (
     METRICS,
     SAMPLE_HEADERS,
@@ -303,6 +308,8 @@ class AnalysisWindow(QMainWindow):
         self._trajectory_duration_control.setSuffix(" s")
         self._trajectory_duration_control.setSingleStep(0.5)
         self._trajectory_duration_control.setKeyboardTracking(False)
+        self._rotation_settings = RotationalSettings()
+        self._rotation_controls = tuple(QLineEdit() for _ in range(4))
         self._settings_dialog = self._build_settings_dialog()
 
         self._status = QLabel("Open a recording to begin analysis.")
@@ -330,6 +337,7 @@ class AnalysisWindow(QMainWindow):
         self._group_chart_export_button = QPushButton("Export Chart and CSV")
         self._group_chart_export_button.clicked.connect(self._export_group_chart)
         self._timeline = StructuralTimeline()
+        self._timeline.time_selected.connect(self._replay.seek_time)
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -510,6 +518,18 @@ class AnalysisWindow(QMainWindow):
         )
         layout.addWidget(replay)
 
+        rotation = QGroupBox("Rotational Order Detection")
+        rotation_form = QFormLayout(rotation)
+        labels = (
+            "Establishment threshold",
+            "Loss threshold",
+            "Establishment persistence (s)",
+            "Loss persistence (s)",
+        )
+        for label, control in zip(labels, self._rotation_controls, strict=True):
+            rotation_form.addRow(label, control)
+
+        layout.addWidget(rotation)
         self._density_settings_group = QGroupBox("Density maps")
         density = QFormLayout(self._density_settings_group)
         for label, control in (
@@ -531,13 +551,65 @@ class AnalysisWindow(QMainWindow):
         load.clicked.connect(self._load_analysis_preset)
         save.clicked.connect(self._save_analysis_preset)
         reset.clicked.connect(lambda: self._set_preset_controls(AnalysisPreset()))
-        buttons.accepted.connect(dialog.accept)
+        buttons.accepted.connect(self._accept_analysis_settings)
         buttons.rejected.connect(dialog.reject)
         dialog.rejected.connect(self._restore_settings)
         dialog.accepted.connect(self._apply_density_settings)
         dialog.accepted.connect(self._apply_trajectory_settings)
         layout.addWidget(buttons)
         return dialog
+
+    def _read_rotation_settings(self) -> RotationalSettings:
+        """Validate the detection criteria currently entered in the dialog.
+
+        :return: Validated rotational settings.
+        :raises ValueError: A field is not numeric or the criteria are invalid.
+        """
+        try:
+            values = [float(control.text()) for control in self._rotation_controls]
+        except ValueError as error:
+            raise ValueError(
+                "Enter a number in each rotational order field."
+            ) from error
+
+        return RotationalSettings(*values)
+
+    def _accept_analysis_settings(self) -> None:
+        """Apply valid detection criteria and accept the analysis settings dialog."""
+        try:
+            settings = self._read_rotation_settings()
+        except ValueError as error:
+            QMessageBox.warning(
+                self._settings_dialog, "Rotational Order Detection", str(error)
+            )
+            return
+
+        self._rotation_settings = settings
+        if self._analysis is not None and self._analysis.rotation.settings != settings:
+            analysis = self._with_rotation_settings(self._analysis)
+            self._analysis = analysis
+            self._display_metadata(analysis)
+            self._timeline.display(analysis)
+
+        self._settings_dialog.accept()
+
+    def _with_rotation_settings(self, analysis: RunAnalysis) -> RunAnalysis:
+        """Refresh behavioural evidence from cached group measurements if necessary.
+
+        :param analysis: Completed analysis for the current recording.
+        :return: Analysis with the currently applied rotational criteria.
+        """
+        if analysis.rotation.settings == self._rotation_settings:
+            return analysis
+
+        return replace(
+            analysis,
+            rotation=detect_rotational_order(
+                analysis.rotation_samples,
+                analysis.structural_events,
+                self._rotation_settings,
+            ),
+        )
 
     def _open_settings(self) -> None:
         """Remember the applied settings before opening the live editors."""
@@ -550,6 +622,7 @@ class AnalysisWindow(QMainWindow):
                 *self._original_distances,
                 self._trajectory_duration,
                 *self._density_tab.settings,
+                rotational_order=self._rotation_settings,
             )
         )
         self._settings_dialog.open()
@@ -560,6 +633,16 @@ class AnalysisWindow(QMainWindow):
         with QSignalBlocker(self._threshold), QSignalBlocker(self._group_distance):
             self._threshold.setValue(preset.encounter_distance)
             self._group_distance.setValue(preset.group_distance)
+
+        rotation = preset.rotational_order
+        values = (
+            rotation.establishment_threshold,
+            rotation.loss_threshold,
+            rotation.establishment_persistence,
+            rotation.loss_persistence,
+        )
+        for control, value in zip(self._rotation_controls, values, strict=True):
+            control.setText(str(value))
 
         self._trajectory_duration_control.setValue(preset.trajectory_duration)
         self._density_columns.setValue(preset.grid_columns)
@@ -600,6 +683,12 @@ class AnalysisWindow(QMainWindow):
     def _save_analysis_preset(self) -> None:
         """Save the values currently displayed in the settings dialog."""
         parent = self._settings_dialog
+        try:
+            rotation = self._read_rotation_settings()
+        except ValueError as error:
+            QMessageBox.warning(parent, "Rotational Order Detection", str(error))
+            return
+
         filename, _ = QFileDialog.getSaveFileName(
             parent,
             "Save Analysis Preset",
@@ -623,6 +712,7 @@ class AnalysisWindow(QMainWindow):
             self._density_rows.value(),
             self._density_start.value(),
             self._density_end.value(),
+            rotational_order=rotation,
         )
         try:
             preset.save(path)
@@ -897,7 +987,7 @@ class AnalysisWindow(QMainWindow):
     def _choose_export_datasets(self) -> None:
         """Offer all analytical datasets when starting a workbook export."""
         for dataset, checkbox in self._export_datasets.items():
-            checkbox.setChecked(dataset != ExportDataset.GROUP_RELATIONSHIPS)
+            checkbox.setChecked(True)
 
         self._export_options.open()
 
@@ -1028,6 +1118,7 @@ class AnalysisWindow(QMainWindow):
             self._cancelled,
             self._progress_updates.put,
             group_settings=SpatialGroupSettings(self._group_distance.value()),
+            rotation_settings=self._rotation_settings,
         )
         executor.shutdown(wait=False)
         self._poller.start()
@@ -1098,6 +1189,7 @@ class AnalysisWindow(QMainWindow):
 
         :param analysis: Successful recording analysis.
         """
+        analysis = self._with_rotation_settings(analysis)
         self._analysis = analysis
         self._spatial_groups = None
         self._display_metadata(analysis)
@@ -1108,7 +1200,7 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
-        self._timeline.display(analysis.structural_events)
+        self._timeline.display(analysis)
         self._density_tab.set_recording(analysis.recording)
         self._chart.display(analysis, self._chart_columns)
         if self._replay.recording is not analysis.recording:

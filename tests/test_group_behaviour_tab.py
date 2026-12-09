@@ -8,12 +8,15 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QRectF
+from openpyxl import load_workbook
+from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
+    QDialogButtonBox,
     QFileDialog,
+    QMessageBox,
     QTableView,
     QTableWidgetItem,
 )
@@ -23,17 +26,21 @@ from shoalsim.analysis.run_analysis import analyse
 from shoalsim.model.configuration import DEFAULTS, Boundary
 from shoalsim.model.spatial import SpatialGroupSettings
 from shoalsim.model.state import Snapshot
-from shoalsim.persistence.recording import RunRecording
+from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
+from shoalsim.persistence.recording import Recorder, RunRecording
 from shoalsim.ui.analysis.analysis_window import AnalysisWindow
 from shoalsim.ui.analysis.group_behaviour_tab import GroupBehaviourTab
 from shoalsim.ui.shared.viewport import group_colour
 
 
-def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None:
+def test_group_behaviour_follows_replay_and_connectivity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     Plot aligned and rotating groups, then exercise missing readings and groups.
 
     :param tmp_path: Directory for the recording's analysis source path.
+    :param monkeypatch: Fixture to intercept the invalid settings message.
     """
     application = QApplication.instance() or QApplication([])
     config = replace(DEFAULTS, population=7, boundary=Boundary.ENCLOSED)
@@ -44,10 +51,13 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
     headings = np.array([0, 0, 0, np.pi, -np.pi / 2, 0, np.pi / 2])
     initial = Snapshot(positions, headings, 0)
     final = Snapshot(np.full_like(positions, 10), headings, 10)
-    recording = RunRecording(config, 10, (initial, final), False)
+    source = tmp_path / "groups.json"
+    recorder = Recorder(config, 10, initial)
+    recorder.capture(final)
+    source.write_bytes(b"".join(recorder.json_chunks()))
     result = analyse(
-        tmp_path / "groups.json",
-        recording,
+        source,
+        None,
         DEFAULT_ENCOUNTER_DISTANCE,
         Event(),
         Mock(),
@@ -63,11 +73,69 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         timeline = window._timeline
         assert window._tabs.tabText(window._tabs.indexOf(timeline)) == "Event Timeline"
         window._tabs.setCurrentWidget(timeline)
-        model = timeline.findChild(QTableView).model()
+        table = timeline.findChild(QTableView)
+        model = table.model()
+        headings = tuple(
+            model.headerData(column, Qt.Orientation.Horizontal)
+            for column in range(model.columnCount())
+        )
+        assert headings == ("Time (s)", "Step", "Event description")
         assert model.rowCount() == len(result.structural_events)
-        assert model.index(0, 0).data() == "0 s"
-        assert model.index(0, 1).data() == "0"
         assert "Group formation" in model.index(0, 2).data()
+        window._replay.seek(1)
+        window._open_settings()
+        buttons = window._settings_dialog.findChild(QDialogButtonBox)
+        accept = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        warning = Mock()
+        monkeypatch.setattr(QMessageBox, "warning", warning)
+        window._rotation_controls[1].setText("0.9")
+        accept.click()
+        warning.assert_called_once()
+        assert window._settings_dialog.isVisible()
+        assert window._analysis is result
+        window._rotation_controls[1].setText("0.5")
+        window._rotation_controls[2].setText("0")
+        accept.click()
+        assert not window._settings_dialog.isVisible()
+        assert window._job is None
+        assert window._analysis.structural_events is result.structural_events
+        assert window._analysis.group_history is result.group_history
+        assert window._analysis.rotation_samples is result.rotation_samples
+        metadata = {
+            window._metadata.item(row, 0).text(): window._metadata.item(row, 1).text()
+            for row in range(window._metadata.rowCount())
+        }
+        assert metadata["Rotational order establishment persistence (s)"] == "0.0"
+        assert window._replay.index == 1
+        assert model.rowCount() == len(result.structural_events) + 1
+        rows = [
+            tuple(
+                model.index(row, column).data() for column in range(model.columnCount())
+            )
+            for row in range(model.rowCount())
+        ]
+        (onset,) = [
+            row
+            for row, cells in enumerate(rows)
+            if "Rotational Order Established · G2" in cells[2]
+        ]
+        assert rows[onset][:2] == ("0", "0")
+        assert "Confirmed at 0 s" in rows[onset][2]
+        destination = tmp_path / "event-timeline.xlsx"
+        export_analysis(window._analysis, destination, ExportDataset.EVENT_TIMELINE)
+        workbook = load_workbook(destination, read_only=True)
+        try:
+            exported_headings, *exported_rows = workbook["Event Timeline"].values
+            assert exported_headings == headings
+            assert exported_rows == [
+                (float(time), int(step), description)
+                for time, step, description in rows
+            ]
+        finally:
+            workbook.close()
+
+        table.activated.emit(model.index(onset, 2))
+        assert window._replay.index == 0
         window._tabs.setCurrentWidget(tab)
         assert not tab.grab().isNull()
 
@@ -115,7 +183,7 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         window._display(
             analyse(
                 result.source,
-                recording,
+                result.recording,
                 DEFAULT_ENCOUNTER_DISTANCE,
                 Event(),
                 Mock(),

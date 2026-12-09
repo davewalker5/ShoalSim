@@ -1,11 +1,11 @@
 """Export completed recording measurements and their provenance as a workbook."""
 
-from collections.abc import Iterator
 from dataclasses import astuple, replace
 from enum import Flag, auto
 from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 
 from xlsxwriter import Workbook
 from xlsxwriter.exceptions import XlsxWriterException
@@ -15,7 +15,7 @@ from xlsxwriter.worksheet import Worksheet
 from shoalsim.analysis.analysis_tables import (
     EVENT_HEADERS,
     SUMMARY_HEADERS,
-    event_description,
+    event_rows,
     metadata_rows,
     settings_rows,
     summary_rows,
@@ -33,13 +33,12 @@ from shoalsim.analysis.group_dynamics import (
 )
 from shoalsim.analysis.group_identity import GroupIdentityTracker
 from shoalsim.analysis.group_measurement import GROUP_GEOMETRY_HEADERS, measure_groups
-from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis
-from shoalsim.analysis.structural_events import StructuralEvent, StructuralEventDetector
+from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis, analyse
 from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_groups
 from shoalsim.version import application_version
 
 _MAX_SAMPLE_ROWS = 1_048_575  # Excel reserves one row for the column headings.
-_SCHEMA_VERSION = 6
+_SCHEMA_VERSION = 7
 _SAMPLE_INDEX = "Sample index"
 _SAMPLE_KEYS = (_SAMPLE_INDEX, *SAMPLE_HEADERS[:2])
 _WEIGHTED_METRICS = tuple(
@@ -269,29 +268,6 @@ def _write_population(
         summary.write_row(row, 0, cells)
 
 
-def _timeline_events(
-    analysis: RunAnalysis, group_settings: SpatialGroupSettings
-) -> Iterator[StructuralEvent]:
-    """Use cached events or detect them at the workbook's applied group distance.
-
-    :param analysis: Recording and any completed structural event analysis.
-    :param group_settings: Connectivity settings for the exported timeline.
-    :return: Events in recorded observation and detection order.
-    """
-    if analysis.group_history and analysis.group_settings == group_settings:
-        yield from analysis.structural_events
-        return
-
-    config = analysis.recording.config
-    tracker = GroupIdentityTracker()
-    detector = StructuralEventDetector(config.time_step)
-    for sample in analysis.recording.samples:
-        connectivity = identify_groups(sample, config, group_settings)
-        yield from detector.observe(connectivity, tracker.observe(connectivity))
-
-    yield from detector.finish()
-
-
 def _write_event_timeline(
     workbook: Workbook,
     heading: Format,
@@ -306,13 +282,24 @@ def _write_event_timeline(
     :param group_settings: Connectivity settings for the exported timeline.
     :raises ValueError: The timeline exceeds the XLSX worksheet row limit.
     """
+    if not analysis.group_history or analysis.group_settings != group_settings:
+        analysis = analyse(
+            analysis.source,
+            analysis.recording,
+            analysis.encounter_distance,
+            Event(),
+            lambda _: None,
+            group_settings=group_settings,
+            rotation_settings=analysis.rotation.settings,
+        )
+
     sheet = _sample_sheet(workbook, heading, "Event Timeline", EVENT_HEADERS)
     sheet.set_column(2, 2, 100)
-    for row, event in enumerate(_timeline_events(analysis, group_settings), start=1):
+    for row, event in enumerate(event_rows(analysis), start=1):
         if row > _MAX_SAMPLE_ROWS:
             raise ValueError("The Event Timeline exceeds the XLSX worksheet row limit.")
 
-        sheet.write_row(row, 0, (event.timestamp, event.step, event_description(event)))
+        sheet.write_row(row, 0, event)
 
 
 def _write_group_datasets(
