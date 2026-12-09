@@ -143,7 +143,7 @@ class MainWindow(QMainWindow):
         self._refresh()
 
     def _open_analysis(self) -> None:
-        """Open or activate the independent run analysis workspace."""
+        """Open or activate the modal run analysis workspace."""
         if self._analysis_window is None:
             self._analysis_window = AnalysisWindow(self)
 

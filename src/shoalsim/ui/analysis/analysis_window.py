@@ -213,9 +213,9 @@ class AnalysisWindow(QMainWindow):
 
         :param parent: Optional window owner.
         """
-        # Give recording analysis its own window so it can be used alongside
-        # the live simulation.
         super().__init__(parent, Qt.WindowType.Window)
+        # Application modality keeps the native title bar on macOS.
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.setWindowTitle("ShoalSim — Analysis")
         self.resize(1060, 675)
         self._analysis: RunAnalysis | None = None

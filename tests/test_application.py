@@ -455,7 +455,8 @@ def test_run_analysis_workspace(
         analysis = main_window._analysis_window
         assert analysis is not None
         assert analysis.isVisible()
-        assert not analysis.isModal()
+        assert analysis.windowModality() == Qt.WindowModality.ApplicationModal
+        assert analysis.windowFlags() & Qt.WindowType.WindowCloseButtonHint
         tabs = analysis.findChild(QTabWidget)
         assert not tabs.isEnabled()
 
