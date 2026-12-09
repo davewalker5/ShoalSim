@@ -1,58 +1,27 @@
-"""Temporary, read-only viewer of detected structural events."""
+"""Read-only analysis tab of detected structural events."""
 
 from typing import override
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtWidgets import (
-    QDialog,
-    QDialogButtonBox,
     QHeaderView,
     QTableView,
     QVBoxLayout,
     QWidget,
 )
 
+from shoalsim.analysis.analysis_tables import EVENT_HEADERS, event_description
 from shoalsim.analysis.run_analysis import format_value
-from shoalsim.analysis.structural_events import StructuralEvent, StructuralEventType
-from shoalsim.model.spatial import group_label
-
-_HEADERS = ("Simulation Timestamp", "Simulation Step", "Event description")
-
-
-def _description(event: StructuralEvent) -> str:
-    """Summarise membership evidence and its confirmation status in one row.
-
-    :param event: Detected sample-level transition.
-    :return: Human-readable description for the timeline.
-    """
-    before = ", ".join(group_label(group.group_id) for group in event.before)
-    after = ", ".join(group_label(group.group_id) for group in event.after)
-    transition = f"{before} → {after}" if before and after else before or after
-    if event.kind is StructuralEventType.DEPARTURE:
-        transition = f"{before} → ungrouped"
-    elif event.kind is StructuralEventType.ARRIVAL:
-        transition = f"Ungrouped → {after}"
-
-    kind = (
-        f"{event.kind} (initial sample)" if event.previous_step is None else event.kind
-    )
-    persisted = ""
-    if event.persistent_fish_indices:
-        persisted = f", {len(event.persistent_fish_indices)} persisted"
-
-    return (
-        f"{kind} · {transition} · {len(event.fish_indices)} fish"
-        f"{persisted} · {event.status}"
-    )
+from shoalsim.analysis.structural_events import StructuralEvent
 
 
 class _EventTable(QAbstractTableModel):
     """Format event rows on demand so long recordings remain browsable."""
 
     def __init__(self, parent: QWidget) -> None:
-        """Create an empty event table owned by the timeline dialog.
+        """Create an empty event table owned by the timeline tab.
 
-        :param parent: Owning timeline dialog.
+        :param parent: Owning timeline tab.
         """
         super().__init__(parent)
         self._events: tuple[StructuralEvent, ...] = ()
@@ -82,7 +51,7 @@ class _EventTable(QAbstractTableModel):
         :param parent: Qt model parent index.
         :return: Column count at the table root.
         """
-        return 0 if parent.isValid() else len(_HEADERS)
+        return 0 if parent.isValid() else len(EVENT_HEADERS)
 
     @override
     def headerData(
@@ -102,7 +71,7 @@ class _EventTable(QAbstractTableModel):
             orientation == Qt.Orientation.Horizontal
             and role == Qt.ItemDataRole.DisplayRole
         ):
-            return _HEADERS[section]
+            return EVENT_HEADERS[section]
 
         return None
 
@@ -126,38 +95,29 @@ class _EventTable(QAbstractTableModel):
         if index.column() == 1:
             return str(event.step)
 
-        return _description(event)
+        return event_description(event)
 
 
-class StructuralTimeline(QDialog):
-    """Display the recording's raw structural events and persistence outcomes."""
+class StructuralTimeline(QWidget):
+    """Display the recording's structural events and persistence outcomes."""
 
-    def __init__(self, parent: QWidget) -> None:
-        """Build the timeline table and its bottom-right Close button.
-
-        :param parent: Analysis window that owns the viewer.
-        """
-        super().__init__(parent)
-        self.setWindowTitle("Timeline")
-        self.resize(780, 440)
+    def __init__(self) -> None:
+        """Build the read-only timeline table."""
+        super().__init__()
         self._model = _EventTable(self)
         table = QTableView()
         table.setModel(self._model)
         table.verticalHeader().hide()
-        header = table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setStretchLastSection(True)
-
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        buttons.rejected.connect(self.reject)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
+        table.horizontalHeader().setStretchLastSection(True)
         layout = QVBoxLayout(self)
         layout.addWidget(table)
-        layout.addWidget(buttons)
 
-    def open_for(self, events: tuple[StructuralEvent, ...]) -> None:
-        """Present the events for the recording currently open in Analysis.
+    def display(self, events: tuple[StructuralEvent, ...]) -> None:
+        """Show the events for the recording currently open in Analysis.
 
         :param events: Structural events in sample order.
         """
         self._model.set_events(events)
-        self.open()

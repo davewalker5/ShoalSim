@@ -220,6 +220,7 @@ def test_dataset_selections(run_analysis: RunAnalysis, tmp_path: Path) -> None:
         ExportDataset.GROUPS: ["Groups"],
         ExportDataset.GROUP_RELATIONSHIPS: ["Group Relationships"],
         ExportDataset.GROUP_AGGREGATES: ["Spatial Structure", "Population"],
+        ExportDataset.EVENT_TIMELINE: ["Event Timeline"],
     }
     with pytest.raises(ValueError, match="at least one"):
         analysis_export.export_analysis(run_analysis, destination, ExportDataset(0))
@@ -334,7 +335,7 @@ def test_group_export_matches_replay_measurements(
         metadata = dict(workbook["Metadata"].values)
         assert metadata["Group distance (BL)"] == 1
         assert metadata["Group identity scope"] == "Recording and group distance"
-        assert metadata["Export schema version"] == 5
+        assert metadata["Export schema version"] == 6
         assert "Individual group measurements" in metadata["Exported datasets"]
     finally:
         workbook.close()
@@ -363,3 +364,50 @@ def test_group_row_limit_preserves_destination(
 
     assert destination.read_bytes() == original
     assert set(tmp_path.iterdir()) == {destination, grouped_analysis.source}
+
+
+def test_event_timeline_matches_analysis_at_applied_group_distance(
+    grouped_analysis: RunAnalysis, tmp_path: Path
+) -> None:
+    """Export identical timeline records from cached events or the source samples.
+
+    :param grouped_analysis: Recording analysed without connectivity settings.
+    :param tmp_path: Location for the timeline workbook.
+    """
+    settings = SpatialGroupSettings(1.0)
+    analysed = analyse(
+        grouped_analysis.source,
+        grouped_analysis.recording,
+        grouped_analysis.encounter_distance,
+        Event(),
+        lambda _: None,
+        group_settings=settings,
+    )
+    assert analysed.structural_events
+    exports = []
+    destination = tmp_path / "timeline.xlsx"
+    for analysis in (analysed, grouped_analysis):
+        analysis_export.export_analysis(
+            analysis, destination, ExportDataset.EVENT_TIMELINE, settings
+        )
+        workbook = load_workbook(destination, read_only=True)
+        try:
+            headings, *rows = workbook["Event Timeline"].values
+            assert headings == (
+                "Simulation Timestamp (s)",
+                "Simulation Step",
+                "Event description",
+            )
+            assert [row[0] for row in rows] == pytest.approx(
+                [event.timestamp for event in analysed.structural_events]
+            )
+            assert [row[1] for row in rows] == [
+                event.step for event in analysed.structural_events
+            ]
+            assert "Group formation (initial sample)" in rows[0][2]
+            assert "Unverified" in rows[-1][2]
+            exports.append(rows)
+        finally:
+            workbook.close()
+
+    assert exports[0] == exports[1]

@@ -93,6 +93,20 @@ def test_desktop_workflow(
         assert monitor.y() >= window.viewport.y() + window.viewport.height()
         assert monitor.x() == gutter
         assert monitor.width() == window.viewport.width()
+        card = monitor._cards[0]
+        original_palette = monitor.palette()
+        for background, foreground in (("#ffffff", "#202020"), ("#202020", "#ffffff")):
+            palette = QPalette(original_palette)
+            palette.setColor(QPalette.ColorRole.Base, QColor(background))
+            palette.setColor(QPalette.ColorRole.Text, QColor(foreground))
+            monitor.setPalette(palette)
+            image = card.grab().toImage()
+            assert image.pixelColor(image.width() // 2, 2) == QColor(background)
+            assert image.pixelColor(image.width() // 2, 0) != QColor(background)
+            assert card.value.palette().color(card.value.foregroundRole()) == QColor(
+                foreground
+            )
+        monitor.setPalette(original_palette)
         assert (
             monitor.parentWidget().height() - (monitor.y() + monitor.height()) == gutter
         )
@@ -543,7 +557,23 @@ def test_run_analysis_workspace(
         assert "Snapshot at 0.2 s" in density._interval.text()
         assert density._occupancy._map.width() == 4
         assert density._density._map.height() == 3
+        maps = density._maps
+        palette = maps.palette()
+        palette.setColor(QPalette.ColorRole.Window, QColor("#303030"))
+        palette.setColor(QPalette.ColorRole.Base, QColor("#202020"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("white"))
+        maps.setPalette(palette)
+        displayed_charts = maps.grab().toImage()
         expected_charts = density.capture_charts().toImage()
+        assert expected_charts.size() == displayed_charts.size()
+        assert displayed_charts.pixelColor(0, 0) == QColor("#8b8b8b")
+        assert expected_charts.pixelColor(0, 0) == QColor("white")
+        for column in (expected_charts.width() // 4, 3 * expected_charts.width() // 4):
+            row = expected_charts.height() // 2
+            assert displayed_charts.pixelColor(column, row) == QColor("#ffffcc")
+            assert expected_charts.pixelColor(column, row) == QColor("#ffffcc")
+
+        assert maps.palette().base().color() == QColor("#202020")
         destination = tmp_path / "density.png"
         with monkeypatch.context() as picker:
             picker.setattr(QFileDialog, "open", Mock())
@@ -786,6 +816,14 @@ def test_analysis_replay_navigation(
         assert zoom.isVisible()
         assert replay_view._snapshot is replay.sample
 
+        original_palette = window._replay_tab.palette()
+        for background in (QColor("#eeeeee"), QColor("#242424")):
+            palette = QPalette(original_palette)
+            palette.setColor(QPalette.ColorRole.Window, background)
+            window._replay_tab.setPalette(palette)
+            assert replay_view.grab().toImage().pixelColor(0, 0) == background
+        window._replay_tab.setPalette(original_palette)
+
         fitted_domain, fitted_scale = replay_view._domain_geometry()
         start = replay_view._view_area().center().toPoint()
         destination = start + QPoint(35, 30)
@@ -802,8 +840,10 @@ def test_analysis_replay_navigation(
         assert panned_domain.center() != zoomed_domain.center()
         assert panned_domain.contains(replay_view._view_area())
         assert replay.index == 0
-        expected_view = replay_view.grab().toImage()
+        live_view = replay_view.grab().toImage()
         replay_destination = tmp_path / "replay-view.png"
+        capture = Mock(wraps=replay_view.capture_frame)
+        monkeypatch.setattr(replay_view, "capture_frame", capture)
         with monkeypatch.context() as picker:
             picker.setattr(QFileDialog, "open", Mock())
             reactivate = Mock()
@@ -828,9 +868,14 @@ def test_analysis_replay_navigation(
             dialog.fileSelected.emit(str(replay_destination))
             dialog.done(QDialog.DialogCode.Accepted)
 
+        assert capture.call_args.args[2] == "Time 0 s · Sample 1 of 4 · Step 0"
         exported_view = QImage(str(replay_destination), "PNG")
         assert not exported_view.isNull()
-        assert exported_view.convertToFormat(expected_view.format()) == expected_view
+        assert (exported_view.width(), exported_view.height()) == (1200, 600)
+        assert exported_view.pixelColor(0, 0) == QColor("white")
+        assert exported_view.pixelColor(600, 300) == QColor("#163642")
+        assert replay_view.grab().toImage() == live_view
+        assert replay_view._domain_geometry()[0] == panned_domain
         controls._play.click()
         now = 1.1
         replay.advance()
@@ -1384,6 +1429,7 @@ def test_export_dialog_applies_dataset_and_group_distance(
             ExportDataset.WHOLE_POPULATION,
             ExportDataset.GROUPS,
             ExportDataset.GROUP_AGGREGATES,
+            ExportDataset.EVENT_TIMELINE,
         }
         proceed = window._export_options_buttons.button(
             QDialogButtonBox.StandardButton.Ok

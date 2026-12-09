@@ -258,6 +258,7 @@ def _analyse(options: argparse.Namespace) -> None:
         ExportDataset.WHOLE_POPULATION
         | ExportDataset.GROUPS
         | ExportDataset.GROUP_AGGREGATES
+        | ExportDataset.EVENT_TIMELINE
     )
     export_analysis(result, options.spreadsheet, datasets, group_settings)
     print(f"Saved analysis workbook to {options.spreadsheet}.")

@@ -1,7 +1,9 @@
 """Independent desktop workspace for analysing one saved simulation run."""
 
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
+from csv import writer
 from dataclasses import replace
+from io import StringIO
 from pathlib import Path
 from queue import SimpleQueue
 from threading import Event
@@ -16,7 +18,7 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QCloseEvent, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QCloseEvent, QKeySequence, QPalette, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -80,7 +82,12 @@ from shoalsim.persistence.analysis_preset import (
     AnalysisPreset,
 )
 from shoalsim.persistence.recording import MAX_SNAPSHOTS, RunRecording
-from shoalsim.ui.analysis.analysis_chart import AnalysisChart
+from shoalsim.ui.analysis.analysis_chart import (
+    CHART_EXPORT_SIZE,
+    AnalysisChart,
+    chart_export_palette,
+    chart_line_colours,
+)
 from shoalsim.ui.analysis.chart_selection import ChartSelectionDialog
 from shoalsim.ui.analysis.density_tab import DensityTab
 from shoalsim.ui.analysis.group_behaviour_tab import GroupBehaviourTab
@@ -320,11 +327,9 @@ class AnalysisWindow(QMainWindow):
         self._replay_zoom.setAccessibleName("Zoom")
         self._replay_zoom.setToolTip("Zoom the replay viewport. Drag the view to pan.")
         self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
-        self._group_chart_export_button = QPushButton("Export Chart")
+        self._group_chart_export_button = QPushButton("Export Chart and CSV")
         self._group_chart_export_button.clicked.connect(self._export_group_chart)
-        self._timeline = StructuralTimeline(self)
-        self._timeline_button = QPushButton("Timeline")
-        self._timeline_button.clicked.connect(self._open_timeline)
+        self._timeline = StructuralTimeline()
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -348,10 +353,7 @@ class AnalysisWindow(QMainWindow):
             self._replay,
             self._view_export_button,
             zoom_slider=self._replay_zoom,
-            group_behaviour_actions=(
-                self._group_chart_export_button,
-                self._timeline_button,
-            ),
+            group_behaviour_actions=(self._group_chart_export_button,),
             density_action=self._density_export_button,
             chart_actions=(
                 self._select_charts,
@@ -376,7 +378,6 @@ class AnalysisWindow(QMainWindow):
         tab = self._tabs.currentWidget()
         self._replay_controls.set_view_actions_visible(tab is self._replay_tab)
         self._group_chart_export_button.setVisible(tab is self._group_behaviour_tab)
-        self._timeline_button.setVisible(tab is self._group_behaviour_tab)
         self._density_export_button.setVisible(tab is self._density_tab)
         self._replay_controls.set_chart_actions_visible(tab is self._time_series_tab)
 
@@ -427,6 +428,7 @@ class AnalysisWindow(QMainWindow):
         tabs.addTab(self._groups_tab, "Groups")
         tabs.addTab(self._population_tab, "Population")
         tabs.addTab(self._group_behaviour_tab, "Group Behaviour")
+        tabs.addTab(self._timeline, "Event Timeline")
         tabs.addTab(self._summary_tab(), "Summary")
         tabs.addTab(self._settings, "Settings")
         tabs.addTab(self._metadata, "Metadata")
@@ -716,11 +718,20 @@ class AnalysisWindow(QMainWindow):
     def _export_replay_view(self) -> None:
         """Capture the visible replay frame and prompt for its PNG destination."""
         analysis, sample = self._analysis, self._replay.sample
-        if analysis is None or sample is None:
+        index = self._replay.index
+        if analysis is None or sample is None or index is None:
             return
 
+        theme = self._replay_view.palette()
+        palette = chart_export_palette(theme)
+        border, _ = chart_line_colours(theme)
+        palette.setColor(QPalette.ColorRole.Midlight, border)
+        caption = (
+            f"Time {format_value(self._replay.time)} s"
+            f" · Sample {index + 1:,} of {self._replay.count:,} · Step {sample.step:,}"
+        )
         self._choose_view_png(
-            self._replay_view.grab(),
+            self._replay_view.capture_frame(CHART_EXPORT_SIZE, palette, caption),
             analysis.source.with_name(f"{analysis.source.stem}-step-{sample.step}.png"),
             "Export View",
         )
@@ -738,28 +749,27 @@ class AnalysisWindow(QMainWindow):
         )
 
     def _export_group_chart(self) -> None:
-        """Capture the current sample's scatter plot and full geometry table."""
+        """Capture the current sample's scatter plot and group details."""
         analysis, sample = self._analysis, self._replay.sample
         if analysis is None or sample is None:
             return
 
         source = analysis.source
+        details = StringIO(newline="")
+        writer(details).writerows(self._group_behaviour_tab.group_details())
         self._choose_view_png(
             self._group_behaviour_tab.capture_chart(),
             source.with_name(f"{source.stem}-group-behaviour-step-{sample.step}.png"),
-            "Export Chart",
+            "Export Chart and CSV",
+            details.getvalue().encode("utf-8"),
         )
-
-    def _open_timeline(self) -> None:
-        """Show the structural events detected in the current recording."""
-        if self._analysis is not None:
-            self._timeline.open_for(self._analysis.structural_events)
 
     def _choose_view_png(
         self,
         image: QPixmap,
         suggested_path: Path,
         title: str,
+        csv_data: bytes | None = None,
     ) -> None:
         """
         Prompt for the destination of a captured analysis view.
@@ -767,6 +777,7 @@ class AnalysisWindow(QMainWindow):
         :param image: View captured at click time, before playback can advance.
         :param suggested_path: Initial save directory and PNG filename.
         :param title: Export dialog title.
+        :param csv_data: Optional contents for the companion CSV.
         """
         dialog = QFileDialog(self)
         # A Qt-owned picker stays in Analysis's modal window stack.
@@ -778,7 +789,7 @@ class AnalysisWindow(QMainWindow):
         dialog.setDefaultSuffix("png")
         dialog.selectFile(suggested_path.name)
         dialog.fileSelected.connect(
-            lambda filename: self._save_view_png(image, filename, title)
+            lambda filename: self._save_view_png(image, filename, title, csv_data)
         )
         dialog.finished.connect(dialog.deleteLater)
         dialog.finished.connect(self._restore_analysis_focus)
@@ -794,23 +805,61 @@ class AnalysisWindow(QMainWindow):
             self.raise_()
             self.activateWindow()
 
-    def _save_view_png(self, image: QPixmap, filename: str, title: str) -> None:
-        """
-        Write a captured view without leaving a partial image on failure.
+    def _save_view_png(
+        self, image: QPixmap, filename: str, title: str, csv_data: bytes | None = None
+    ) -> None:
+        """Write the captured view and stage any companion CSV before committing.
 
-        :param image: Rendered chart or replay viewport.
-        :param filename: Destination selected in the PNG save dialog.
-        :param title: Export action shown in the error dialog.
+        :param image: Rendered view at the captured sample.
+        :param filename: PNG path selected in the save dialog.
+        :param title: Export action shown in prompts and errors.
+        :param csv_data: Optional group readings captured with the image.
         """
+        mode = QIODevice.OpenModeFlag.WriteOnly
+        companion = None
+        if csv_data is not None:
+            csv_path = Path(filename).with_suffix(".csv")
+            if Path(filename).suffix.lower() != ".png":
+                QMessageBox.critical(
+                    self, title, "Choose a PNG filename for the chart."
+                )
+                return
+
+            if (
+                csv_path.exists()
+                and QMessageBox.question(
+                    self,
+                    title,
+                    f"Replace the existing CSV at {csv_path}?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                != QMessageBox.StandardButton.Yes
+            ):
+                return
+
+            companion = QSaveFile(str(csv_path))
+            if not companion.open(mode) or companion.write(csv_data) != len(csv_data):
+                QMessageBox.critical(
+                    self, title, f"Could not write the CSV to {csv_path}."
+                )
+                return
+
         destination = QSaveFile(filename)
-        if (
-            destination.open(QIODevice.OpenModeFlag.WriteOnly)
+        if not (
+            destination.open(mode)
             and image.save(destination, "PNG")
             and destination.commit()
         ):
+            QMessageBox.critical(self, title, f"Could not save the PNG to {filename}.")
             return
 
-        QMessageBox.critical(self, title, f"Could not save the PNG to {filename}.")
+        if companion is not None and not companion.commit():
+            QMessageBox.critical(
+                self,
+                title,
+                f"The PNG was saved. Could not save the CSV to {companion.fileName()}.",
+            )
 
     def _summary_tab(self) -> QWidget:
         """
@@ -1059,6 +1108,7 @@ class AnalysisWindow(QMainWindow):
                 reading = value if isinstance(value, str) else format_value(value)
                 self._summary.setItem(row, column, QTableWidgetItem(reading))
 
+        self._timeline.display(analysis.structural_events)
         self._density_tab.set_recording(analysis.recording)
         self._chart.display(analysis, self._chart_columns)
         if self._replay.recording is not analysis.recording:

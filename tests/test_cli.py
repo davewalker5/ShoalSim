@@ -76,6 +76,7 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
     image = QImage(str(density))
     assert image.width() >= 1000
     assert image.height() >= 400
+    assert image.pixelColor(0, 0) == QColor("white")
     assert image.pixelColor(
         image.width() // 4, image.height() // 2
     ) != image.pixelColor(0, 0)

@@ -1,5 +1,6 @@
 """Verify the behavioural space against controlled replay samples."""
 
+from csv import reader
 from dataclasses import replace
 from pathlib import Path
 from threading import Event
@@ -8,11 +9,10 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 from PySide6.QtCore import QRectF
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage, QPalette
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QTableView,
     QTableWidgetItem,
@@ -58,29 +58,18 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         window._display(result)
         tab = window._group_behaviour_tab
         assert window._tabs.tabText(window._tabs.indexOf(tab)) == "Group Behaviour"
-        assert not window._timeline_button.isVisible()
-        window._tabs.setCurrentWidget(tab)
         window.show()
         application.processEvents()
-        assert not tab.grab().isNull()
-        timeline_button = window._timeline_button
-        assert timeline_button.isVisible()
-        assert (
-            timeline_button.geometry().left()
-            > window._group_chart_export_button.geometry().right()
-        )
-        timeline_button.click()
         timeline = window._timeline
-        assert timeline.isVisible()
+        assert window._tabs.tabText(window._tabs.indexOf(timeline)) == "Event Timeline"
+        window._tabs.setCurrentWidget(timeline)
         model = timeline.findChild(QTableView).model()
         assert model.rowCount() == len(result.structural_events)
         assert model.index(0, 0).data() == "0 s"
         assert model.index(0, 1).data() == "0"
         assert "Group formation" in model.index(0, 2).data()
-        timeline.findChild(QDialogButtonBox).button(
-            QDialogButtonBox.StandardButton.Close
-        ).click()
-        assert not timeline.isVisible()
+        window._tabs.setCurrentWidget(tab)
+        assert not tab.grab().isNull()
 
         plot = tab._plot
         assert [group.component_id for group, _ in plot.groups] == [1, 2]
@@ -185,20 +174,37 @@ def test_group_chart_export_captures_sample_and_restores_focus(
         cancelled.reject()
         application.processEvents()
         assert not destination.exists()
+        assert not destination.with_suffix(".csv").exists()
         raise_window.assert_called_once_with()
         activate_window.assert_called_once_with()
 
+        palette = tab.palette()
+        palette.setColor(QPalette.ColorRole.Window, QColor("#303030"))
+        palette.setColor(QPalette.ColorRole.Base, QColor("#202020"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("white"))
+        tab.setPalette(palette)
         expected = tab.capture_chart().toImage()
+        expected_details = tab.group_details()
+        assert len(expected_details) == 2
+        assert tab._plot.grab().toImage().pixelColor(0, 0) == QColor("#202020")
+        assert expected.pixelColor(0, 0) == QColor("white")
+        assert tab.palette().base().color() == QColor("#202020")
         dialogs = set(window.findChildren(QFileDialog))
         export.click()
         (accepted,) = set(window.findChildren(QFileDialog)) - dialogs
         window._replay.seek(1)
         assert tab.capture_chart().toImage() != expected
+        assert len(tab.group_details()) == 1
         accepted.fileSelected.emit(str(destination))
         accepted.done(QDialog.DialogCode.Accepted)
 
         exported = QImage(str(destination), "PNG")
         assert not exported.isNull()
+        assert (exported.width(), exported.height()) == (1200, 600)
+        with destination.with_suffix(".csv").open(
+            encoding="utf-8", newline=""
+        ) as csv_file:
+            assert list(map(tuple, reader(csv_file))) == list(expected_details)
         assert exported.convertToFormat(expected.format()) == expected
         window._tabs.setCurrentWidget(window._replay_tab)
         assert not export.isVisible()
@@ -207,8 +213,8 @@ def test_group_chart_export_captures_sample_and_restores_focus(
         window.close()
 
 
-def test_group_chart_capture_includes_rows_below_scroll_area() -> None:
-    """Capture the last geometry row independently of the table's scroll position."""
+def test_group_details_include_rows_below_scroll_area() -> None:
+    """Capture every CSV row independently of the table's scroll position."""
     application = QApplication.instance() or QApplication([])
     tab = GroupBehaviourTab()
     tab.resize(640, 480)
@@ -226,19 +232,19 @@ def test_group_chart_capture_includes_rows_below_scroll_area() -> None:
         assert scroll.maximum() > 0
         assert horizontal.maximum() > 0
         assert scroll.value() == horizontal.value() == 0
-        first = tab.capture_chart()
-        assert first.deviceIndependentSize().height() > tab.height()
-        assert first.deviceIndependentSize().width() > tab.width()
+        chart = tab.capture_chart().toImage()
+        assert len(tab.group_details()) == 41
+        assert tab.group_details()[-1][-1] == "40"
 
-        # Editing an offscreen row must change the captured image.
         table.item(table.rowCount() - 1, table.columnCount() - 1).setText("Last group")
-        updated = tab.capture_chart().toImage()
-        assert updated != first.toImage()
+        details = tab.group_details()
+        assert details[-1][-1] == "Last group"
+        assert tab.capture_chart().toImage() == chart
         assert scroll.value() == horizontal.value() == 0
 
         scroll.setValue(scroll.maximum())
         horizontal.setValue(horizontal.maximum())
-        assert tab.capture_chart().toImage() == updated
+        assert tab.group_details() == details
         assert scroll.value() == scroll.maximum()
         assert horizontal.value() == horizontal.maximum()
     finally:

@@ -28,7 +28,7 @@ from shoalsim.model.state import FloatArray
 
 _TICK_COUNT = 5
 _LEGEND_HEIGHT = 32
-_EXPORT_SIZE = QSize(1200, 600)
+CHART_EXPORT_SIZE = QSize(1200, 600)
 _EXPORT_COLOURS = (
     (QPalette.ColorRole.Base, "#ffffff"),
     (QPalette.ColorRole.Text, "#000000"),
@@ -36,6 +36,27 @@ _EXPORT_COLOURS = (
     (QPalette.ColorRole.Highlight, "#308cc6"),
     (QPalette.ColorRole.Link, "#0000ff"),
 )
+
+
+def chart_export_palette(palette: QPalette) -> QPalette:
+    """Apply the standard light chart colours to a copy of the palette."""
+    result = QPalette(palette)
+    for role, colour in _EXPORT_COLOURS:
+        result.setColor(role, QColor(colour))
+    return result
+
+
+def chart_line_colours(palette: QPalette) -> tuple[QColor, QColor]:
+    """Blend grid and axis strokes from the plot background and label colours."""
+    background = palette.base().color().getRgb()[:3]
+    text = palette.text().color().getRgb()[:3]
+    grid = QColor(
+        *(round(base + 0.48 * (ink - base)) for base, ink in zip(background, text))
+    )
+    axis = QColor(
+        *(round(base + 0.72 * (ink - base)) for base, ink in zip(background, text))
+    )
+    return grid, axis
 
 
 class AnalysisChart(QWidget):
@@ -121,13 +142,11 @@ class AnalysisChart(QWidget):
             chart._time_range = self._time_range
             chart._replay_index = self._replay_index
 
-        palette = chart.palette()
-        for role, colour in _EXPORT_COLOURS:
-            palette.setColor(role, QColor(colour))
+        palette = chart_export_palette(chart.palette())
 
         chart.setPalette(palette)
-        chart.resize(_EXPORT_SIZE)
-        image = QPixmap(_EXPORT_SIZE)
+        chart.resize(CHART_EXPORT_SIZE)
+        image = QPixmap(CHART_EXPORT_SIZE)
         image.fill(palette.base().color())
         chart.render(image)
         return image
@@ -300,6 +319,7 @@ class AnalysisChart(QWidget):
         :param area: Plot rectangle in widget pixels.
         """
         palette = self.palette()
+        grid_colour, axis_colour = chart_line_colours(palette)
         centre = Qt.AlignmentFlag.AlignCenter
 
         # The time axis follows the visible interval, while the metric scale
@@ -308,7 +328,7 @@ class AnalysisChart(QWidget):
             fraction = tick / (_TICK_COUNT - 1)
             x = area.left() + area.width() * fraction
             y = area.bottom() - area.height() * fraction
-            painter.setPen(palette.midlight().color())
+            painter.setPen(grid_colour)
             painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
             painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             painter.setPen(palette.text().color())
@@ -324,6 +344,11 @@ class AnalysisChart(QWidget):
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                 f"{low + (high - low) * fraction:.6g}",
             )
+
+        painter.setPen(axis_colour)
+        painter.drawLine(area.topLeft(), area.bottomLeft())
+        painter.drawLine(area.bottomLeft(), area.bottomRight())
+        painter.setPen(palette.text().color())
 
         painter.drawText(
             QRectF(area.left(), area.bottom() + 28, area.width(), 22),

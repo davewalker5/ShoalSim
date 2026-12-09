@@ -1,11 +1,16 @@
 """Plot group behaviour in polarisation and rotational order space."""
 
-from dataclasses import astuple
-from math import ceil, isfinite, sqrt
+from math import isfinite, sqrt
 from typing import TypeGuard, override
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QPainter, QPaintEvent, QPen, QPixmap, QPolygonF
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
@@ -16,20 +21,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from shoalsim.analysis.group_dynamics import (
-    MOTION_HEADERS,
-    NEIGHBOUR_HEADERS,
-    DynamicsObservation,
-    dynamics_cells,
-)
-from shoalsim.analysis.group_measurement import (
-    GROUP_GEOMETRY_HEADERS,
-    GroupAnalysis,
-    GroupMeasurement,
-)
+from shoalsim.analysis.analysis_tables import GROUP_DETAIL_HEADERS, group_detail_rows
+from shoalsim.analysis.group_dynamics import DynamicsObservation
+from shoalsim.analysis.group_measurement import GroupAnalysis, GroupMeasurement
 from shoalsim.analysis.run_analysis import format_value
-from shoalsim.model.spatial import group_label
 from shoalsim.model.state import FloatArray
+from shoalsim.ui.analysis.analysis_chart import (
+    CHART_EXPORT_SIZE,
+    chart_export_palette,
+    chart_line_colours,
+)
 from shoalsim.ui.shared.viewport import group_colour
 
 _MAX_GROUP_RADIUS = 14.0
@@ -57,7 +58,8 @@ class GroupBehaviourTab(QWidget):
         layout = QVBoxLayout(self)
         self._plot = _BehaviourPlot()
         layout.addWidget(self._plot, 1)
-        layout.addWidget(QLabel("● Group (area proportional to fish count)"))
+        self._legend = QLabel("● Group (area proportional to fish count)")
+        layout.addWidget(self._legend)
         self._availability = QLabel()
         self._availability.setWordWrap(True)
         layout.addWidget(self._availability)
@@ -70,15 +72,8 @@ class GroupBehaviourTab(QWidget):
 
         :return: Empty table with the group identifier and geometry headings.
         """
-        headers = (
-            "Group",
-            *GROUP_GEOMETRY_HEADERS,
-            "Fish",
-            *MOTION_HEADERS,
-            *NEIGHBOUR_HEADERS,
-        )
-        table = QTableWidget(0, len(headers))
-        table.setHorizontalHeaderLabels(headers)
+        table = QTableWidget(0, len(GROUP_DETAIL_HEADERS))
+        table.setHorizontalHeaderLabels(GROUP_DETAIL_HEADERS)
         table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.ResizeToContents
         )
@@ -87,66 +82,33 @@ class GroupBehaviourTab(QWidget):
         return table
 
     def capture_chart(self) -> QPixmap:
-        """Capture the chart and the full group table at the selected sample.
+        """Render the current scatter plot on a fixed-size white canvas."""
+        palette = chart_export_palette(self._plot.palette())
+        plot = _BehaviourPlot()
+        plot.groups = self._plot.groups
+        plot.population = self._plot.population
+        plot.setFont(self._plot.font())
+        plot.setPalette(palette)
+        plot.resize(CHART_EXPORT_SIZE)
 
-        :return: Image with the table expanded to show every row and column.
-        """
-        image = self.grab()
+        image = QPixmap(CHART_EXPORT_SIZE)
+        image.fill(palette.base().color())
+        plot.render(image)
+        return image
+
+    def group_details(self) -> tuple[tuple[str, ...], ...]:
+        """Capture the table headings and all displayed readings as CSV rows."""
         table = self._geometry
-        if not (
-            table.verticalScrollBar().maximum() or table.horizontalScrollBar().maximum()
-        ):
-            return image
-
-        # Render a separate table at full height so capture does not move the
-        # live scrollbar or shrink the plot to make room for more rows.
-        expanded = self._geometry_table()
-        expanded.setFont(table.font())
-        expanded.setPalette(table.palette())
-        expanded.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        expanded.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        expanded.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-        for column in range(table.columnCount()):
-            expanded.setColumnWidth(column, table.columnWidth(column))
-
-        expanded.setRowCount(table.rowCount())
-        for row in range(table.rowCount()):
-            expanded.setRowHeight(row, table.rowHeight(row))
-            for column in range(table.columnCount()):
-                item = table.item(row, column)
-                if item is not None:
-                    expanded.setItem(row, column, item.clone())
-
-        expanded.ensurePolished()
-        height = (
-            expanded.horizontalHeader().sizeHint().height()
-            + sum(expanded.rowHeight(row) for row in range(expanded.rowCount()))
-            + 2 * expanded.frameWidth()
+        columns = range(table.columnCount())
+        headers = tuple(table.horizontalHeaderItem(column).text() for column in columns)
+        rows = tuple(
+            tuple(
+                item.text() if (item := table.item(row, column)) else ""
+                for column in columns
+            )
+            for row in range(table.rowCount())
         )
-        width = max(
-            table.width(),
-            expanded.horizontalHeader().length() + 2 * expanded.frameWidth(),
-        )
-        expanded.resize(width, height)
-        table_image = expanded.grab()
-
-        # Keep the original chart, legend and margins at their on-screen scale.
-        ratio = image.devicePixelRatio()
-        extra_height = height - table.height()
-        extra_width = width - table.width()
-        result = QPixmap(
-            image.width() + ceil(extra_width * ratio),
-            image.height() + ceil(extra_height * ratio),
-        )
-        result.setDevicePixelRatio(ratio)
-        result.fill(self.palette().window().color())
-        with QPainter(result) as painter:
-            painter.setClipRect(QRect(0, 0, self.width(), table.y()))
-            painter.drawPixmap(0, 0, image)
-            painter.setClipping(False)
-            painter.drawPixmap(table.pos(), table_image)
-
-        return result
+        return (headers, *rows)
 
     def display(
         self,
@@ -199,23 +161,14 @@ class GroupBehaviourTab(QWidget):
         :param dynamics: Motion and neighbour readings for the selected sample.
         """
         self._geometry.setRowCount(analysis.group_count)
-        for row, group in enumerate(analysis.groups):
-            label = QTableWidgetItem(group_label(group.display_id))
-            label.setBackground(group_colour(group.display_id))
-            self._geometry.setItem(row, 0, label)
-            geometry = (
-                astuple(group.geometry)
-                if group.geometry is not None
-                else (None,) * len(GROUP_GEOMETRY_HEADERS)
-            )
-            values = (
-                *geometry,
-                group.size,
-                *dynamics_cells(dynamics.groups[group.component_id]),
-            )
-            for column, value in enumerate(values, start=1):
+        for row, values in enumerate(group_detail_rows(analysis, dynamics)):
+            for column, value in enumerate(values):
                 text = value if isinstance(value, str) else format_value(value)
-                self._geometry.setItem(row, column, QTableWidgetItem(text))
+                item = QTableWidgetItem(text)
+                if column == 0:
+                    item.setBackground(group_colour(analysis.groups[row].display_id))
+
+                self._geometry.setItem(row, column, item)
 
         self._geometry.resizeColumnsToContents()
 
@@ -239,6 +192,7 @@ class _BehaviourPlot(QWidget):
         """
         area = QRectF(self.rect()).adjusted(66, 28, -28, -58)
         with QPainter(self) as painter:
+            painter.fillRect(self.rect(), self.palette().base())
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             self._draw_axes(painter, area)
             self._draw_markers(painter, area)
@@ -251,18 +205,24 @@ class _BehaviourPlot(QWidget):
         :param area: Plot bounds in widget pixels.
         """
         palette = self.palette()
+        grid_colour, axis_colour = chart_line_colours(palette)
         centre = Qt.AlignmentFlag.AlignCenter
         for tick in range(_TICK_COUNT):
             value = tick / (_TICK_COUNT - 1)
             x = area.left() + value * area.width()
             y = area.bottom() - value * area.height()
-            painter.setPen(palette.mid().color())
+            painter.setPen(grid_colour)
             painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
             painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             painter.setPen(palette.text().color())
             label = f"{value:g}"
             painter.drawText(QRectF(x - 25, area.bottom() + 5, 50, 22), centre, label)
             painter.drawText(QRectF(area.left() - 42, y - 11, 38, 22), centre, label)
+
+        painter.setPen(axis_colour)
+        painter.drawLine(area.topLeft(), area.bottomLeft())
+        painter.drawLine(area.bottomLeft(), area.bottomRight())
+        painter.setPen(palette.text().color())
 
         painter.drawText(
             QRectF(area.left(), area.bottom() + 29, area.width(), 22),
