@@ -273,6 +273,7 @@ def test_group_chart_export_captures_sample_and_restores_focus(
             encoding="utf-8", newline=""
         ) as csv_file:
             assert list(map(tuple, reader(csv_file))) == list(expected_details)
+
         assert exported.convertToFormat(expected.format()) == expected
         window._tabs.setCurrentWidget(window._replay_tab)
         assert not export.isVisible()

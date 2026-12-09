@@ -43,6 +43,7 @@ def chart_export_palette(palette: QPalette) -> QPalette:
     result = QPalette(palette)
     for role, colour in _EXPORT_COLOURS:
         result.setColor(role, QColor(colour))
+
     return result
 
 

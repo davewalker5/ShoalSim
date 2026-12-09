@@ -106,6 +106,7 @@ def test_desktop_workflow(
             assert card.value.palette().color(card.value.foregroundRole()) == QColor(
                 foreground
             )
+
         monitor.setPalette(original_palette)
         assert (
             monitor.parentWidget().height() - (monitor.y() + monitor.height()) == gutter
@@ -823,6 +824,7 @@ def test_analysis_replay_navigation(
             palette.setColor(QPalette.ColorRole.Window, background)
             window._replay_tab.setPalette(palette)
             assert replay_view.grab().toImage().pixelColor(0, 0) == background
+
         window._replay_tab.setPalette(original_palette)
 
         fitted_domain, fitted_scale = replay_view._domain_geometry()
