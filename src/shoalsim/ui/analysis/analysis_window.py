@@ -47,6 +47,7 @@ from shoalsim.analysis.analysis_tables import (
     settings_rows,
     summary_rows,
 )
+from shoalsim.analysis.chart_options import DEFAULT_CHART_COLUMNS
 from shoalsim.analysis.group_measurement import measure_groups
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.analysis.run_analysis import (
@@ -77,10 +78,7 @@ from shoalsim.persistence.analysis_preset import (
 )
 from shoalsim.persistence.recording import MAX_SNAPSHOTS, RunRecording
 from shoalsim.ui.analysis.analysis_chart import AnalysisChart
-from shoalsim.ui.analysis.chart_selection import (
-    DEFAULT_CHART_COLUMNS,
-    ChartSelectionDialog,
-)
+from shoalsim.ui.analysis.chart_selection import ChartSelectionDialog
 from shoalsim.ui.analysis.density_tab import DensityTab
 from shoalsim.ui.analysis.group_behaviour_tab import GroupBehaviourTab
 from shoalsim.ui.analysis.replay import ReplayController
@@ -215,9 +213,9 @@ class AnalysisWindow(QMainWindow):
 
         :param parent: Optional window owner.
         """
-        # Give recording analysis its own window so it can be used alongside
-        # the live simulation.
         super().__init__(parent, Qt.WindowType.Window)
+        # Application modality keeps the native title bar on macOS.
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.setWindowTitle("ShoalSim — Analysis")
         self.resize(1060, 675)
         self._analysis: RunAnalysis | None = None

@@ -7,8 +7,8 @@ from pathlib import Path
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.model.configuration import NUMERIC_CONTROLS
 from shoalsim.model.spatial import DEFAULT_GROUP_DISTANCE
-from shoalsim.persistence.write_atomic import write_atomically
 from shoalsim.persistence.recording import MAX_SNAPSHOTS
+from shoalsim.persistence.write_atomic import write_atomically
 
 MAX_DISTANCE = NUMERIC_CONTROLS["width"].maximum + NUMERIC_CONTROLS["height"].maximum
 DEFAULT_TRAJECTORY_DURATION = 2.0
