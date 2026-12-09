@@ -4,7 +4,7 @@ from dataclasses import astuple
 from math import ceil, isfinite, sqrt
 from typing import TypeGuard, override
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QPainter, QPaintEvent, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -16,6 +16,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from shoalsim.analysis.group_dynamics import (
+    MOTION_HEADERS,
+    NEIGHBOUR_HEADERS,
+    DynamicsObservation,
+    dynamics_cells,
+)
 from shoalsim.analysis.group_measurement import (
     GROUP_GEOMETRY_HEADERS,
     GroupAnalysis,
@@ -64,22 +70,32 @@ class GroupBehaviourTab(QWidget):
 
         :return: Empty table with the group identifier and geometry headings.
         """
-        headers = ("Group", *GROUP_GEOMETRY_HEADERS)
+        headers = (
+            "Group",
+            *GROUP_GEOMETRY_HEADERS,
+            "Fish",
+            *MOTION_HEADERS,
+            *NEIGHBOUR_HEADERS,
+        )
         table = QTableWidget(0, len(headers))
         table.setHorizontalHeaderLabels(headers)
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
         table.verticalHeader().hide()
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         return table
 
     def capture_chart(self) -> QPixmap:
-        """Capture the chart and all geometry rows at the selected sample.
+        """Capture the chart and the full group table at the selected sample.
 
-        :return: Image with the table expanded to show every row.
+        :return: Image with the table expanded to show every row and column.
         """
         image = self.grab()
         table = self._geometry
-        if not table.verticalScrollBar().maximum():
+        if not (
+            table.verticalScrollBar().maximum() or table.horizontalScrollBar().maximum()
+        ):
             return image
 
         # Render a separate table at full height so capture does not move the
@@ -88,11 +104,18 @@ class GroupBehaviourTab(QWidget):
         expanded.setFont(table.font())
         expanded.setPalette(table.palette())
         expanded.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        expanded.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        expanded.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        for column in range(table.columnCount()):
+            expanded.setColumnWidth(column, table.columnWidth(column))
+
         expanded.setRowCount(table.rowCount())
         for row in range(table.rowCount()):
             expanded.setRowHeight(row, table.rowHeight(row))
             for column in range(table.columnCount()):
-                expanded.setItem(row, column, table.item(row, column).clone())
+                item = table.item(row, column)
+                if item is not None:
+                    expanded.setItem(row, column, item.clone())
 
         expanded.ensurePolished()
         height = (
@@ -100,27 +123,43 @@ class GroupBehaviourTab(QWidget):
             + sum(expanded.rowHeight(row) for row in range(expanded.rowCount()))
             + 2 * expanded.frameWidth()
         )
-        expanded.resize(table.width(), height)
+        width = max(
+            table.width(),
+            expanded.horizontalHeader().length() + 2 * expanded.frameWidth(),
+        )
+        expanded.resize(width, height)
         table_image = expanded.grab()
 
         # Keep the original chart, legend and margins at their on-screen scale.
         ratio = image.devicePixelRatio()
         extra_height = height - table.height()
-        result = QPixmap(image.width(), image.height() + ceil(extra_height * ratio))
+        extra_width = width - table.width()
+        result = QPixmap(
+            image.width() + ceil(extra_width * ratio),
+            image.height() + ceil(extra_height * ratio),
+        )
         result.setDevicePixelRatio(ratio)
         result.fill(self.palette().window().color())
         with QPainter(result) as painter:
+            painter.setClipRect(QRect(0, 0, self.width(), table.y()))
             painter.drawPixmap(0, 0, image)
+            painter.setClipping(False)
             painter.drawPixmap(table.pos(), table_image)
 
         return result
 
-    def display(self, analysis: GroupAnalysis, population_values: FloatArray) -> None:
+    def display(
+        self,
+        analysis: GroupAnalysis,
+        population_values: FloatArray,
+        dynamics: DynamicsObservation,
+    ) -> None:
         """
         Plot the current sample using readings from the common measurement model.
 
         :param analysis: Group measurements and sizes.
         :param population_values: Whole-population readings in METRICS order.
+        :param dynamics: Motion and neighbour readings for the selected sample.
         """
         groups = []
         for group in analysis.groups:
@@ -148,28 +187,37 @@ class GroupBehaviourTab(QWidget):
             messages.append("Whole population has undefined readings")
 
         self._availability.setText("  ·  ".join(messages))
-        self._display_geometry(analysis)
+        self._display_group_readings(analysis, dynamics)
 
-    def _display_geometry(self, analysis: GroupAnalysis) -> None:
-        """List geometry for every group in the selected replay sample.
+    def _display_group_readings(
+        self, analysis: GroupAnalysis, dynamics: DynamicsObservation
+    ) -> None:
+        """List geometry, motion and neighbour readings for every group.
 
         :param analysis: Current sample measurements, including groups without
             defined behavioural plot coordinates.
+        :param dynamics: Motion and neighbour readings for the selected sample.
         """
         self._geometry.setRowCount(analysis.group_count)
         for row, group in enumerate(analysis.groups):
             label = QTableWidgetItem(group_label(group.display_id))
             label.setBackground(group_colour(group.display_id))
             self._geometry.setItem(row, 0, label)
-            values = (
+            geometry = (
                 astuple(group.geometry)
                 if group.geometry is not None
                 else (None,) * len(GROUP_GEOMETRY_HEADERS)
             )
+            values = (
+                *geometry,
+                group.size,
+                *dynamics_cells(dynamics.groups[group.component_id]),
+            )
             for column, value in enumerate(values, start=1):
-                self._geometry.setItem(
-                    row, column, QTableWidgetItem(format_value(value))
-                )
+                text = value if isinstance(value, str) else format_value(value)
+                self._geometry.setItem(row, column, QTableWidgetItem(text))
+
+        self._geometry.resizeColumnsToContents()
 
 
 class _BehaviourPlot(QWidget):

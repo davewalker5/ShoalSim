@@ -65,6 +65,8 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
             "1",
             "0",
         ]
+        assert tab._geometry.item(0, 6).text() == "Unavailable"
+        assert tab._geometry.item(0, 11).text() == "G2"
         assert np.allclose(plot.groups[0][1], (1, 0))
         assert np.allclose(plot.groups[1][1], (0, 1))
         assert np.allclose(plot.population, result.values[0, :2])
@@ -160,12 +162,12 @@ def test_group_chart_export_captures_sample_and_restores_focus(
         raise_window.assert_called_once_with()
         activate_window.assert_called_once_with()
 
-        expected = tab.grab().toImage()
+        expected = tab.capture_chart().toImage()
         dialogs = set(window.findChildren(QFileDialog))
         export.click()
         (accepted,) = set(window.findChildren(QFileDialog)) - dialogs
         window._replay.seek(1)
-        assert tab.grab().toImage() != expected
+        assert tab.capture_chart().toImage() != expected
         accepted.fileSelected.emit(str(destination))
         accepted.done(QDialog.DialogCode.Accepted)
 
@@ -194,19 +196,24 @@ def test_group_chart_capture_includes_rows_below_scroll_area() -> None:
     try:
         application.processEvents()
         scroll = table.verticalScrollBar()
+        horizontal = table.horizontalScrollBar()
         assert scroll.maximum() > 0
-        assert scroll.value() == 0
+        assert horizontal.maximum() > 0
+        assert scroll.value() == horizontal.value() == 0
         first = tab.capture_chart()
         assert first.deviceIndependentSize().height() > tab.height()
+        assert first.deviceIndependentSize().width() > tab.width()
 
         # Editing an offscreen row must change the captured image.
-        table.item(table.rowCount() - 1, 0).setText("Last group")
+        table.item(table.rowCount() - 1, table.columnCount() - 1).setText("Last group")
         updated = tab.capture_chart().toImage()
         assert updated != first.toImage()
-        assert scroll.value() == 0
+        assert scroll.value() == horizontal.value() == 0
 
         scroll.setValue(scroll.maximum())
+        horizontal.setValue(horizontal.maximum())
         assert tab.capture_chart().toImage() == updated
         assert scroll.value() == scroll.maximum()
+        assert horizontal.value() == horizontal.maximum()
     finally:
         tab.close()

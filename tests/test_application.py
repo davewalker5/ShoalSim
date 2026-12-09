@@ -492,7 +492,7 @@ def test_run_analysis_workspace(
             action.text()
             for action in analysis_toolbar.actions()
             if not action.isSeparator()
-        ] == ["Open Recording…", "Export", "Settings"]
+        ] == ["Open Recording", "Export Analysis", "Analysis Settings"]
         assert not analysis._export_action.isEnabled()
         tabs = analysis.findChild(QTabWidget)
         assert not tabs.isEnabled()
@@ -1378,7 +1378,13 @@ def test_export_dialog_applies_dataset_and_group_distance(
         window._export_action.trigger()
         assert window._export_options.isVisible()
         checkboxes = window._export_datasets
-        assert all(checkbox.isChecked() for checkbox in checkboxes.values())
+        assert {
+            dataset for dataset, checkbox in checkboxes.items() if checkbox.isChecked()
+        } == {
+            ExportDataset.WHOLE_POPULATION,
+            ExportDataset.GROUPS,
+            ExportDataset.GROUP_AGGREGATES,
+        }
         proceed = window._export_options_buttons.button(
             QDialogButtonBox.StandardButton.Ok
         )

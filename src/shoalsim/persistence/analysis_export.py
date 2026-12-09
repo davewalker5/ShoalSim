@@ -1,6 +1,6 @@
 """Export completed recording measurements and their provenance as a workbook."""
 
-from dataclasses import astuple
+from dataclasses import astuple, replace
 from enum import Flag, auto
 from math import isfinite
 from pathlib import Path
@@ -17,6 +17,17 @@ from shoalsim.analysis.analysis_tables import (
     settings_rows,
     summary_rows,
 )
+from shoalsim.analysis.group_dynamics import (
+    MINIMUM_HEADING_SPEED,
+    MOTION_HEADERS,
+    NEIGHBOUR_HEADERS,
+    RELATIONSHIP_HEADERS,
+    TRAVEL_DIRECTION_TOLERANCE,
+    GroupObservation,
+    dynamics_cells,
+    measure_dynamics,
+    relationship_cells,
+)
 from shoalsim.analysis.group_identity import GroupIdentityTracker
 from shoalsim.analysis.group_measurement import GROUP_GEOMETRY_HEADERS, measure_groups
 from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis
@@ -24,7 +35,7 @@ from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_g
 from shoalsim.version import application_version
 
 _MAX_SAMPLE_ROWS = 1_048_575  # Excel reserves one row for the column headings.
-_SCHEMA_VERSION = 4
+_SCHEMA_VERSION = 5
 _SAMPLE_INDEX = "Sample index"
 _SAMPLE_KEYS = (_SAMPLE_INDEX, *SAMPLE_HEADERS[:2])
 _WEIGHTED_METRICS = tuple(
@@ -38,6 +49,7 @@ class ExportDataset(Flag):
     WHOLE_POPULATION = auto()
     GROUPS = auto()
     GROUP_AGGREGATES = auto()
+    GROUP_RELATIONSHIPS = auto()
 
 
 DATASET_LABELS = (
@@ -47,6 +59,7 @@ DATASET_LABELS = (
         ExportDataset.GROUP_AGGREGATES,
         "Population structure and aggregate group measurements",
     ),
+    (ExportDataset.GROUP_RELATIONSHIPS, "Pairwise group relationships"),
 )
 
 
@@ -127,7 +140,11 @@ def _write_workbook(
         if ExportDataset.WHOLE_POPULATION in datasets:
             _write_population(workbook, heading, analysis)
 
-        if datasets & (ExportDataset.GROUPS | ExportDataset.GROUP_AGGREGATES):
+        if datasets & (
+            ExportDataset.GROUPS
+            | ExportDataset.GROUP_AGGREGATES
+            | ExportDataset.GROUP_RELATIONSHIPS
+        ):
             _write_group_datasets(workbook, heading, analysis, datasets, group_settings)
 
         settings = workbook.add_worksheet("Settings")
@@ -154,9 +171,16 @@ def _write_workbook(
             (
                 "Group identity scope",
                 "Recording and group distance"
-                if ExportDataset.GROUPS in datasets
+                if datasets & (ExportDataset.GROUPS | ExportDataset.GROUP_RELATIONSHIPS)
                 else "Unavailable",
             ),
+            (
+                "Group translation",
+                "Mean displacement of retained fish over one sample interval",
+            ),
+            ("Minimum group heading speed (BL/s)", MINIMUM_HEADING_SPEED),
+            ("Travel direction tolerance (deg)", TRAVEL_DIRECTION_TOLERANCE),
+            ("Nearest group criterion", "Minimum inter-group individual distance"),
             ("Fish index convention", "Zero-based recording order"),
             ("Predecessor overlap format", "Group ID: shared fish count"),
             (
@@ -262,6 +286,22 @@ def _write_group_datasets(
                 "Member fish indices",
                 "Predecessor overlaps",
                 *GROUP_GEOMETRY_HEADERS,
+                *MOTION_HEADERS,
+                *NEIGHBOUR_HEADERS,
+            ),
+        )
+
+    relationships = None
+    if ExportDataset.GROUP_RELATIONSHIPS in datasets:
+        relationships = _sample_sheet(
+            workbook,
+            heading,
+            "Group Relationships",
+            (
+                *_SAMPLE_KEYS,
+                "Source Group ID",
+                "Target Group ID",
+                *RELATIONSHIP_HEADERS,
             ),
         )
 
@@ -302,7 +342,8 @@ def _write_group_datasets(
         )
 
     config = analysis.recording.config
-    group_row = 1
+    group_row = relationship_row = 1
+    previous = None
     history = (
         analysis.group_history if analysis.group_settings == group_settings else ()
     )
@@ -312,16 +353,42 @@ def _write_group_datasets(
     ):
         keys = (index, sample.step, float(time))
         connectivity = identify_groups(sample, config, group_settings)
+        identity = None
+        if groups is not None or relationships is not None:
+            identity = history[index - 1] if history else tracker.observe(connectivity)
+            connectivity = replace(connectivity, persistent_ids=identity.ids)
+
         measured = measure_groups(
             sample, config, connectivity, analysis.encounter_distance
         )
+        dynamics = None
+        if identity is not None:
+            current = GroupObservation(sample, connectivity)
+            dynamics = measure_dynamics(measured, current, config, previous)
+            previous = current
+
+        if relationships is not None and dynamics is not None:
+            for source_id, neighbours in dynamics.relationships.items():
+                if relationship_row + len(neighbours) - 1 > _MAX_SAMPLE_ROWS:
+                    raise ValueError(
+                        "The Group Relationships dataset exceeds the XLSX row limit."
+                    )
+
+                for neighbour in neighbours:
+                    relationships.write_row(
+                        relationship_row,
+                        0,
+                        (*keys, group_label(source_id), *relationship_cells(neighbour)),
+                    )
+                    relationship_row += 1
+
         if groups is not None:
+            assert identity is not None and dynamics is not None
             if group_row + measured.group_count - 1 > _MAX_SAMPLE_ROWS:
                 raise ValueError(
                     "The Groups dataset exceeds the XLSX worksheet row limit."
                 )
 
-            identity = history[index - 1] if history else tracker.observe(connectivity)
             predecessor_labels: dict[int, list[str]] = {}
             for overlap in identity.overlaps:
                 label = group_label(overlap.predecessor_id)
@@ -348,6 +415,7 @@ def _write_group_datasets(
                         ", ".join(map(str, members)),
                         ", ".join(predecessor_labels.get(group_id, [])) or None,
                         *astuple(group.geometry),
+                        *dynamics_cells(dynamics.groups[group.component_id]),
                     ),
                 )
                 group_row += 1

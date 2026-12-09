@@ -218,6 +218,7 @@ def test_dataset_selections(run_analysis: RunAnalysis, tmp_path: Path) -> None:
     expected_sheets = {
         ExportDataset.WHOLE_POPULATION: ["Samples", "Summary"],
         ExportDataset.GROUPS: ["Groups"],
+        ExportDataset.GROUP_RELATIONSHIPS: ["Group Relationships"],
         ExportDataset.GROUP_AGGREGATES: ["Spatial Structure", "Population"],
     }
     with pytest.raises(ValueError, match="at least one"):
@@ -258,21 +259,29 @@ def test_group_export_matches_replay_measurements(
         destination,
         ExportDataset.WHOLE_POPULATION
         | ExportDataset.GROUPS
-        | ExportDataset.GROUP_AGGREGATES,
+        | ExportDataset.GROUP_AGGREGATES
+        | ExportDataset.GROUP_RELATIONSHIPS,
         settings,
     )
     workbook = load_workbook(destination, read_only=True)
     try:
         headings, *groups = workbook["Groups"].values
         assert headings[3] == "Persistent Group ID"
-        assert headings[-4:] == (
+        geometry = headings.index("Centre X (BL)")
+        assert headings[geometry : geometry + 4] == (
             "Centre X (BL)",
             "Centre Y (BL)",
             "X extent (BL)",
             "Y extent (BL)",
         )
-        assert groups[0][-4:] == pytest.approx((0, 1, 1, 0))
-        assert groups[1][-4:] == pytest.approx((20, 1, 0, 0))
+        assert groups[0][geometry : geometry + 4] == pytest.approx((0, 1, 1, 0))
+        assert groups[1][geometry : geometry + 4] == pytest.approx((20, 1, 0, 0))
+        pair_headings, *pairs = workbook["Group Relationships"].values
+        assert pair_headings[3:5] == ("Source Group ID", "Target Group ID")
+        assert pairs[0][3:5] == ("G1", "G2")
+        assert pairs[0][5] == pytest.approx(20)
+        assert pairs[0][6] == pytest.approx(19.5)
+        assert pairs[0][-1] is None
         assert [row[3] for row in groups] == ["G1", "G2", "G3", "G3", "G4", "G5"]
         _, *population = workbook["Samples"].values
         _, *structure = workbook["Spatial Structure"].values
@@ -325,7 +334,7 @@ def test_group_export_matches_replay_measurements(
         metadata = dict(workbook["Metadata"].values)
         assert metadata["Group distance (BL)"] == 1
         assert metadata["Group identity scope"] == "Recording and group distance"
-        assert metadata["Export schema version"] == 4
+        assert metadata["Export schema version"] == 5
         assert "Individual group measurements" in metadata["Exported datasets"]
     finally:
         workbook.close()

@@ -50,6 +50,7 @@ from shoalsim.analysis.analysis_tables import (
     summary_rows,
 )
 from shoalsim.analysis.chart_options import DEFAULT_CHART_COLUMNS
+from shoalsim.analysis.group_dynamics import GroupObservation, measure_dynamics
 from shoalsim.analysis.group_measurement import measure_groups
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.analysis.run_analysis import (
@@ -833,8 +834,8 @@ class AnalysisWindow(QMainWindow):
 
     def _choose_export_datasets(self) -> None:
         """Offer all analytical datasets when starting a workbook export."""
-        for checkbox in self._export_datasets.values():
-            checkbox.setChecked(True)
+        for dataset, checkbox in self._export_datasets.items():
+            checkbox.setChecked(dataset != ExportDataset.GROUP_RELATIONSHIPS)
 
         self._export_options.open()
 
@@ -1117,7 +1118,24 @@ class AnalysisWindow(QMainWindow):
             elif tab is self._population_tab:
                 self._population_tab.display(structure, analysis.values[index])
             else:
-                self._group_behaviour_tab.display(structure, analysis.values[index])
+                previous = None
+                if index > 0 and analysis.group_history:
+                    previous_sample = analysis.recording.samples[index - 1]
+                    previous_groups = identify_groups(previous_sample, config, settings)
+                    previous = GroupObservation(
+                        previous_sample,
+                        replace(
+                            previous_groups,
+                            persistent_ids=analysis.group_history[index - 1].ids,
+                        ),
+                    )
+
+                dynamics = measure_dynamics(
+                    structure, GroupObservation(sample, groups), config, previous
+                )
+                self._group_behaviour_tab.display(
+                    structure, analysis.values[index], dynamics
+                )
 
     def _display_metadata(self, analysis: RunAnalysis) -> None:
         """
