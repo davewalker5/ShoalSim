@@ -16,13 +16,14 @@ from shoalsim.analysis.analysis_tables import (
     settings_rows,
     summary_rows,
 )
+from shoalsim.analysis.group_identity import GroupIdentityTracker
 from shoalsim.analysis.group_measurement import measure_groups
 from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis
 from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_groups
 from shoalsim.version import application_version
 
 _MAX_SAMPLE_ROWS = 1_048_575  # Excel reserves one row for the column headings.
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 _SAMPLE_INDEX = "Sample index"
 _SAMPLE_KEYS = (_SAMPLE_INDEX, *SAMPLE_HEADERS[:2])
 _WEIGHTED_METRICS = tuple(
@@ -149,8 +150,14 @@ def _write_workbook(
                 ),
             ),
             ("Group distance (BL)", group_settings.group_distance),
-            ("Group identity scope", "Sample-local"),
-            ("Persistent group tracking", "Not supported"),
+            (
+                "Group identity scope",
+                "Recording and group distance"
+                if ExportDataset.GROUPS in datasets
+                else "Unavailable",
+            ),
+            ("Fish index convention", "Zero-based recording order"),
+            ("Predecessor overlap format", "Group ID: shared fish count"),
             (
                 "Singleton handling",
                 "Excluded from group-level and weighted group measurements",
@@ -246,7 +253,14 @@ def _write_group_datasets(
             workbook,
             heading,
             "Groups",
-            (*_SAMPLE_KEYS, "Sample-local Group ID", "Fish", *SAMPLE_HEADERS[2:]),
+            (
+                *_SAMPLE_KEYS,
+                "Persistent Group ID",
+                "Fish",
+                *SAMPLE_HEADERS[2:],
+                "Member fish indices",
+                "Predecessor overlaps",
+            ),
         )
 
     structure = aggregates = None
@@ -287,6 +301,10 @@ def _write_group_datasets(
 
     config = analysis.recording.config
     group_row = 1
+    history = (
+        analysis.group_history if analysis.group_settings == group_settings else ()
+    )
+    tracker = GroupIdentityTracker()
     for index, (sample, time) in enumerate(
         zip(analysis.recording.samples, analysis.times, strict=True), start=1
     ):
@@ -301,14 +319,32 @@ def _write_group_datasets(
                     "The Groups dataset exceeds the XLSX worksheet row limit."
                 )
 
+            identity = history[index - 1] if history else tracker.observe(connectivity)
+            predecessor_labels: dict[int, list[str]] = {}
+            for overlap in identity.overlaps:
+                label = group_label(overlap.predecessor_id)
+                predecessor_labels.setdefault(overlap.successor_id, []).append(
+                    f"{label}: {overlap.shared_fish}"
+                )
+
             for group in measured.groups:
+                group_id = identity.ids[group.component_id]
+                assert group_id is not None
+                members = connectivity.components[group.component_id]
                 values = tuple(
                     getattr(group.behaviour, metric.field) for metric in METRICS
                 )
                 groups.write_row(
                     group_row,
                     0,
-                    (*keys, group_label(group.component_id), group.size, *values),
+                    (
+                        *keys,
+                        group_label(group_id),
+                        group.size,
+                        *values,
+                        ", ".join(map(str, members)),
+                        ", ".join(predecessor_labels.get(group_id, [])) or None,
+                    ),
                 )
                 group_row += 1
 

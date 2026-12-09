@@ -8,6 +8,7 @@ from threading import Event
 
 import numpy as np
 
+from shoalsim.analysis.group_identity import GroupIdentity, GroupIdentityTracker
 from shoalsim.analysis.group_measurement import (
     GroupAnalysis,
     WeightedMeans,
@@ -97,6 +98,7 @@ class RunAnalysis:
     metric_version: int = METRIC_VERSION
     group_settings: SpatialGroupSettings | None = None
     group_values: FloatArray | None = None
+    group_history: tuple[GroupIdentity, ...] = ()
 
 
 def _group_readings(analysis: GroupAnalysis) -> list[float | int | None]:
@@ -177,6 +179,8 @@ def analyse(
         if group_settings is not None
         else None
     )
+    tracker = GroupIdentityTracker()
+    group_history = []
     last_percent = -1
     for index, sample in enumerate(recording.samples):
         if cancelled.is_set():
@@ -189,6 +193,7 @@ def analyse(
         values[index] = [getattr(measurement, metric.field) for metric in METRICS]
         if group_values is not None and group_settings is not None:
             groups = identify_groups(sample, recording.config, group_settings)
+            group_history.append(tracker.observe(groups))
             measured = measure_groups(
                 sample, recording.config, groups, encounter_distance
             )
@@ -219,6 +224,7 @@ def analyse(
         summaries,
         group_settings=group_settings,
         group_values=group_values,
+        group_history=tuple(group_history),
     )
 
 

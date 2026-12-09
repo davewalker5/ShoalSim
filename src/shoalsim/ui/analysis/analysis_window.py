@@ -1,6 +1,7 @@
 """Independent desktop workspace for analysing one saved simulation run."""
 
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from queue import SimpleQueue
 from threading import Event
@@ -139,6 +140,7 @@ class _SampleTable(QAbstractTableModel):
         """
         self.beginResetModel()
         self._analysis = analysis
+        self._spatial_groups = None
         self.endResetModel()
 
     @override
@@ -1022,6 +1024,7 @@ class AnalysisWindow(QMainWindow):
         :param analysis: Successful recording analysis.
         """
         self._analysis = analysis
+        self._spatial_groups = None
         self._display_metadata(analysis)
         self._display_settings(analysis.recording.config)
         self._samples.display(analysis)
@@ -1068,7 +1071,7 @@ class AnalysisWindow(QMainWindow):
             return
 
         config = analysis.recording.config
-        settings = SpatialGroupSettings(self._group_distance.value())
+        settings = analysis.group_settings or SpatialGroupSettings()
         groups = self._spatial_groups
         if (
             groups is None
@@ -1076,6 +1079,11 @@ class AnalysisWindow(QMainWindow):
             or settings != groups.settings
         ):
             groups = identify_groups(sample, config, settings)
+            if analysis.group_history:
+                groups = replace(
+                    groups, persistent_ids=analysis.group_history[index].ids
+                )
+
             self._group_sample = sample
             self._spatial_groups = groups
 

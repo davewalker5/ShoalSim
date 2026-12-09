@@ -1,4 +1,4 @@
-"""Plot sample-local group behaviour in polarisation and rotational order space."""
+"""Plot group behaviour in polarisation and rotational order space."""
 
 from math import isfinite, sqrt
 from typing import TypeGuard, override
@@ -45,7 +45,7 @@ class GroupBehaviourTab(QWidget):
         """
         Plot the current sample using readings from the common measurement model.
 
-        :param analysis: Sample-local group measurements and sizes.
+        :param analysis: Group measurements and sizes.
         :param population_values: Whole-population readings in METRICS order.
         """
         groups = []
@@ -147,7 +147,7 @@ class _BehaviourPlot(QWidget):
                 # Circle area scales with member count relative to the largest
                 # plotted group in this sample.
                 radius = _MAX_GROUP_RADIUS * sqrt(group.size / largest)
-                painter.setBrush(group_colour(group.component_id))
+                painter.setBrush(group_colour(group.display_id))
                 painter.drawEllipse(self._position(area, point), radius, radius)
 
         if self.population is not None:

@@ -35,7 +35,7 @@ def group_colour(component_id: int) -> QColor:
     """
     Give the group an outline and label colour shared with the analysis table.
 
-    :param component_id: Zero-based, sample-local component ID.
+    :param component_id: Zero-based group identifier.
     :return: Bright colour distinguishable against the replay domain.
     """
     return QColor.fromHsv((component_id * GROUP_HUE_STEP) % 360, 135, 255)
@@ -366,7 +366,13 @@ class Viewport(QWidget):
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for component_id, outline in self._group_outlines.items():
-            painter.setPen(QPen(group_colour(component_id), 1.5, Qt.PenStyle.DotLine))
+            painter.setPen(
+                QPen(
+                    group_colour(groups.display_id(component_id)),
+                    1.5,
+                    Qt.PenStyle.DotLine,
+                )
+            )
             painter.drawPath(outline)
 
     def _draw_neighbour_connections(
@@ -409,7 +415,7 @@ class Viewport(QWidget):
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for component_id, path in paths.items():
-            colour = group_colour(component_id)
+            colour = group_colour(groups.display_id(component_id))
             colour.setAlpha(165)
             painter.setPen(QPen(colour, 1.0))
             painter.drawPath(path)
@@ -466,7 +472,7 @@ class Viewport(QWidget):
             if len(members) < 2:
                 continue
 
-            label = group_label(component_id)
+            label = group_label(groups.display_id(component_id))
             x, y = self._snapshot.positions[members[0]]
             left = domain.left() + x * scale + GROUP_OUTLINE_PADDING
             baseline = domain.bottom() - y * scale - GROUP_OUTLINE_PADDING
@@ -479,7 +485,7 @@ class Viewport(QWidget):
                 font.height(),
             )
             painter.fillRect(background, DOMAIN)
-            painter.setPen(group_colour(component_id))
+            painter.setPen(group_colour(groups.display_id(component_id)))
             painter.drawText(QPointF(left, baseline), label)
 
     def _draw_group_centres(
@@ -507,7 +513,7 @@ class Viewport(QWidget):
             origin = QPointF(domain.left() + x * scale, domain.bottom() - y * scale)
             dx, dy = heading_vectors(self._snapshot.headings[indices]).mean(axis=0)
             polarisation = min(1.0, float(np.hypot(dx, dy)))
-            colour = group_colour(component_id)
+            colour = group_colour(groups.display_id(component_id))
             painter.setPen(QPen(colour, 1.5))
             painter.setBrush(DOMAIN)
             for shift_x, shift_y in shifts:

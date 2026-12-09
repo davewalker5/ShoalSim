@@ -71,8 +71,8 @@ class GroupsTab(QWidget):
         )
         self._groups.setRowCount(len(analysis.groups))
         for row, group in enumerate(analysis.groups):
-            label = QTableWidgetItem(group_label(group.component_id))
-            label.setBackground(group_colour(group.component_id))
+            label = QTableWidgetItem(group_label(group.display_id))
+            label.setBackground(group_colour(group.display_id))
             label.setForeground(Qt.GlobalColor.black)
             self._groups.setItem(row, 0, label)
             self._groups.setItem(row, 1, QTableWidgetItem(str(group.size)))

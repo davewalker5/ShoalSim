@@ -14,9 +14,9 @@ DEFAULT_GROUP_DISTANCE = 5.0
 
 def group_label(component_id: int) -> str:
     """
-    Format the sample-local component ID for display.
+    Format a zero-based group identifier for display.
 
-    :param component_id: Zero-based component ID, including singleton slots.
+    :param component_id: Zero-based persistent ID or snapshot-local component ID.
     :return: One-based group label.
     """
     return f"G{component_id + 1}"
@@ -53,6 +53,21 @@ class SpatialGroups:
     membership: tuple[int, ...]
     components: tuple[tuple[int, ...], ...]
     connections: tuple[tuple[int, int], ...]
+
+    persistent_ids: tuple[int | None, ...] = ()
+
+    def display_id(self, component_id: int) -> int:
+        """Resolve a multi-fish component's identifier for presentation.
+
+        :param component_id: Snapshot-local component index.
+        :return: Persistent identifier when assigned, otherwise the component ID.
+        """
+        if self.persistent_ids:
+            group_id = self.persistent_ids[component_id]
+            if group_id is not None:
+                return group_id
+
+        return component_id
 
     @property
     def component_sizes(self) -> tuple[int, ...]:

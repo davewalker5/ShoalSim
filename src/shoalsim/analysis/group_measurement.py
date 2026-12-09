@@ -17,11 +17,17 @@ from shoalsim.model.state import Snapshot
 
 @dataclass(frozen=True)
 class GroupMeasurement:
-    """Measurements for one multi-fish component, using its sample-local ID."""
+    """Measurements and identifiers for one multi-fish component."""
 
     component_id: int
     size: int
     behaviour: Measurements
+    persistent_id: int | None = None
+
+    @property
+    def display_id(self) -> int:
+        """Return the identifier used for labels and colours."""
+        return self.component_id if self.persistent_id is None else self.persistent_id
 
 
 @dataclass(frozen=True)
@@ -167,7 +173,14 @@ def measure_groups(
             speeds=snapshot.speeds[indices] if snapshot.speeds is not None else None,
         )
         behaviour = measure(subset, config, encounter_distance)
-        measurements.append(GroupMeasurement(component_id, len(members), behaviour))
+        persistent_id = (
+            spatial_groups.persistent_ids[component_id]
+            if spatial_groups.persistent_ids
+            else None
+        )
+        measurements.append(
+            GroupMeasurement(component_id, len(members), behaviour, persistent_id)
+        )
 
     groups = tuple(measurements)
     sizes = tuple(group.size for group in groups)
