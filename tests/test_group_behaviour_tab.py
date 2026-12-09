@@ -79,9 +79,9 @@ def test_group_behaviour_follows_replay_and_connectivity(
             model.headerData(column, Qt.Orientation.Horizontal)
             for column in range(model.columnCount())
         )
-        assert headings == ("Time (s)", "Step", "Event description")
+        assert headings == ("Time (s)", "Step", "Event Type", "Event description")
         assert model.rowCount() == len(result.structural_events)
-        assert "Group formation" in model.index(0, 2).data()
+        assert model.index(0, 2).data() == "Group formation"
         window._replay.seek(1)
         window._open_settings()
         buttons = window._settings_dialog.findChild(QDialogButtonBox)
@@ -117,10 +117,10 @@ def test_group_behaviour_follows_replay_and_connectivity(
         (onset,) = [
             row
             for row, cells in enumerate(rows)
-            if "Rotational Order Established · G2" in cells[2]
+            if cells[2] == "Rotational Order Established"
         ]
         assert rows[onset][:2] == ("0", "0")
-        assert "Confirmed at 0 s" in rows[onset][2]
+        assert rows[onset][3].startswith("G2 · Confirmed at 0 s")
         destination = tmp_path / "event-timeline.xlsx"
         export_analysis(window._analysis, destination, ExportDataset.EVENT_TIMELINE)
         workbook = load_workbook(destination, read_only=True)
@@ -128,8 +128,8 @@ def test_group_behaviour_follows_replay_and_connectivity(
             exported_headings, *exported_rows = workbook["Event Timeline"].values
             assert exported_headings == headings
             assert exported_rows == [
-                (float(time), int(step), description)
-                for time, step, description in rows
+                (float(time), int(step), kind, description)
+                for time, step, kind, description in rows
             ]
         finally:
             workbook.close()

@@ -1430,6 +1430,7 @@ def test_export_dialog_applies_dataset_and_group_distance(
             ExportDataset.WHOLE_POPULATION,
             ExportDataset.GROUPS,
             ExportDataset.GROUP_AGGREGATES,
+            ExportDataset.GROUP_RELATIONSHIPS,
             ExportDataset.EVENT_TIMELINE,
         }
         proceed = window._export_options_buttons.button(

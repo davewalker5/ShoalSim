@@ -38,7 +38,7 @@ from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_g
 from shoalsim.version import application_version
 
 _MAX_SAMPLE_ROWS = 1_048_575  # Excel reserves one row for the column headings.
-_SCHEMA_VERSION = 7
+_SCHEMA_VERSION = 8
 _SAMPLE_INDEX = "Sample index"
 _SAMPLE_KEYS = (_SAMPLE_INDEX, *SAMPLE_HEADERS[:2])
 _WEIGHTED_METRICS = tuple(
@@ -294,7 +294,8 @@ def _write_event_timeline(
         )
 
     sheet = _sample_sheet(workbook, heading, "Event Timeline", EVENT_HEADERS)
-    sheet.set_column(2, 2, 100)
+    sheet.set_column(2, 2, 32)
+    sheet.set_column(3, 3, 100)
     for row, event in enumerate(event_rows(analysis), start=1):
         if row > _MAX_SAMPLE_ROWS:
             raise ValueError("The Event Timeline exceeds the XLSX worksheet row limit.")

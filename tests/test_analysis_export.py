@@ -335,7 +335,7 @@ def test_group_export_matches_replay_measurements(
         metadata = dict(workbook["Metadata"].values)
         assert metadata["Group distance (BL)"] == 1
         assert metadata["Group identity scope"] == "Recording and group distance"
-        assert metadata["Export schema version"] == 7
+        assert metadata["Export schema version"] == 8
         assert "Individual group measurements" in metadata["Exported datasets"]
     finally:
         workbook.close()
@@ -396,6 +396,7 @@ def test_event_timeline_matches_analysis_at_applied_group_distance(
             assert headings == (
                 "Time (s)",
                 "Step",
+                "Event Type",
                 "Event description",
             )
             assert [row[0] for row in rows] == pytest.approx(
@@ -404,8 +405,9 @@ def test_event_timeline_matches_analysis_at_applied_group_distance(
             assert [row[1] for row in rows] == [
                 event.step for event in analysed.structural_events
             ]
-            assert "Group formation (initial sample)" in rows[0][2]
-            assert "Unverified" in rows[-1][2]
+            assert rows[0][2] == "Group formation"
+            assert rows[0][3].startswith("Initial sample")
+            assert "Unverified" in rows[-1][3]
             exports.append(rows)
         finally:
             workbook.close()

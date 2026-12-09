@@ -184,5 +184,3 @@ The final experiment summary should answer four questions:
 2. How consistently do those behaviours emerge across the five seeds?
 3. Are they persistent, transient or recurrent?
 4. What range of metric values and qualitative behaviours should subsequent experiments use as their reference?
-
-The experiment is successful if it establishes a useful, reproducible reference and documents its limitations, regardless of whether all five runs exhibit milling.

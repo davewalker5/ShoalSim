@@ -156,25 +156,26 @@ def metadata_rows(analysis: RunAnalysis) -> tuple[tuple[str, str], ...]:
     )
 
 
-EVENT_HEADERS = ("Time (s)", "Step", "Event description")
-EventRow = tuple[float, int, str]
+EVENT_HEADERS = ("Time (s)", "Step", "Event Type", "Event description")
+EventRow = tuple[float, int, str, str]
 
 
 def event_rows(analysis: RunAnalysis) -> tuple[EventRow, ...]:
     """Combine structural and rotational transitions in simulation step order.
 
     :param analysis: Recording analysis with completed event detection.
-    :return: Numeric onset time, step and description for each event.
+    :return: Numeric onset time, step, event type and description for each event.
     """
     rows = [
-        (event.timestamp, event.step, event_description(event))
+        (event.timestamp, event.step, str(event.kind), event_description(event))
         for event in analysis.structural_events
     ]
     rows.extend(
         (
             event.timestamp,
             event.onset_step,
-            f"{event.kind} · {group_label(event.group_id)}"
+            str(event.kind),
+            f"{group_label(event.group_id)}"
             f" · Confirmed at {format_value(event.confirmation_time)} s"
             f" (step {event.confirmation_step:,})",
         )
@@ -198,14 +199,12 @@ def event_description(event: StructuralEvent) -> str:
     elif event.kind is StructuralEventType.ARRIVAL:
         transition = f"Ungrouped → {after}"
 
-    kind = (
-        f"{event.kind} (initial sample)" if event.previous_step is None else event.kind
-    )
+    initial = "Initial sample · " if event.previous_step is None else ""
     persisted = ""
     if event.persistent_fish_indices:
         persisted = f", {len(event.persistent_fish_indices)} persisted"
 
     return (
-        f"{kind} · {transition} · {len(event.fish_indices)} fish"
+        f"{initial}{transition} · {len(event.fish_indices)} fish"
         f"{persisted} · {event.status}"
     )
