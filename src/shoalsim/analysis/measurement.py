@@ -60,6 +60,29 @@ def _periodic_centre(coordinates: FloatArray) -> float | None:
     return float(means[best] % 1.0)
 
 
+def group_centre_coordinates(
+    positions: FloatArray, periodic_size: FloatArray | None
+) -> tuple[float | None, float | None]:
+    """Find the least-squares centre independently along each Cartesian axis.
+
+    :param positions: Non-empty group positions in BL.
+    :param periodic_size: Arena dimensions in BL, or None for enclosed boundaries.
+    :return: X and Y coordinates in BL, with None on any ambiguous axis.
+    """
+    if periodic_size is None:
+        x, y = positions.mean(axis=0)
+        return float(x), float(y)
+
+    # Squared distance is the sum of the squared offsets on the two axes.
+    fractions = positions / periodic_size
+    centre_x = _periodic_centre(fractions[:, 0])
+    centre_y = _periodic_centre(fractions[:, 1])
+    return (
+        centre_x * float(periodic_size[0]) if centre_x is not None else None,
+        centre_y * float(periodic_size[1]) if centre_y is not None else None,
+    )
+
+
 def group_centre(
     positions: FloatArray, periodic_size: FloatArray | None
 ) -> FloatArray | None:
@@ -70,17 +93,11 @@ def group_centre(
     :param periodic_size: Arena extents in BL, or None for enclosed boundaries.
     :return: Cartesian centre in BL, or None if the periodic centre is ambiguous.
     """
-    if periodic_size is None:
-        return positions.mean(axis=0)
-
-    # Squared distance is the sum of the squared offsets on the two axes.
-    fractions = positions / periodic_size
-    centre_x = _periodic_centre(fractions[:, 0])
-    centre_y = _periodic_centre(fractions[:, 1])
+    centre_x, centre_y = group_centre_coordinates(positions, periodic_size)
     if centre_x is None or centre_y is None:
         return None
 
-    return np.array([centre_x, centre_y]) * periodic_size
+    return np.array([centre_x, centre_y])
 
 
 def heading_vectors(headings: FloatArray) -> FloatArray:

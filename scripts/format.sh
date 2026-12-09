@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-set -e
 
 if (( $# != 1 )); then
     scriptname=$(basename -- "$0")

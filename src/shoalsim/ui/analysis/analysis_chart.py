@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPaintEvent,
+    QPalette,
     QPen,
     QPixmap,
     QWheelEvent,
@@ -27,6 +28,36 @@ from shoalsim.model.state import FloatArray
 
 _TICK_COUNT = 5
 _LEGEND_HEIGHT = 32
+CHART_EXPORT_SIZE = QSize(1200, 600)
+_EXPORT_COLOURS = (
+    (QPalette.ColorRole.Base, "#ffffff"),
+    (QPalette.ColorRole.Text, "#000000"),
+    (QPalette.ColorRole.Midlight, "#dedede"),
+    (QPalette.ColorRole.Highlight, "#308cc6"),
+    (QPalette.ColorRole.Link, "#0000ff"),
+)
+
+
+def chart_export_palette(palette: QPalette) -> QPalette:
+    """Apply the standard light chart colours to a copy of the palette."""
+    result = QPalette(palette)
+    for role, colour in _EXPORT_COLOURS:
+        result.setColor(role, QColor(colour))
+
+    return result
+
+
+def chart_line_colours(palette: QPalette) -> tuple[QColor, QColor]:
+    """Blend grid and axis strokes from the plot background and label colours."""
+    background = palette.base().color().getRgb()[:3]
+    text = palette.text().color().getRgb()[:3]
+    grid = QColor(
+        *(round(base + 0.48 * (ink - base)) for base, ink in zip(background, text))
+    )
+    axis = QColor(
+        *(round(base + 0.72 * (ink - base)) for base, ink in zip(background, text))
+    )
+    return grid, axis
 
 
 class AnalysisChart(QWidget):
@@ -98,6 +129,28 @@ class AnalysisChart(QWidget):
 
         self._plot = None
         self.update()
+
+    def capture_chart(self) -> QPixmap:
+        """Render the current view as a fixed-size PNG source for both exports.
+
+        :return: White 1200 × 600 pixel chart with the current range and marker.
+        """
+        # Lay out the export on a separate chart so neither the live theme
+        # nor the on-screen dimensions determine the PNG's appearance.
+        chart = AnalysisChart()
+        if self._analysis is not None:
+            chart.display(self._analysis, self._columns)
+            chart._time_range = self._time_range
+            chart._replay_index = self._replay_index
+
+        palette = chart_export_palette(chart.palette())
+
+        chart.setPalette(palette)
+        chart.resize(CHART_EXPORT_SIZE)
+        image = QPixmap(CHART_EXPORT_SIZE)
+        image.fill(palette.base().color())
+        chart.render(image)
+        return image
 
     def set_replay_position(self, index: int | None) -> None:
         """
@@ -267,6 +320,7 @@ class AnalysisChart(QWidget):
         :param area: Plot rectangle in widget pixels.
         """
         palette = self.palette()
+        grid_colour, axis_colour = chart_line_colours(palette)
         centre = Qt.AlignmentFlag.AlignCenter
 
         # The time axis follows the visible interval, while the metric scale
@@ -275,7 +329,7 @@ class AnalysisChart(QWidget):
             fraction = tick / (_TICK_COUNT - 1)
             x = area.left() + area.width() * fraction
             y = area.bottom() - area.height() * fraction
-            painter.setPen(palette.midlight().color())
+            painter.setPen(grid_colour)
             painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
             painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             painter.setPen(palette.text().color())
@@ -291,6 +345,11 @@ class AnalysisChart(QWidget):
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                 f"{low + (high - low) * fraction:.6g}",
             )
+
+        painter.setPen(axis_colour)
+        painter.drawLine(area.topLeft(), area.bottomLeft())
+        painter.drawLine(area.bottomLeft(), area.bottomRight())
+        painter.setPen(palette.text().color())
 
         painter.drawText(
             QRectF(area.left(), area.bottom() + 28, area.width(), 22),

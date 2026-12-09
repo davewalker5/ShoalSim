@@ -131,6 +131,7 @@ def test_stage_one_recording_loads_with_escape_speed_disabled(tmp_path: Path) ->
     for name in tuple(parameters):
         if name.startswith(("escape_", "social_")):
             del parameters[name]
+
     assert Configuration.from_json(json.dumps(data["configuration"])) == config
 
     path = tmp_path / "stage-one.json"

@@ -8,12 +8,21 @@ from threading import Event
 
 import numpy as np
 
+from shoalsim.analysis.group_identity import GroupIdentity, GroupIdentityTracker
 from shoalsim.analysis.group_measurement import (
     GroupAnalysis,
     WeightedMeans,
     measure_groups,
 )
 from shoalsim.analysis.measurement import METRIC_VERSION, measure
+from shoalsim.analysis.rotational_events import (
+    GroupRotation,
+    RotationalDetection,
+    RotationalSettings,
+    RotationSample,
+    detect_rotational_order,
+)
+from shoalsim.analysis.structural_events import StructuralEvent, StructuralEventDetector
 from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.model.state import FloatArray
 from shoalsim.persistence.recording import RunRecording
@@ -97,6 +106,10 @@ class RunAnalysis:
     metric_version: int = METRIC_VERSION
     group_settings: SpatialGroupSettings | None = None
     group_values: FloatArray | None = None
+    group_history: tuple[GroupIdentity, ...] = ()
+    structural_events: tuple[StructuralEvent, ...] = ()
+    rotation_samples: tuple[RotationSample, ...] = ()
+    rotation: RotationalDetection = RotationalDetection()
 
 
 def _group_readings(analysis: GroupAnalysis) -> list[float | int | None]:
@@ -148,6 +161,7 @@ def analyse(
     progress: Callable[[int], None],
     *,
     group_settings: SpatialGroupSettings | None = None,
+    rotation_settings: RotationalSettings = RotationalSettings(),
 ) -> RunAnalysis:
     """
     Measure all recorded samples with their original simulation configuration.
@@ -158,6 +172,7 @@ def analyse(
     :param cancelled: Cancellation request checked between snapshots.
     :param progress: Callback receiving percentage completion.
     :param group_settings: Connectivity settings, or None for population metrics only.
+    :param rotation_settings: Criteria for detecting ordered rotational behaviour.
     :return: Recorded times, measurements and summaries.
     :raises CancelledError: Cancellation was requested.
     :raises OSError: The recording could not be read.
@@ -177,6 +192,11 @@ def analyse(
         if group_settings is not None
         else None
     )
+    tracker = GroupIdentityTracker()
+    group_history = []
+    rotation_samples = []
+    detector = StructuralEventDetector(recording.config.time_step)
+    structural_events = []
     last_percent = -1
     for index, sample in enumerate(recording.samples):
         if cancelled.is_set():
@@ -189,10 +209,24 @@ def analyse(
         values[index] = [getattr(measurement, metric.field) for metric in METRICS]
         if group_values is not None and group_settings is not None:
             groups = identify_groups(sample, recording.config, group_settings)
+            identity = tracker.observe(groups)
+            group_history.append(identity)
+            structural_events.extend(detector.observe(groups, identity))
             measured = measure_groups(
                 sample, recording.config, groups, encounter_distance
             )
             group_values[index] = _group_readings(measured)
+            readings = []
+            for group in measured.groups:
+                group_id = identity.ids[group.component_id]
+                if group_id is not None:
+                    readings.append(
+                        GroupRotation(group_id, group.behaviour.rotational_order)
+                    )
+
+            rotation_samples.append(
+                RotationSample(sample.step, float(times[index]), tuple(readings))
+            )
 
         percent = (index + 1) * 100 // count
         if percent != last_percent:
@@ -210,6 +244,12 @@ def analyse(
     if group_values is not None:
         group_values.setflags(write=False)
 
+    events = (*structural_events, *detector.finish())
+    samples = tuple(rotation_samples)
+    rotation = detect_rotational_order(samples, events, rotation_settings)
+    if cancelled.is_set():
+        raise CancelledError()
+
     return RunAnalysis(
         source,
         recording,
@@ -219,6 +259,10 @@ def analyse(
         summaries,
         group_settings=group_settings,
         group_values=group_values,
+        group_history=tuple(group_history),
+        structural_events=events,
+        rotation_samples=samples,
+        rotation=rotation,
     )
 
 

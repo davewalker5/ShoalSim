@@ -1,6 +1,9 @@
 """Compact live views of population measurements."""
 
-from PySide6.QtCore import Qt
+from typing import override
+
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QPainter, QPaintEvent, QPalette, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -25,9 +28,6 @@ class _MetricCard(QFrame):
         """
         super().__init__()
         self.setObjectName("metricCard")
-        self.setStyleSheet(
-            "QFrame#metricCard { background: palette(base); border-radius: 8px; }"
-        )
         self.setToolTip(tooltip)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setMinimumWidth(86)
@@ -35,16 +35,32 @@ class _MetricCard(QFrame):
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(3)
         label = QLabel(title)
+        label.setForegroundRole(QPalette.ColorRole.Text)
         label.setWordWrap(True)
         label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         layout.addWidget(label, 1)
         self.value = QLabel()
+        self.value.setForegroundRole(QPalette.ColorRole.Text)
         font = self.value.font()
         font.setBold(True)
         font.setPointSizeF(font.pointSizeF() * 1.25)
         self.value.setFont(font)
         self.value.setMinimumHeight(self.value.fontMetrics().height())
         layout.addWidget(self.value)
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Read the current theme's card colour whenever the card is painted."""
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            palette = self.palette()
+            border = palette.text().color()
+            border.setAlphaF(0.4)
+            painter.setPen(QPen(border, 1))
+            painter.setBrush(palette.base())
+            painter.drawRoundedRect(
+                QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8
+            )
 
     def display(self, value: float | int | None, decimals: int, unit: str = "") -> None:
         """

@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
+from shoalsim.analysis.rotational_events import RotationalSettings
 from shoalsim.model.configuration import NUMERIC_CONTROLS
 from shoalsim.model.spatial import DEFAULT_GROUP_DISTANCE
 from shoalsim.persistence.recording import MAX_SNAPSHOTS
@@ -27,6 +28,7 @@ class AnalysisPreset:
     grid_rows: int = DEFAULT_GRID_SIZE
     start_sample: int = 1
     end_sample: int = MAX_SNAPSHOTS
+    rotational_order: RotationalSettings = RotationalSettings()
 
     def __post_init__(self) -> None:
         """Validate all fields before applying any of them."""
@@ -47,6 +49,9 @@ class AnalysisPreset:
         ):
             if type(value) not in types or not minimum <= value <= maximum:
                 raise ValueError(f"{label} must be between {minimum} and {maximum}.")
+
+        if not isinstance(self.rotational_order, RotationalSettings):
+            raise ValueError("Choose valid rotational order detection settings.")
 
         if self.start_sample > self.end_sample:
             raise ValueError("The end sample must be at or after the start sample.")
@@ -73,7 +78,7 @@ class AnalysisPreset:
 
         settings = data.get("settings")
         expected = asdict(cls()).keys()
-        required = expected - {"start_sample", "end_sample"}
+        required = expected - {"start_sample", "end_sample", "rotational_order"}
         if (
             not isinstance(settings, dict)
             or not required <= settings.keys() <= expected
@@ -82,7 +87,20 @@ class AnalysisPreset:
                 "The preset must contain all non-interval analysis settings."
             )
 
-        return cls(**({"end_sample": last_sample} | settings))
+        options = {"end_sample": last_sample} | settings
+        if "rotational_order" in options:
+            rotation = options["rotational_order"]
+            if (
+                not isinstance(rotation, dict)
+                or rotation.keys() != asdict(RotationalSettings()).keys()
+            ):
+                raise ValueError(
+                    "The preset must contain all rotational order settings."
+                )
+
+            options["rotational_order"] = RotationalSettings(**rotation)
+
+        return cls(**options)
 
     def save(self, path: Path) -> None:
         """Save the preset as JSON, replacing the destination atomically.

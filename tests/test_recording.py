@@ -58,6 +58,7 @@ def test_recording_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     recorder = Recorder(simulation.config, 1, simulation.snapshot)
     for _ in range(3):
         recorder.capture(simulation.advance())
+
     path = tmp_path / "recording.json"
     path.write_bytes(b"".join(recorder.json_chunks()))
     run = RunRecording.load(path)

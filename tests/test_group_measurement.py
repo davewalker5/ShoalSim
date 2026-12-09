@@ -5,7 +5,7 @@ import pytest
 
 from shoalsim.analysis.group_measurement import GroupAnalysis, measure_groups
 from shoalsim.analysis.measurement import measure
-from shoalsim.model.configuration import Configuration
+from shoalsim.model.configuration import Boundary, Configuration
 from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.model.state import Snapshot
 
@@ -137,3 +137,37 @@ def test_reject_mismatched_samples_and_invalid_thresholds() -> None:
 
     with pytest.raises(ValueError, match="Encounter distance"):
         measure_groups(sample, config, groups, float("nan"))
+
+
+@pytest.mark.parametrize(
+    ("boundary", "positions", "expected"),
+    [
+        (Boundary.ENCLOSED, ((2, 4), (6, 10)), (4, 7, 4, 6)),
+        (Boundary.PERIODIC, ((99, 59), (1, 1)), (0, 0, 2, 2)),
+        (Boundary.PERIODIC, ((0, 4), (50, 10)), (None, 7, 50, 6)),
+        (Boundary.PERIODIC, ((100, 0), (0, 60)), (0, 0, 0, 0)),
+    ],
+)
+def test_group_geometry(
+    boundary: Boundary,
+    positions: tuple[tuple[int, int], ...],
+    expected: tuple[int | None, ...],
+) -> None:
+    """Measure geometry at walls, periodic seams and ambiguous centres.
+
+    :param boundary: Boundary mode of the arena.
+    :param positions: Fish coordinates in BL.
+    :param expected: Expected centre X, centre Y, X extent and Y extent in BL.
+    """
+    config = Configuration(population=2, width=100, height=60, boundary=boundary)
+    snapshot = Snapshot(np.array(positions, dtype=float), np.zeros(2), 0)
+    (group,) = _measure_sample(snapshot, config, 55).groups
+    geometry = group.geometry
+    assert geometry is not None
+    values = (
+        geometry.centre_x,
+        geometry.centre_y,
+        geometry.extent_x,
+        geometry.extent_y,
+    )
+    assert values == pytest.approx(expected)

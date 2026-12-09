@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from openpyxl import load_workbook
 from PySide6.QtCore import QPoint, QRectF, QSettings, Qt
-from PySide6.QtGui import QImage, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QKeySequence, QPalette, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
@@ -75,6 +75,7 @@ def test_desktop_workflow(
         project_file = Path(__file__).resolve().parents[1] / "pyproject.toml"
         with project_file.open("rb") as stream:
             project_version = tomllib.load(stream)["project"]["version"]
+
         assert any(
             label.text() == f"ShoalSim {project_version}"
             for label in window.findChildren(QLabel)
@@ -92,6 +93,21 @@ def test_desktop_workflow(
         assert monitor.y() >= window.viewport.y() + window.viewport.height()
         assert monitor.x() == gutter
         assert monitor.width() == window.viewport.width()
+        card = monitor._cards[0]
+        original_palette = monitor.palette()
+        for background, foreground in (("#ffffff", "#202020"), ("#202020", "#ffffff")):
+            palette = QPalette(original_palette)
+            palette.setColor(QPalette.ColorRole.Base, QColor(background))
+            palette.setColor(QPalette.ColorRole.Text, QColor(foreground))
+            monitor.setPalette(palette)
+            image = card.grab().toImage()
+            assert image.pixelColor(image.width() // 2, 2) == QColor(background)
+            assert image.pixelColor(image.width() // 2, 0) != QColor(background)
+            assert card.value.palette().color(card.value.foregroundRole()) == QColor(
+                foreground
+            )
+
+        monitor.setPalette(original_palette)
         assert (
             monitor.parentWidget().height() - (monitor.y() + monitor.height()) == gutter
         )
@@ -122,7 +138,7 @@ def test_desktop_workflow(
 
         path = tmp_path / "run.json"
         monkeypatch.setattr(
-            QFileDialog, "getSaveFileName", lambda *_: (str(path), "JSON")
+            QFileDialog, "getSaveFileName", lambda *_, **__: (str(path), "JSON")
         )
         buttons["Save"].click()
         active = window.controller.simulation.config
@@ -135,7 +151,7 @@ def test_desktop_workflow(
         window._step_action.trigger()
         assert window.controller.simulation.snapshot.step == 1
         monkeypatch.setattr(
-            QFileDialog, "getOpenFileName", lambda *_: (str(path), "JSON")
+            QFileDialog, "getOpenFileName", lambda *_, **__: (str(path), "JSON")
         )
         buttons["Load"].click()
         assert window.editor.configuration() == loaded
@@ -196,6 +212,7 @@ def test_desktop_workflow(
         assert domain.height() / scale == pytest.approx(config.height)
     finally:
         window.close()
+
     assert preferences.value("display_rate") == "30 fps"
     assert preferences.value("playback") == "0.5×"
 
@@ -215,7 +232,7 @@ def test_active_preset_is_restored(
     config = replace(DEFAULTS, seed=DEFAULTS.seed + 1)
     preset_path.write_text(config.to_json(), encoding="utf-8")
     monkeypatch.setattr(
-        QFileDialog, "getOpenFileName", lambda *_: (str(preset_path), "JSON")
+        QFileDialog, "getOpenFileName", lambda *_, **__: (str(preset_path), "JSON")
     )
 
     window = MainWindow(preferences)
@@ -234,6 +251,9 @@ def test_active_preset_is_restored(
         restored.editor.set_seed(DEFAULTS.seed)
         assert restored._run_info.text().startswith("Model")
         restored._save_settings()
+        assert save_dialog.call_args.kwargs["options"] == (
+            QFileDialog.Option.DontUseNativeDialog
+        )
         assert save_dialog.call_args.args[2] == str(preset_path)
         assert Configuration.load(preset_path) == config
 
@@ -299,7 +319,11 @@ def test_run_recording_workflow(
         save_dialog.return_value = (str(bad_path), "JSON")
         window._save_recording_action.trigger()
         save_dialog.assert_called_with(
-            window, "Save Run Recording", "shoalsim-recording.json", "JSON (*.json)"
+            window,
+            "Save Run Recording",
+            "shoalsim-recording.json",
+            "JSON (*.json)",
+            options=QFileDialog.Option.DontUseNativeDialog,
         )
         assert str(bad_path) in warning.call_args.args[2]
         assert window.controller.recording.unsaved
@@ -341,7 +365,7 @@ def test_run_recording_workflow(
         legacy_path = tmp_path / "legacy.json"
         legacy_path.write_text(DEFAULTS.to_json(), encoding="utf-8")
         monkeypatch.setattr(
-            QFileDialog, "getOpenFileName", lambda *_: (str(legacy_path), "JSON")
+            QFileDialog, "getOpenFileName", lambda *_, **__: (str(legacy_path), "JSON")
         )
         restored._load_configuration()
         assert restored._record_next.isChecked()
@@ -395,7 +419,9 @@ def test_live_readings_clear_on_run_actions(
     preferences = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     path = tmp_path / "defaults.json"
     path.write_text(DEFAULTS.to_json(), encoding="utf-8")
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(path), "JSON"))
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", lambda *_, **__: (str(path), "JSON")
+    )
     monkeypatch.setattr(
         QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Discard
     )
@@ -414,10 +440,27 @@ def test_live_readings_clear_on_run_actions(
         ):
             for _ in range(2):
                 window._step_action.trigger()
+
             assert all(card.value.text() for card in cards)
             clear_readings()
             assert window.controller.measurements is None
             assert all(not card.value.text() for card in cards)
+    finally:
+        window.close()
+
+
+def test_analysis_window_standard_close_shortcut(application: QApplication) -> None:
+    """Close the active analysis window using the platform key binding.
+
+    :param application: Shared Qt application.
+    """
+    window = AnalysisWindow()
+    window.show()
+    window.activateWindow()
+    application.processEvents()
+    try:
+        QTest.keySequence(window, QKeySequence(QKeySequence.StandardKey.Close))
+        assert not window.isVisible()
     finally:
         window.close()
 
@@ -457,6 +500,15 @@ def test_run_analysis_workspace(
         assert analysis.isVisible()
         assert analysis.windowModality() == Qt.WindowModality.ApplicationModal
         assert analysis.windowFlags() & Qt.WindowType.WindowCloseButtonHint
+        analysis_toolbar = analysis.findChild(QToolBar)
+        assert analysis.toolBarArea(analysis_toolbar) == Qt.ToolBarArea.TopToolBarArea
+        assert not analysis_toolbar.isMovable()
+        assert [
+            action.text()
+            for action in analysis_toolbar.actions()
+            if not action.isSeparator()
+        ] == ["Open Recording", "Export Analysis", "Analysis Settings"]
+        assert not analysis._export_action.isEnabled()
         tabs = analysis.findChild(QTabWidget)
         assert not tabs.isEnabled()
 
@@ -471,23 +523,31 @@ def test_run_analysis_workspace(
         assert tabs.indexOf(density) == tabs.indexOf(analysis._replay_tab) + 1
         assert tabs.tabText(tabs.indexOf(density)) == "Density"
         previous_tab = tabs.currentWidget()
+        export_density = analysis._density_export_button
+        assert not export_density.isVisible()
         tabs.setCurrentWidget(density)
+        application.processEvents()
+        assert export_density.isVisible()
+        controls = analysis._replay_controls
+        assert export_density.parentWidget() is controls
+        assert export_density.geometry().left() > controls._speed.geometry().right()
         assert "0–0.2 s" in density._interval.text()
         assert density._occupancy._map.size().width() == 128
         assert not density.grab().isNull()
-        analysis._settings_button.click()
+        analysis._settings_action.trigger()
         dialog = analysis._settings_dialog
         assert {group.title() for group in dialog.findChildren(QGroupBox)} == {
             "Population behaviour",
             "Replay",
             "Spatial groups",
+            "Rotational Order Detection",
             "Density maps",
         }
         analysis._density_columns.setValue(4)
         dialog.reject()
         assert density._occupancy._map.width() == 128
 
-        analysis._settings_button.click()
+        analysis._settings_action.trigger()
         assert analysis._density_columns.value() == 128
         analysis._density_columns.setValue(4)
         analysis._density_rows.setValue(3)
@@ -499,16 +559,33 @@ def test_run_analysis_workspace(
         assert "Snapshot at 0.2 s" in density._interval.text()
         assert density._occupancy._map.width() == 4
         assert density._density._map.height() == 3
+        maps = density._maps
+        palette = maps.palette()
+        palette.setColor(QPalette.ColorRole.Window, QColor("#303030"))
+        palette.setColor(QPalette.ColorRole.Base, QColor("#202020"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("white"))
+        maps.setPalette(palette)
+        displayed_charts = maps.grab().toImage()
         expected_charts = density.capture_charts().toImage()
+        assert expected_charts.size() == displayed_charts.size()
+        assert displayed_charts.pixelColor(0, 0) == QColor("#8b8b8b")
+        assert expected_charts.pixelColor(0, 0) == QColor("white")
+        for column in (expected_charts.width() // 4, 3 * expected_charts.width() // 4):
+            row = expected_charts.height() // 2
+            assert displayed_charts.pixelColor(column, row) == QColor("#ffffcc")
+            assert expected_charts.pixelColor(column, row) == QColor("#ffffcc")
+
+        assert maps.palette().base().color() == QColor("#202020")
         destination = tmp_path / "density.png"
         with monkeypatch.context() as picker:
             picker.setattr(QFileDialog, "open", Mock())
-            density.export_button.click()
+            export_density.click()
             export_dialog = next(
                 child
                 for child in analysis.findChildren(QFileDialog)
                 if child.windowTitle() == "Export charts"
             )
+            assert export_dialog.testOption(QFileDialog.Option.DontUseNativeDialog)
             assert export_dialog.selectedFiles()[0].endswith("recorded-run-density.png")
             export_dialog.fileSelected.emit(str(destination))
             assert (
@@ -519,12 +596,12 @@ def test_run_analysis_workspace(
         preset_path = tmp_path / "analysis-preset.json"
         with monkeypatch.context() as picker:
             picker.setattr(
-                QFileDialog, "getSaveFileName", lambda *_: (str(preset_path), "")
+                QFileDialog, "getSaveFileName", lambda *_, **__: (str(preset_path), "")
             )
             picker.setattr(
-                QFileDialog, "getOpenFileName", lambda *_: (str(preset_path), "")
+                QFileDialog, "getOpenFileName", lambda *_, **__: (str(preset_path), "")
             )
-            analysis._settings_button.click()
+            analysis._settings_action.trigger()
             analysis._trajectory_duration_control.setValue(4.5)
             buttons = dialog.findChild(QDialogButtonBox)
             by_label = {button.text(): button for button in buttons.buttons()}
@@ -551,8 +628,8 @@ def test_run_analysis_workspace(
             by_label["Load"].click()
             assert analysis._density_start.value() == 1
             assert analysis._density_end.value() == 2
-            picker.setattr(QFileDialog, "getOpenFileName", lambda *_: ("", ""))
-            picker.setattr(QFileDialog, "getSaveFileName", lambda *_: ("", ""))
+            picker.setattr(QFileDialog, "getOpenFileName", lambda *_, **__: ("", ""))
+            picker.setattr(QFileDialog, "getSaveFileName", lambda *_, **__: ("", ""))
             raise_analysis = Mock()
             raise_settings = Mock()
             activate_settings = Mock()
@@ -718,14 +795,37 @@ def test_analysis_replay_navigation(
         assert not controls._pause.isEnabled()
         assert "Rotational order (unitless)  Unavailable" in chart.replay_readings()
 
+        chart_actions = (
+            window._select_charts,
+            window._reset_zoom,
+            window._chart_export_button,
+        )
+        application.processEvents()
+        previous = controls._speed
+        for action in chart_actions:
+            assert action.isVisible()
+            assert action.parentWidget() is controls
+            assert action.geometry().left() > previous.geometry().right()
+            previous = action
+
         export_view = window._view_export_button
         zoom = window._replay_zoom
         assert not export_view.isVisible()
         assert not zoom.isVisible()
         tabs.setCurrentWidget(window._replay_tab)
+        assert all(not action.isVisible() for action in chart_actions)
         assert export_view.isVisible()
         assert zoom.isVisible()
         assert replay_view._snapshot is replay.sample
+
+        original_palette = window._replay_tab.palette()
+        for background in (QColor("#eeeeee"), QColor("#242424")):
+            palette = QPalette(original_palette)
+            palette.setColor(QPalette.ColorRole.Window, background)
+            window._replay_tab.setPalette(palette)
+            assert replay_view.grab().toImage().pixelColor(0, 0) == background
+
+        window._replay_tab.setPalette(original_palette)
 
         fitted_domain, fitted_scale = replay_view._domain_geometry()
         start = replay_view._view_area().center().toPoint()
@@ -743,8 +843,10 @@ def test_analysis_replay_navigation(
         assert panned_domain.center() != zoomed_domain.center()
         assert panned_domain.contains(replay_view._view_area())
         assert replay.index == 0
-        expected_view = replay_view.grab().toImage()
+        live_view = replay_view.grab().toImage()
         replay_destination = tmp_path / "replay-view.png"
+        capture = Mock(wraps=replay_view.capture_frame)
+        monkeypatch.setattr(replay_view, "capture_frame", capture)
         with monkeypatch.context() as picker:
             picker.setattr(QFileDialog, "open", Mock())
             reactivate = Mock()
@@ -769,9 +871,14 @@ def test_analysis_replay_navigation(
             dialog.fileSelected.emit(str(replay_destination))
             dialog.done(QDialog.DialogCode.Accepted)
 
+        assert capture.call_args.args[2] == "Time 0 s · Sample 1 of 4 · Step 0"
         exported_view = QImage(str(replay_destination), "PNG")
         assert not exported_view.isNull()
-        assert exported_view.convertToFormat(expected_view.format()) == expected_view
+        assert (exported_view.width(), exported_view.height()) == (1200, 600)
+        assert exported_view.pixelColor(0, 0) == QColor("white")
+        assert exported_view.pixelColor(600, 300) == QColor("#163642")
+        assert replay_view.grab().toImage() == live_view
+        assert replay_view._domain_geometry()[0] == panned_domain
         controls._play.click()
         now = 1.1
         replay.advance()
@@ -831,7 +938,7 @@ def test_analysis_replay_navigation(
         trails.click()
         assert [sample.step for sample in replay_view._history] == [0, 10, 20]
         replay_view.grab()
-        window._settings_button.click()
+        window._settings_action.trigger()
         window._trajectory_duration_control.setValue(1.0)
         window._settings_dialog.accept()
         assert [sample.step for sample in replay_view._history] == [10, 20]
@@ -860,16 +967,41 @@ def test_analysis_replay_navigation(
         assert zoomed[1] - zoomed[0] < 3
         assert chart._marker_position(area) is not None
 
-        picker = Mock()
-        monkeypatch.setattr(window._chart_export_dialog, "open", picker)
+        destination = tmp_path / "replay-chart.png"
+        palette = chart.palette()
+        palette.setColor(QPalette.ColorRole.Base, QColor("#202020"))
+        chart.setPalette(palette)
+        live_size = chart.size()
+        assert chart.grab().toImage().pixelColor(0, 0) == QColor("#202020")
+        window._select_charts.click()
+        selection = window._chart_selection
+        assert selection.isVisible()
+        selection.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok
+        ).click()
+        assert not selection.isVisible()
+        expected = chart.capture_chart().toImage()
+
+        dialogs = set(window.findChildren(QFileDialog))
         window._chart_export_button.click()
-        picker.assert_called_once_with()
-        destination = tmp_path / "zoomed-replay.png"
-        expected = chart.grab().toImage()
-        window._chart_export_dialog.fileSelected.emit(str(destination))
+        application.processEvents()
+        (picker,) = set(window.findChildren(QFileDialog)) - dialogs
+        assert picker.isVisible()
+        assert QApplication.activeModalWidget() is picker
+        assert picker.testOption(QFileDialog.Option.DontUseNativeDialog)
+        assert Path(picker.selectedFiles()[0]).resolve() == destination.resolve()
+        picker.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Save
+        ).click()
+        application.processEvents()
+        assert QApplication.activeModalWidget() is window
         exported = QImage(str(destination), "PNG")
         assert not exported.isNull()
         assert exported.convertToFormat(expected.format()) == expected
+        assert (exported.width(), exported.height()) == (1200, 600)
+        assert exported.pixelColor(0, 0) == QColor("white")
+        assert chart.size() == live_size
+        assert chart.palette().base().color() == QColor("#202020")
         assert chart._time_range == zoomed
 
         start = centre.toPoint()
@@ -930,9 +1062,10 @@ def test_analysis_settings_preview_and_cancel(
         view.grab()
         assert not view._group_outlines
 
-        window._settings_button.click()
+        window._settings_action.trigger()
         assert window._settings_dialog.isVisible()
         window._group_distance.setValue(separation)
+        _wait_for_analysis(application, window)
         view.grab()
         assert view._group_outlines
         window._threshold.setValue(3.5)
@@ -949,10 +1082,10 @@ def test_analysis_settings_preview_and_cancel(
         assert window._analysis.encounter_distance == 1.0
         assert window._replay.sample is sample
 
-        window._settings_button.click()
+        window._settings_action.trigger()
         window._group_distance.setValue(separation)
         window._settings_dialog.accept()
-        window._settings_button.click()
+        window._settings_action.trigger()
         assert window._group_distance.value() == separation
     finally:
         window._settings_dialog.reject()
@@ -993,8 +1126,8 @@ def test_groups_and_population_follow_replay_and_settings(
         assert tab._structure.text() == "Grouped %  66.7%  ·  Mean Group Size  2"
         assert tab._groups.rowCount() == 1
         item = tab._groups.item(0, 0)
-        assert item.text() == group_label(1)
-        assert item.background().color() == group_colour(1)
+        assert item.text() == group_label(0)
+        assert item.background().color() == group_colour(0)
         window._tabs.setCurrentWidget(population_tab)
         assert population_tab._comparison.item(5, 1).text() == "1"
         assert population_tab._comparison.item(5, 4).text() == "1"
@@ -1036,14 +1169,17 @@ def test_groups_and_population_follow_replay_and_settings(
         connectivity = overlays["Show neighbour connectivity"]
         assert not connectivity.isChecked()
         window._group_distance.setValue(16)
+        _wait_for_analysis(application, window)
         without_links = replay_view.grab().toImage()
         connectivity.click()
         assert replay_view.grab().toImage() != without_links
         window._group_distance.setValue(0.25)
+        _wait_for_analysis(application, window)
         no_connections = replay_view.grab().toImage()
         connectivity.click()
         assert replay_view.grab().toImage() == no_connections
         window._group_distance.setValue(DEFAULT_GROUP_DISTANCE)
+        _wait_for_analysis(application, window)
         assert replay_view.grab().toImage() == both_visible
 
         window._replay.seek(1)
@@ -1058,6 +1194,7 @@ def test_groups_and_population_follow_replay_and_settings(
         window._tabs.setCurrentWidget(tab)
 
         window._group_distance.setValue(8)
+        _wait_for_analysis(application, window)
         assert tab._groups.rowCount() == 1
         assert tab._groups.item(0, 0).text() == group_label(0)
         window._threshold.setValue(8)
@@ -1286,10 +1423,18 @@ def test_export_dialog_applies_dataset_and_group_distance(
         destination_picker = Mock()
         monkeypatch.setattr(window._export_dialog, "open", destination_picker)
 
-        window._export_button.click()
+        window._export_action.trigger()
         assert window._export_options.isVisible()
         checkboxes = window._export_datasets
-        assert all(checkbox.isChecked() for checkbox in checkboxes.values())
+        assert {
+            dataset for dataset, checkbox in checkboxes.items() if checkbox.isChecked()
+        } == {
+            ExportDataset.WHOLE_POPULATION,
+            ExportDataset.GROUPS,
+            ExportDataset.GROUP_AGGREGATES,
+            ExportDataset.GROUP_RELATIONSHIPS,
+            ExportDataset.EVENT_TIMELINE,
+        }
         proceed = window._export_options_buttons.button(
             QDialogButtonBox.StandardButton.Ok
         )

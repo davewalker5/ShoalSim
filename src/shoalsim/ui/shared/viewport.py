@@ -6,8 +6,17 @@ from time import perf_counter
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen
+from PySide6.QtCore import QLineF, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (
+    QColor,
+    QMouseEvent,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtWidgets import QWidget
 
 from shoalsim.analysis.measurement import group_centre, heading_vectors
@@ -16,7 +25,6 @@ from shoalsim.model.spatial import SpatialGroups
 from shoalsim.model.spatial import group_label as group_label
 from shoalsim.model.state import Snapshot
 
-BACKGROUND = QColor("#10242e")
 DOMAIN = QColor("#163642")
 BOUNDARY = QColor("#52747e")
 FISH = QColor("#8ddacc")
@@ -26,7 +34,6 @@ GROUP_HUE_STEP = 137
 GROUP_OUTLINE_PADDING = 2.0
 GROUP_DIRECTION_LENGTH = 48.0
 MIN_GROUP_DIRECTION_AGREEMENT = 0.1
-LABEL = QColor("#d2e8e8")
 VIEW_MARGIN = 16
 DISPLAY_RATES = (30, 60)
 
@@ -35,7 +42,7 @@ def group_colour(component_id: int) -> QColor:
     """
     Give the group an outline and label colour shared with the analysis table.
 
-    :param component_id: Zero-based, sample-local component ID.
+    :param component_id: Zero-based group identifier.
     :return: Bright colour distinguishable against the replay domain.
     """
     return QColor.fromHsv((component_id * GROUP_HUE_STEP) % 360, 135, 255)
@@ -81,9 +88,14 @@ class Viewport(QWidget):
         """
         super().__init__()
         self.setMinimumSize(240, 180)
+        self._scene_palette = QPalette()
+        self._scene_palette.setColor(QPalette.ColorRole.Base, DOMAIN)
+        self._scene_palette.setColor(QPalette.ColorRole.Midlight, BOUNDARY)
+        self._scene_palette.setColor(QPalette.ColorRole.Highlight, FISH)
         self._config = config
         self._snapshot = snapshot
         self._history: tuple[Snapshot, ...] = ()
+        self._scale_caption = ""
         self._groups: SpatialGroups | None = None
         self._group_boundaries_visible = True
         self._group_identifiers_visible = True
@@ -102,6 +114,34 @@ class Viewport(QWidget):
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.timeout.connect(self._request_repaint)
         self.set_display_rate(DISPLAY_RATES[-1])
+
+    def capture_frame(
+        self, size: QSize, palette: QPalette, scale_caption: str = ""
+    ) -> QPixmap:
+        """Render the current frame, overlays and camera on a separate canvas."""
+        view = Viewport(self._config, self._snapshot)
+        view.setFont(self.font())
+        view._scene_palette = QPalette(palette)
+        canvas_palette = QPalette(palette)
+        canvas_palette.setColor(QPalette.ColorRole.Window, palette.base().color())
+        canvas_palette.setColor(QPalette.ColorRole.WindowText, palette.text().color())
+        view.setPalette(canvas_palette)
+        view._scene_palette.setColor(QPalette.ColorRole.Base, DOMAIN)
+        view._history = self._history
+        view._scale_caption = scale_caption
+        view._groups = self._groups
+        view._group_boundaries_visible = self._group_boundaries_visible
+        view._group_identifiers_visible = self._group_identifiers_visible
+        view._group_centres_visible = self._group_centres_visible
+        view._neighbour_connectivity_visible = self._neighbour_connectivity_visible
+        view._zoom = self._zoom
+        view._pan = self._pan
+        view.resize(size)
+
+        image = QPixmap(size)
+        image.fill(palette.base().color())
+        view.render(image)
+        return image
 
     def _request_repaint(self) -> None:
         """Request a frame using the no-argument Qt update overload."""
@@ -262,9 +302,14 @@ class Viewport(QWidget):
                 )
 
         origin = domain.bottomLeft() + QPointF(8, 16)
-        painter.setPen(LABEL)
+        painter.setPen(self.palette().windowText().color())
         painter.drawLine(origin, origin + QPointF(length * scale, 0))
-        painter.drawText(origin + QPointF(length * scale + 6, 4), f"{length:g} BL")
+        label_position = origin + QPointF(length * scale + 6, 4)
+        label = f"{length:g} BL"
+        painter.drawText(label_position, label)
+        if self._scale_caption:
+            offset = painter.fontMetrics().horizontalAdvance(label) + 24
+            painter.drawText(label_position + QPointF(offset, 0), self._scale_caption)
 
     def _view_area(self) -> QRectF:
         """Reserve gutters around the scene and space for its scale bar."""
@@ -366,7 +411,13 @@ class Viewport(QWidget):
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for component_id, outline in self._group_outlines.items():
-            painter.setPen(QPen(group_colour(component_id), 1.5, Qt.PenStyle.DotLine))
+            painter.setPen(
+                QPen(
+                    group_colour(groups.display_id(component_id)),
+                    1.5,
+                    Qt.PenStyle.DotLine,
+                )
+            )
             painter.drawPath(outline)
 
     def _draw_neighbour_connections(
@@ -409,7 +460,7 @@ class Viewport(QWidget):
 
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for component_id, path in paths.items():
-            colour = group_colour(component_id)
+            colour = group_colour(groups.display_id(component_id))
             colour.setAlpha(165)
             painter.setPen(QPen(colour, 1.0))
             painter.drawPath(path)
@@ -418,8 +469,11 @@ class Viewport(QWidget):
         self, painter: QPainter, domain: QRectF, scale: float
     ) -> None:
         """Draw recorded positions and join successive positions of each fish."""
-        line_pen = QPen(QColor(141, 218, 204, 95), 1.0)
-        point_pen = QPen(QColor(141, 218, 204, 205), 3.0)
+        colour = self._scene_palette.highlight().color()
+        colour.setAlpha(95)
+        line_pen = QPen(colour, 1.0)
+        colour.setAlpha(205)
+        point_pen = QPen(colour, 3.0)
         point_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         periodic = self._config.boundary is Boundary.PERIODIC
         half_extent = np.array([self._config.width, self._config.height]) / 2
@@ -466,7 +520,7 @@ class Viewport(QWidget):
             if len(members) < 2:
                 continue
 
-            label = group_label(component_id)
+            label = group_label(groups.display_id(component_id))
             x, y = self._snapshot.positions[members[0]]
             left = domain.left() + x * scale + GROUP_OUTLINE_PADDING
             baseline = domain.bottom() - y * scale - GROUP_OUTLINE_PADDING
@@ -478,8 +532,8 @@ class Viewport(QWidget):
                 font.horizontalAdvance(label),
                 font.height(),
             )
-            painter.fillRect(background, DOMAIN)
-            painter.setPen(group_colour(component_id))
+            painter.fillRect(background, self._scene_palette.base())
+            painter.setPen(group_colour(groups.display_id(component_id)))
             painter.drawText(QPointF(left, baseline), label)
 
     def _draw_group_centres(
@@ -507,9 +561,9 @@ class Viewport(QWidget):
             origin = QPointF(domain.left() + x * scale, domain.bottom() - y * scale)
             dx, dy = heading_vectors(self._snapshot.headings[indices]).mean(axis=0)
             polarisation = min(1.0, float(np.hypot(dx, dy)))
-            colour = group_colour(component_id)
+            colour = group_colour(groups.display_id(component_id))
             painter.setPen(QPen(colour, 1.5))
-            painter.setBrush(DOMAIN)
+            painter.setBrush(self._scene_palette.base())
             for shift_x, shift_y in shifts:
                 anchor = origin + QPointF(shift_x, shift_y)
                 if polarisation >= MIN_GROUP_DIRECTION_AGREEMENT:
@@ -533,7 +587,8 @@ class Viewport(QWidget):
                 domain.bottom() - font.descent(), origin.y() + font.height() + 5
             )
             painter.fillRect(
-                QRectF(left, baseline - font.ascent(), width, font.height()), DOMAIN
+                QRectF(left, baseline - font.ascent(), width, font.height()),
+                self._scene_palette.base(),
             )
             painter.setPen(colour)
             painter.drawText(QPointF(left, baseline), reading)
@@ -546,7 +601,7 @@ class Viewport(QWidget):
         :param event: Qt paint event.
         """
         painter = QPainter(self)
-        painter.fillRect(event.rect(), BACKGROUND)
+        painter.fillRect(event.rect(), self.palette().window())
         if self._config is None or self._snapshot is None:
             return
 
@@ -556,8 +611,8 @@ class Viewport(QWidget):
         if self._zoom > 1.0:
             painter.setClipRect(self._view_area())
 
-        painter.setPen(QPen(BOUNDARY))
-        painter.setBrush(DOMAIN)
+        painter.setPen(QPen(self._scene_palette.midlight().color()))
+        painter.setBrush(self._scene_palette.base())
         painter.drawRect(domain)
         painter.setClipRect(domain, Qt.ClipOperation.IntersectClip)
         glyph_size = self._zoom * max(2.5, min(8, scale / self._zoom))
@@ -571,7 +626,7 @@ class Viewport(QWidget):
             self._draw_neighbour_connections(painter, self._groups, domain, scale)
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(FISH)
+        painter.setBrush(self._scene_palette.highlight())
         for (x, y), heading in zip(
             self._snapshot.positions, np.rad2deg(self._snapshot.headings)
         ):

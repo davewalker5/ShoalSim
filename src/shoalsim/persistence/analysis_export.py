@@ -1,9 +1,11 @@
 """Export completed recording measurements and their provenance as a workbook."""
 
+from dataclasses import astuple, replace
 from enum import Flag, auto
 from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 
 from xlsxwriter import Workbook
 from xlsxwriter.exceptions import XlsxWriterException
@@ -11,18 +13,32 @@ from xlsxwriter.format import Format
 from xlsxwriter.worksheet import Worksheet
 
 from shoalsim.analysis.analysis_tables import (
+    EVENT_HEADERS,
     SUMMARY_HEADERS,
+    event_rows,
     metadata_rows,
     settings_rows,
     summary_rows,
 )
-from shoalsim.analysis.group_measurement import measure_groups
-from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis
+from shoalsim.analysis.group_dynamics import (
+    MINIMUM_HEADING_SPEED,
+    MOTION_HEADERS,
+    NEIGHBOUR_HEADERS,
+    RELATIONSHIP_HEADERS,
+    TRAVEL_DIRECTION_TOLERANCE,
+    GroupObservation,
+    dynamics_cells,
+    measure_dynamics,
+    relationship_cells,
+)
+from shoalsim.analysis.group_identity import GroupIdentityTracker
+from shoalsim.analysis.group_measurement import GROUP_GEOMETRY_HEADERS, measure_groups
+from shoalsim.analysis.run_analysis import METRICS, SAMPLE_HEADERS, RunAnalysis, analyse
 from shoalsim.model.spatial import SpatialGroupSettings, group_label, identify_groups
 from shoalsim.version import application_version
 
 _MAX_SAMPLE_ROWS = 1_048_575  # Excel reserves one row for the column headings.
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 8
 _SAMPLE_INDEX = "Sample index"
 _SAMPLE_KEYS = (_SAMPLE_INDEX, *SAMPLE_HEADERS[:2])
 _WEIGHTED_METRICS = tuple(
@@ -36,6 +52,8 @@ class ExportDataset(Flag):
     WHOLE_POPULATION = auto()
     GROUPS = auto()
     GROUP_AGGREGATES = auto()
+    GROUP_RELATIONSHIPS = auto()
+    EVENT_TIMELINE = auto()
 
 
 DATASET_LABELS = (
@@ -45,6 +63,8 @@ DATASET_LABELS = (
         ExportDataset.GROUP_AGGREGATES,
         "Population structure and aggregate group measurements",
     ),
+    (ExportDataset.GROUP_RELATIONSHIPS, "Pairwise group relationships"),
+    (ExportDataset.EVENT_TIMELINE, "Event Timeline"),
 )
 
 
@@ -125,8 +145,15 @@ def _write_workbook(
         if ExportDataset.WHOLE_POPULATION in datasets:
             _write_population(workbook, heading, analysis)
 
-        if datasets & (ExportDataset.GROUPS | ExportDataset.GROUP_AGGREGATES):
+        if datasets & (
+            ExportDataset.GROUPS
+            | ExportDataset.GROUP_AGGREGATES
+            | ExportDataset.GROUP_RELATIONSHIPS
+        ):
             _write_group_datasets(workbook, heading, analysis, datasets, group_settings)
+
+        if ExportDataset.EVENT_TIMELINE in datasets:
+            _write_event_timeline(workbook, heading, analysis, group_settings)
 
         settings = workbook.add_worksheet("Settings")
         settings.set_column(0, 0, 30)
@@ -149,8 +176,26 @@ def _write_workbook(
                 ),
             ),
             ("Group distance (BL)", group_settings.group_distance),
-            ("Group identity scope", "Sample-local"),
-            ("Persistent group tracking", "Not supported"),
+            (
+                "Group identity scope",
+                "Recording and group distance"
+                if datasets
+                & (
+                    ExportDataset.GROUPS
+                    | ExportDataset.GROUP_RELATIONSHIPS
+                    | ExportDataset.EVENT_TIMELINE
+                )
+                else "Unavailable",
+            ),
+            (
+                "Group translation",
+                "Mean displacement of retained fish over one sample interval",
+            ),
+            ("Minimum group heading speed (BL/s)", MINIMUM_HEADING_SPEED),
+            ("Travel direction tolerance (deg)", TRAVEL_DIRECTION_TOLERANCE),
+            ("Nearest group criterion", "Minimum inter-group individual distance"),
+            ("Fish index convention", "Zero-based recording order"),
+            ("Predecessor overlap format", "Group ID: shared fish count"),
             (
                 "Singleton handling",
                 "Excluded from group-level and weighted group measurements",
@@ -223,6 +268,41 @@ def _write_population(
         summary.write_row(row, 0, cells)
 
 
+def _write_event_timeline(
+    workbook: Workbook,
+    heading: Format,
+    analysis: RunAnalysis,
+    group_settings: SpatialGroupSettings,
+) -> None:
+    """Write the same event table shown in Analysis, with numeric time and step.
+
+    :param workbook: Workbook receiving the event timeline.
+    :param heading: Shared heading cell format.
+    :param analysis: Recording and any completed structural event analysis.
+    :param group_settings: Connectivity settings for the exported timeline.
+    :raises ValueError: The timeline exceeds the XLSX worksheet row limit.
+    """
+    if not analysis.group_history or analysis.group_settings != group_settings:
+        analysis = analyse(
+            analysis.source,
+            analysis.recording,
+            analysis.encounter_distance,
+            Event(),
+            lambda _: None,
+            group_settings=group_settings,
+            rotation_settings=analysis.rotation.settings,
+        )
+
+    sheet = _sample_sheet(workbook, heading, "Event Timeline", EVENT_HEADERS)
+    sheet.set_column(2, 2, 32)
+    sheet.set_column(3, 3, 100)
+    for row, event in enumerate(event_rows(analysis), start=1):
+        if row > _MAX_SAMPLE_ROWS:
+            raise ValueError("The Event Timeline exceeds the XLSX worksheet row limit.")
+
+        sheet.write_row(row, 0, event)
+
+
 def _write_group_datasets(
     workbook: Workbook,
     heading: Format,
@@ -246,7 +326,31 @@ def _write_group_datasets(
             workbook,
             heading,
             "Groups",
-            (*_SAMPLE_KEYS, "Sample-local Group ID", "Fish", *SAMPLE_HEADERS[2:]),
+            (
+                *_SAMPLE_KEYS,
+                "Persistent Group ID",
+                "Fish",
+                *SAMPLE_HEADERS[2:],
+                "Member fish indices",
+                "Predecessor overlaps",
+                *GROUP_GEOMETRY_HEADERS,
+                *MOTION_HEADERS,
+                *NEIGHBOUR_HEADERS,
+            ),
+        )
+
+    relationships = None
+    if ExportDataset.GROUP_RELATIONSHIPS in datasets:
+        relationships = _sample_sheet(
+            workbook,
+            heading,
+            "Group Relationships",
+            (
+                *_SAMPLE_KEYS,
+                "Source Group ID",
+                "Target Group ID",
+                *RELATIONSHIP_HEADERS,
+            ),
         )
 
     structure = aggregates = None
@@ -286,29 +390,81 @@ def _write_group_datasets(
         )
 
     config = analysis.recording.config
-    group_row = 1
+    group_row = relationship_row = 1
+    previous = None
+    history = (
+        analysis.group_history if analysis.group_settings == group_settings else ()
+    )
+    tracker = GroupIdentityTracker()
     for index, (sample, time) in enumerate(
         zip(analysis.recording.samples, analysis.times, strict=True), start=1
     ):
         keys = (index, sample.step, float(time))
         connectivity = identify_groups(sample, config, group_settings)
+        identity = None
+        if groups is not None or relationships is not None:
+            identity = history[index - 1] if history else tracker.observe(connectivity)
+            connectivity = replace(connectivity, persistent_ids=identity.ids)
+
         measured = measure_groups(
             sample, config, connectivity, analysis.encounter_distance
         )
+        dynamics = None
+        if identity is not None:
+            current = GroupObservation(sample, connectivity)
+            dynamics = measure_dynamics(measured, current, config, previous)
+            previous = current
+
+        if relationships is not None and dynamics is not None:
+            for source_id, neighbours in dynamics.relationships.items():
+                if relationship_row + len(neighbours) - 1 > _MAX_SAMPLE_ROWS:
+                    raise ValueError(
+                        "The Group Relationships dataset exceeds the XLSX row limit."
+                    )
+
+                for neighbour in neighbours:
+                    relationships.write_row(
+                        relationship_row,
+                        0,
+                        (*keys, group_label(source_id), *relationship_cells(neighbour)),
+                    )
+                    relationship_row += 1
+
         if groups is not None:
+            assert identity is not None and dynamics is not None
             if group_row + measured.group_count - 1 > _MAX_SAMPLE_ROWS:
                 raise ValueError(
                     "The Groups dataset exceeds the XLSX worksheet row limit."
                 )
 
+            predecessor_labels: dict[int, list[str]] = {}
+            for overlap in identity.overlaps:
+                label = group_label(overlap.predecessor_id)
+                predecessor_labels.setdefault(overlap.successor_id, []).append(
+                    f"{label}: {overlap.shared_fish}"
+                )
+
             for group in measured.groups:
+                group_id = identity.ids[group.component_id]
+                assert group_id is not None
+                members = connectivity.components[group.component_id]
                 values = tuple(
                     getattr(group.behaviour, metric.field) for metric in METRICS
                 )
+                assert group.geometry is not None
                 groups.write_row(
                     group_row,
                     0,
-                    (*keys, group_label(group.component_id), group.size, *values),
+                    (
+                        *keys,
+                        group_label(group_id),
+                        group.size,
+                        *values,
+                        ", ".join(map(str, members)),
+                        ", ".join(predecessor_labels.get(group_id, [])) or None,
+                        *astuple(group.geometry),
+                        *dynamics_cells(dynamics.groups[group.component_id]),
+                    ),
                 )
                 group_row += 1
 

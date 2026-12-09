@@ -253,11 +253,13 @@ def _analyse(options: argparse.Namespace) -> None:
         Event(),
         lambda _: None,
         group_settings=group_settings,
+        rotation_settings=preset.rotational_order,
     )
     datasets = (
         ExportDataset.WHOLE_POPULATION
         | ExportDataset.GROUPS
         | ExportDataset.GROUP_AGGREGATES
+        | ExportDataset.EVENT_TIMELINE
     )
     export_analysis(result, options.spreadsheet, datasets, group_settings)
     print(f"Saved analysis workbook to {options.spreadsheet}.")
@@ -276,10 +278,9 @@ def _analyse(options: argparse.Namespace) -> None:
 
         if options.chart_png:
             chart = AnalysisChart()
-            chart.resize(1200, 600)
             for name, filename in options.chart_png:
                 chart.display(result, CHART_OPTIONS[name])
-                _save_png(chart.grab(), Path(filename))
+                _save_png(chart.capture_chart(), Path(filename))
                 print(f"Saved {name} to {filename}.")
 
 
@@ -299,6 +300,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
         for group in sorted(CHART_GROUPS, key=str.casefold):
             for name in sorted(CHART_GROUPS[group], key=str.casefold):
                 print(f"{group:<{group_width}}  {name}")
+
         return 0
 
     try:

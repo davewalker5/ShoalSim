@@ -3,26 +3,48 @@
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF
-from PySide6.QtGui import QImage, QPainter, QPaintEvent, QPalette, QPixmap, QShowEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QImage,
+    QPainter,
+    QPaintEvent,
+    QPalette,
+    QPixmap,
+    QShowEvent,
+)
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from shoalsim.analysis.density import spatial_maps
 from shoalsim.analysis.run_analysis import format_value
 from shoalsim.model.state import FloatArray
 from shoalsim.persistence.analysis_preset import DEFAULT_GRID_SIZE
 from shoalsim.persistence.recording import MAX_SNAPSHOTS, RunRecording
+from shoalsim.ui.analysis.analysis_chart import chart_export_palette, chart_line_colours
 
-# Sequential colour ramp from empty cells to the highest displayed value.
-_COLOUR_STOPS = np.array(
-    [(16, 32, 54), (35, 80, 115), (26, 133, 142), (102, 184, 120), (250, 224, 92)]
-)
-_COLOURS = np.column_stack(
+
+def _colour_ramp(stops: list[tuple[int, int, int]]) -> np.ndarray:
+    """Interpolate a 256-colour lookup table from evenly spaced RGB stops."""
+    positions = np.linspace(0, 255, len(stops))
+    return np.column_stack(
+        [np.interp(np.arange(256), positions, channel) for channel in np.array(stops).T]
+    ).astype(np.uint8)
+
+
+# ColorBrewer YlOrRd, from pale yellow for empty cells to deep red.
+_COLOURS = _colour_ramp(
     [
-        np.interp(np.arange(256), np.linspace(0, 255, len(_COLOUR_STOPS)), channel)
-        for channel in _COLOUR_STOPS.T
+        (255, 255, 204),
+        (255, 237, 160),
+        (254, 217, 118),
+        (254, 178, 76),
+        (253, 141, 60),
+        (252, 78, 42),
+        (227, 26, 28),
+        (189, 0, 38),
+        (128, 0, 38),
     ]
-).astype(np.uint8)
+)
 
 
 def _image(pixels: np.ndarray) -> QImage:
@@ -59,44 +81,66 @@ class _SpatialMap(QWidget):
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
         """Fit the image above its colour scale."""
+        with QPainter(self) as painter:
+            palette = self.palette()
+            border_colour, _ = chart_line_colours(palette)
+            painter.setPen(border_colour)
+            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+            painter.setPen(palette.text().color())
+            self.draw_chart(painter, border_colour)
+
+    def draw_chart(
+        self,
+        painter: QPainter,
+        frame_colour: QColor | None = None,
+    ) -> None:
+        """Draw the heat map, colour ramp and labels without filling the margins.
+
+        :param painter: Active painter in chart coordinates with the desired text pen.
+        :param frame_colour: Optional colour for the map outline.
+        """
         if self._map.isNull():
             return
 
-        with QPainter(self) as painter:
-            painter.setPen(self.palette().color(QPalette.ColorRole.WindowText))
-            font = painter.fontMetrics()
-            line = font.height()
-            painter.drawText(QPointF(8, font.ascent() + 4), self._title)
-            area = QRectF(
-                8, line + 12, self.width() - 16, self.height() - 2 * line - 44
-            )
-            width = min(area.width(), area.height() * self._aspect)
-            height = width / self._aspect
-            image_rect = QRectF(0, 0, width, height)
-            image_rect.moveCenter(area.center())
-            painter.drawImage(image_rect, self._map)
-            painter.drawRect(image_rect)
+        font = painter.fontMetrics()
+        line = font.height()
+        area = QRectF(8, line + 12, self.width() - 16, self.height() - 2 * line - 44)
+        painter.drawText(
+            QRectF(area.left(), 4, area.width(), line),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+            self._title,
+        )
+        width = min(area.width(), area.height() * self._aspect)
+        height = width / self._aspect
+        image_rect = QRectF(0, 0, width, height)
+        image_rect.moveCenter(area.center())
+        painter.drawImage(image_rect, self._map)
+        text_pen = painter.pen()
+        frame_pen = text_pen if frame_colour is None else frame_colour
+        painter.setPen(frame_pen)
+        painter.drawRect(image_rect)
+        painter.setPen(text_pen)
 
-            legend = QRectF(8, area.bottom() + 10, area.width(), 12)
-            ramp = self._ramp if self._maximum else self._ramp.copy(0, 0, 1, 1)
-            painter.drawImage(legend, ramp)
-            for fraction in (0, 0.5, 1) if self._maximum else (0,):
-                value = self._maximum * fraction
-                label = f"{value:.3g}{self._unit}"
-                x = legend.left() + legend.width() * fraction
-                label_x = max(
-                    legend.left(),
-                    min(
-                        x - font.horizontalAdvance(label) / 2,
-                        legend.right() - font.horizontalAdvance(label),
-                    ),
-                )
-                painter.drawLine(
-                    QPointF(x, legend.bottom()), QPointF(x, legend.bottom() + 3)
-                )
-                painter.drawText(
-                    QPointF(label_x, legend.bottom() + 5 + font.ascent()), label
-                )
+        legend = QRectF(8, area.bottom() + 10, area.width(), 12)
+        ramp = self._ramp if self._maximum else self._ramp.copy(0, 0, 1, 1)
+        painter.drawImage(legend, ramp)
+        for fraction in (0, 0.5, 1) if self._maximum else (0,):
+            value = self._maximum * fraction
+            label = f"{value:.3g}{self._unit}"
+            x = legend.left() + legend.width() * fraction
+            label_x = max(
+                legend.left(),
+                min(
+                    x - font.horizontalAdvance(label) / 2,
+                    legend.right() - font.horizontalAdvance(label),
+                ),
+            )
+            painter.drawLine(
+                QPointF(x, legend.bottom()), QPointF(x, legend.bottom() + 3)
+            )
+            painter.drawText(
+                QPointF(label_x, legend.bottom() + 5 + font.ascent()), label
+            )
 
 
 class DensityTab(QWidget):
@@ -110,29 +154,45 @@ class DensityTab(QWidget):
         self.settings = (DEFAULT_GRID_SIZE, DEFAULT_GRID_SIZE, 1, MAX_SNAPSHOTS)
         self._interval = QLabel()
         self._interval.setWordWrap(True)
-        self.export_button = QPushButton("Export charts")
-        header = QHBoxLayout()
-        header.addWidget(self._interval, 1)
-        header.addWidget(self.export_button)
 
         self._occupancy = _SpatialMap("Occupancy", "%")
         self._density = _SpatialMap("Mean density", " fish/BL²")
         self._maps = QWidget()
+        self._maps.setBackgroundRole(QPalette.ColorRole.Base)
+        self._maps.setAutoFillBackground(True)
         maps = QHBoxLayout(self._maps)
         maps.setContentsMargins(0, 0, 0, 0)
         maps.addWidget(self._occupancy, 1)
         maps.addWidget(self._density, 1)
 
         layout = QVBoxLayout(self)
-        layout.addLayout(header)
+        layout.addWidget(self._interval)
         layout.addWidget(self._maps, 1)
 
     def capture_charts(self) -> QPixmap:
-        """Capture both maps and their colour scales in one image."""
+        """Capture both maps and colour scales on a white export canvas.
+
+        :return: Density charts at their current layout size.
+        """
         if self._dirty and self._recording is not None:
             self._render_charts(self._recording)
 
-        return self._maps.grab()
+        ratio = self._maps.devicePixelRatioF()
+        image = QPixmap(self._maps.size() * ratio)
+        image.setDevicePixelRatio(ratio)
+        palette = chart_export_palette(self._maps.palette())
+        image.fill(palette.base().color())
+        with QPainter(image) as painter:
+            for chart in (self._occupancy, self._density):
+                painter.save()
+                painter.translate(QPointF(chart.pos()))
+                painter.setClipRect(chart.rect())
+                painter.setFont(chart.font())
+                painter.setPen(palette.text().color())
+                chart.draw_chart(painter, palette.midlight().color())
+                painter.restore()
+
+        return image
 
     def set_recording(self, recording: RunRecording) -> None:
         """Apply the initial interval or use the full range of a replacement run."""

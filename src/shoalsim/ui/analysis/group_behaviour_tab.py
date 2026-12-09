@@ -1,14 +1,36 @@
-"""Plot sample-local group behaviour in polarisation and rotational order space."""
+"""Plot group behaviour in polarisation and rotational order space."""
 
 from math import isfinite, sqrt
 from typing import TypeGuard, override
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QPainter, QPaintEvent, QPen, QPolygonF
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import (
+    QPainter,
+    QPaintEvent,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
+    QLabel,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
+from shoalsim.analysis.analysis_tables import GROUP_DETAIL_HEADERS, group_detail_rows
+from shoalsim.analysis.group_dynamics import DynamicsObservation
 from shoalsim.analysis.group_measurement import GroupAnalysis, GroupMeasurement
+from shoalsim.analysis.run_analysis import format_value
 from shoalsim.model.state import FloatArray
+from shoalsim.ui.analysis.analysis_chart import (
+    CHART_EXPORT_SIZE,
+    chart_export_palette,
+    chart_line_colours,
+)
 from shoalsim.ui.shared.viewport import group_colour
 
 _MAX_GROUP_RADIUS = 14.0
@@ -36,17 +58,70 @@ class GroupBehaviourTab(QWidget):
         layout = QVBoxLayout(self)
         self._plot = _BehaviourPlot()
         layout.addWidget(self._plot, 1)
-        layout.addWidget(QLabel("● Group (area proportional to fish count)"))
+        self._legend = QLabel("● Group (area proportional to fish count)")
+        layout.addWidget(self._legend)
         self._availability = QLabel()
         self._availability.setWordWrap(True)
         layout.addWidget(self._availability)
+        self._geometry = self._geometry_table()
+        layout.addWidget(self._geometry)
 
-    def display(self, analysis: GroupAnalysis, population_values: FloatArray) -> None:
+    @staticmethod
+    def _geometry_table() -> QTableWidget:
+        """Create a read-only group geometry table for display or export.
+
+        :return: Empty table with the group identifier and geometry headings.
+        """
+        table = QTableWidget(0, len(GROUP_DETAIL_HEADERS))
+        table.setHorizontalHeaderLabels(GROUP_DETAIL_HEADERS)
+        table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
+        table.verticalHeader().hide()
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        return table
+
+    def capture_chart(self) -> QPixmap:
+        """Render the current scatter plot on a fixed-size white canvas."""
+        palette = chart_export_palette(self._plot.palette())
+        plot = _BehaviourPlot()
+        plot.groups = self._plot.groups
+        plot.population = self._plot.population
+        plot.setFont(self._plot.font())
+        plot.setPalette(palette)
+        plot.resize(CHART_EXPORT_SIZE)
+
+        image = QPixmap(CHART_EXPORT_SIZE)
+        image.fill(palette.base().color())
+        plot.render(image)
+        return image
+
+    def group_details(self) -> tuple[tuple[str, ...], ...]:
+        """Capture the table headings and all displayed readings as CSV rows."""
+        table = self._geometry
+        columns = range(table.columnCount())
+        headers = tuple(table.horizontalHeaderItem(column).text() for column in columns)
+        rows = tuple(
+            tuple(
+                item.text() if (item := table.item(row, column)) else ""
+                for column in columns
+            )
+            for row in range(table.rowCount())
+        )
+        return (headers, *rows)
+
+    def display(
+        self,
+        analysis: GroupAnalysis,
+        population_values: FloatArray,
+        dynamics: DynamicsObservation,
+    ) -> None:
         """
         Plot the current sample using readings from the common measurement model.
 
-        :param analysis: Sample-local group measurements and sizes.
+        :param analysis: Group measurements and sizes.
         :param population_values: Whole-population readings in METRICS order.
+        :param dynamics: Motion and neighbour readings for the selected sample.
         """
         groups = []
         for group in analysis.groups:
@@ -74,6 +149,28 @@ class GroupBehaviourTab(QWidget):
             messages.append("Whole population has undefined readings")
 
         self._availability.setText("  ·  ".join(messages))
+        self._display_group_readings(analysis, dynamics)
+
+    def _display_group_readings(
+        self, analysis: GroupAnalysis, dynamics: DynamicsObservation
+    ) -> None:
+        """List geometry, motion and neighbour readings for every group.
+
+        :param analysis: Current sample measurements, including groups without
+            defined behavioural plot coordinates.
+        :param dynamics: Motion and neighbour readings for the selected sample.
+        """
+        self._geometry.setRowCount(analysis.group_count)
+        for row, values in enumerate(group_detail_rows(analysis, dynamics)):
+            for column, value in enumerate(values):
+                text = value if isinstance(value, str) else format_value(value)
+                item = QTableWidgetItem(text)
+                if column == 0:
+                    item.setBackground(group_colour(analysis.groups[row].display_id))
+
+                self._geometry.setItem(row, column, item)
+
+        self._geometry.resizeColumnsToContents()
 
 
 class _BehaviourPlot(QWidget):
@@ -95,6 +192,7 @@ class _BehaviourPlot(QWidget):
         """
         area = QRectF(self.rect()).adjusted(66, 28, -28, -58)
         with QPainter(self) as painter:
+            painter.fillRect(self.rect(), self.palette().base())
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             self._draw_axes(painter, area)
             self._draw_markers(painter, area)
@@ -107,18 +205,24 @@ class _BehaviourPlot(QWidget):
         :param area: Plot bounds in widget pixels.
         """
         palette = self.palette()
+        grid_colour, axis_colour = chart_line_colours(palette)
         centre = Qt.AlignmentFlag.AlignCenter
         for tick in range(_TICK_COUNT):
             value = tick / (_TICK_COUNT - 1)
             x = area.left() + value * area.width()
             y = area.bottom() - value * area.height()
-            painter.setPen(palette.mid().color())
+            painter.setPen(grid_colour)
             painter.drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()))
             painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             painter.setPen(palette.text().color())
             label = f"{value:g}"
             painter.drawText(QRectF(x - 25, area.bottom() + 5, 50, 22), centre, label)
             painter.drawText(QRectF(area.left() - 42, y - 11, 38, 22), centre, label)
+
+        painter.setPen(axis_colour)
+        painter.drawLine(area.topLeft(), area.bottomLeft())
+        painter.drawLine(area.bottomLeft(), area.bottomRight())
+        painter.setPen(palette.text().color())
 
         painter.drawText(
             QRectF(area.left(), area.bottom() + 29, area.width(), 22),
@@ -147,7 +251,7 @@ class _BehaviourPlot(QWidget):
                 # Circle area scales with member count relative to the largest
                 # plotted group in this sample.
                 radius = _MAX_GROUP_RADIUS * sqrt(group.size / largest)
-                painter.setBrush(group_colour(group.component_id))
+                painter.setBrush(group_colour(group.display_id))
                 painter.drawEllipse(self._position(area, point), radius, radius)
 
         if self.population is not None:

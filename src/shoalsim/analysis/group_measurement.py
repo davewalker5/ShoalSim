@@ -8,20 +8,70 @@ import numpy as np
 from shoalsim.analysis.measurement import (
     DEFAULT_ENCOUNTER_DISTANCE,
     Measurements,
+    group_centre_coordinates,
     measure,
 )
-from shoalsim.model.configuration import Configuration
+from shoalsim.model.configuration import Boundary, Configuration
 from shoalsim.model.spatial import SpatialGroups
-from shoalsim.model.state import Snapshot
+from shoalsim.model.state import FloatArray, Snapshot
+
+GROUP_GEOMETRY_HEADERS = (
+    "Centre X (BL)",
+    "Centre Y (BL)",
+    "X extent (BL)",
+    "Y extent (BL)",
+)
+
+
+@dataclass(frozen=True)
+class GroupGeometry:
+    """Axis-aligned group geometry in BL, with independently optional centres."""
+
+    centre_x: float | None
+    centre_y: float | None
+    extent_x: float
+    extent_y: float
+
+
+def _measure_geometry(
+    positions: FloatArray, periodic_size: FloatArray | None
+) -> GroupGeometry:
+    """Calculate the centre and shortest axis-aligned spans containing the fish.
+
+    :param positions: Non-empty Cartesian positions of the group members in BL.
+    :param periodic_size: Arena dimensions in BL, or None for enclosed boundaries.
+    :return: Measured centre and extents in BL.
+    """
+    centre_x, centre_y = group_centre_coordinates(positions, periodic_size)
+    if periodic_size is None:
+        extents = np.ptp(positions, axis=0)
+    else:
+        # Cutting each wraparound axis at its largest empty gap yields the
+        # shortest interval containing all fish, even if the centre is ambiguous.
+        ordered = np.sort(positions % periodic_size, axis=0)
+        # A cut at the gap across the seam leaves the direct span. A cut at
+        # an internal gap leaves the arena length minus that gap.
+        direct_span = ordered[-1] - ordered[0]
+        largest_internal_gap = np.diff(ordered, axis=0).max(axis=0)
+        extents = np.minimum(direct_span, periodic_size - largest_internal_gap)
+
+    return GroupGeometry(centre_x, centre_y, float(extents[0]), float(extents[1]))
 
 
 @dataclass(frozen=True)
 class GroupMeasurement:
-    """Measurements for one multi-fish component, using its sample-local ID."""
+    """Measurements and identifiers for one multi-fish component."""
 
     component_id: int
     size: int
     behaviour: Measurements
+    persistent_id: int | None = None
+    geometry: GroupGeometry | None = None
+
+    @property
+    def display_id(self) -> int:
+        """Return the identifier used for labels and colours."""
+        return self.component_id if self.persistent_id is None else self.persistent_id
 
 
 @dataclass(frozen=True)
@@ -152,6 +202,11 @@ def measure_groups(
 
     # A group represents an association of at least two fish. Isolated fish
     # still contribute to the population totals.
+    periodic_size = (
+        np.array([config.width, config.height], dtype=float)
+        if config.boundary is Boundary.PERIODIC
+        else None
+    )
     measurements = []
     for component_id, members in enumerate(spatial_groups.components):
         if len(members) < 2:
@@ -167,7 +222,20 @@ def measure_groups(
             speeds=snapshot.speeds[indices] if snapshot.speeds is not None else None,
         )
         behaviour = measure(subset, config, encounter_distance)
-        measurements.append(GroupMeasurement(component_id, len(members), behaviour))
+        persistent_id = (
+            spatial_groups.persistent_ids[component_id]
+            if spatial_groups.persistent_ids
+            else None
+        )
+        measurements.append(
+            GroupMeasurement(
+                component_id,
+                len(members),
+                behaviour,
+                persistent_id,
+                _measure_geometry(subset.positions, periodic_size),
+            )
+        )
 
     groups = tuple(measurements)
     sizes = tuple(group.size for group in groups)
