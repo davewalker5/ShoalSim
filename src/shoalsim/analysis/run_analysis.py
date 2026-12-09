@@ -15,6 +15,7 @@ from shoalsim.analysis.group_measurement import (
     measure_groups,
 )
 from shoalsim.analysis.measurement import METRIC_VERSION, measure
+from shoalsim.analysis.structural_events import StructuralEvent, StructuralEventDetector
 from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.model.state import FloatArray
 from shoalsim.persistence.recording import RunRecording
@@ -99,6 +100,7 @@ class RunAnalysis:
     group_settings: SpatialGroupSettings | None = None
     group_values: FloatArray | None = None
     group_history: tuple[GroupIdentity, ...] = ()
+    structural_events: tuple[StructuralEvent, ...] = ()
 
 
 def _group_readings(analysis: GroupAnalysis) -> list[float | int | None]:
@@ -181,6 +183,8 @@ def analyse(
     )
     tracker = GroupIdentityTracker()
     group_history = []
+    detector = StructuralEventDetector(recording.config.time_step)
+    structural_events = []
     last_percent = -1
     for index, sample in enumerate(recording.samples):
         if cancelled.is_set():
@@ -193,7 +197,9 @@ def analyse(
         values[index] = [getattr(measurement, metric.field) for metric in METRICS]
         if group_values is not None and group_settings is not None:
             groups = identify_groups(sample, recording.config, group_settings)
-            group_history.append(tracker.observe(groups))
+            identity = tracker.observe(groups)
+            group_history.append(identity)
+            structural_events.extend(detector.observe(groups, identity))
             measured = measure_groups(
                 sample, recording.config, groups, encounter_distance
             )
@@ -225,6 +231,7 @@ def analyse(
         group_settings=group_settings,
         group_values=group_values,
         group_history=tuple(group_history),
+        structural_events=(*structural_events, *detector.finish()),
     )
 
 

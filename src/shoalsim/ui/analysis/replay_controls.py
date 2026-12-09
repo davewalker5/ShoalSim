@@ -98,7 +98,7 @@ class ReplayControls(QWidget):
         view_action: QWidget | None = None,
         *,
         zoom_slider: QSlider | None = None,
-        group_behaviour_action: QWidget | None = None,
+        group_behaviour_actions: tuple[QWidget, ...] = (),
         density_action: QWidget | None = None,
         chart_actions: tuple[QWidget, ...] = (),
     ) -> None:
@@ -108,7 +108,7 @@ class ReplayControls(QWidget):
         :param replay: Shared source of playback state.
         :param view_action: Optional replay-tab action beside the speed selector.
         :param zoom_slider: Optional replay-tab viewport magnification control.
-        :param group_behaviour_action: Optional Group Behaviour tab chart action.
+        :param group_behaviour_actions: Group Behaviour tab buttons in display order.
         :param density_action: Optional Density tab export action.
         :param chart_actions: Charts tab buttons in display order.
         """
@@ -177,7 +177,7 @@ class ReplayControls(QWidget):
             buttons.addWidget(view_action)
             self._view_actions.append(view_action)
 
-        for action in (group_behaviour_action, density_action):
+        for action in (*group_behaviour_actions, density_action):
             if action is not None:
                 buttons.addWidget(action)
                 action.hide()

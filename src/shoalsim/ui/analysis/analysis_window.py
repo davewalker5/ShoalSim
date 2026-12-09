@@ -87,6 +87,7 @@ from shoalsim.ui.analysis.group_behaviour_tab import GroupBehaviourTab
 from shoalsim.ui.analysis.replay import ReplayController
 from shoalsim.ui.analysis.replay_controls import ReplayControls
 from shoalsim.ui.analysis.spatial_structure_tab import GroupsTab, PopulationTab
+from shoalsim.ui.analysis.structural_timeline import StructuralTimeline
 from shoalsim.ui.shared.viewport import Viewport
 
 
@@ -321,6 +322,9 @@ class AnalysisWindow(QMainWindow):
         self._replay_zoom.valueChanged.connect(self._change_replay_zoom)
         self._group_chart_export_button = QPushButton("Export Chart")
         self._group_chart_export_button.clicked.connect(self._export_group_chart)
+        self._timeline = StructuralTimeline(self)
+        self._timeline_button = QPushButton("Timeline")
+        self._timeline_button.clicked.connect(self._open_timeline)
         self._replay_tab = self._build_replay_tab()
         self._groups_tab = GroupsTab()
         self._population_tab = PopulationTab()
@@ -344,7 +348,10 @@ class AnalysisWindow(QMainWindow):
             self._replay,
             self._view_export_button,
             zoom_slider=self._replay_zoom,
-            group_behaviour_action=self._group_chart_export_button,
+            group_behaviour_actions=(
+                self._group_chart_export_button,
+                self._timeline_button,
+            ),
             density_action=self._density_export_button,
             chart_actions=(
                 self._select_charts,
@@ -369,6 +376,7 @@ class AnalysisWindow(QMainWindow):
         tab = self._tabs.currentWidget()
         self._replay_controls.set_view_actions_visible(tab is self._replay_tab)
         self._group_chart_export_button.setVisible(tab is self._group_behaviour_tab)
+        self._timeline_button.setVisible(tab is self._group_behaviour_tab)
         self._density_export_button.setVisible(tab is self._density_tab)
         self._replay_controls.set_chart_actions_visible(tab is self._time_series_tab)
 
@@ -741,6 +749,11 @@ class AnalysisWindow(QMainWindow):
             source.with_name(f"{source.stem}-group-behaviour-step-{sample.step}.png"),
             "Export Chart",
         )
+
+    def _open_timeline(self) -> None:
+        """Show the structural events detected in the current recording."""
+        if self._analysis is not None:
+            self._timeline.open_for(self._analysis.structural_events)
 
     def _choose_view_png(
         self,

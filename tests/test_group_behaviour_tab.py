@@ -9,7 +9,14 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QTableWidgetItem
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QTableView,
+    QTableWidgetItem,
+)
 
 from shoalsim.analysis.measurement import DEFAULT_ENCOUNTER_DISTANCE
 from shoalsim.analysis.run_analysis import analyse
@@ -51,10 +58,29 @@ def test_group_behaviour_follows_replay_and_connectivity(tmp_path: Path) -> None
         window._display(result)
         tab = window._group_behaviour_tab
         assert window._tabs.tabText(window._tabs.indexOf(tab)) == "Group Behaviour"
+        assert not window._timeline_button.isVisible()
         window._tabs.setCurrentWidget(tab)
         window.show()
         application.processEvents()
         assert not tab.grab().isNull()
+        timeline_button = window._timeline_button
+        assert timeline_button.isVisible()
+        assert (
+            timeline_button.geometry().left()
+            > window._group_chart_export_button.geometry().right()
+        )
+        timeline_button.click()
+        timeline = window._timeline
+        assert timeline.isVisible()
+        model = timeline.findChild(QTableView).model()
+        assert model.rowCount() == len(result.structural_events)
+        assert model.index(0, 0).data() == "0 s"
+        assert model.index(0, 1).data() == "0"
+        assert "Group formation" in model.index(0, 2).data()
+        timeline.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Close
+        ).click()
+        assert not timeline.isVisible()
 
         plot = tab._plot
         assert [group.component_id for group, _ in plot.groups] == [1, 2]
