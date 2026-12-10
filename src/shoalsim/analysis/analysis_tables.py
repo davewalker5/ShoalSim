@@ -199,12 +199,12 @@ def event_description(event: StructuralEvent) -> str:
     elif event.kind is StructuralEventType.ARRIVAL:
         transition = f"Ungrouped → {after}"
 
-    initial = "Initial sample · " if event.previous_step is None else ""
+    initial = "Initial sample - " if event.previous_step is None else ""
     persisted = ""
     if event.persistent_fish_indices:
         persisted = f", {len(event.persistent_fish_indices)} persisted"
 
     return (
-        f"{initial}{transition} · {len(event.fish_indices)} fish"
-        f"{persisted} · {event.status}"
+        f"{initial}{transition} : {len(event.fish_indices)} fish"
+        f"{persisted} : {event.status}"
     )

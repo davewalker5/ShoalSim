@@ -106,9 +106,14 @@ class StructuralEventDetector:
                 "Event samples must be chronological with fixed fish count."
             )
 
+        # Translate sample-local components into persistent group IDs in fish
+        # order. An isolated fish has no group ID.
         membership = tuple(identity.ids[component] for component in groups.membership)
         sizes = Counter(group_id for group_id in membership if group_id is not None)
         new_groups = sizes.keys() - set(self._membership)
+
+        # Assess the previous transition while its fish are still grouped by
+        # their source and destination from that transition.
         assessed = tuple(
             self._assess(event, groups.step, membership, sizes, new_groups)
             for event in self._pending
@@ -116,6 +121,9 @@ class StructuralEventDetector:
         before = Counter(
             group_id for group_id in self._membership if group_id is not None
         )
+
+        # Collect fish that made the same membership change. This also keeps
+        # fish that stayed together, which can count towards a merger or split.
         cohorts: _Cohorts = defaultdict(list)
         for fish, target in enumerate(membership):
             source = self._membership[fish] if self._step is not None else None
@@ -151,6 +159,9 @@ class StructuralEventDetector:
         :param cohorts: Fish indices grouped by old and new identity.
         :return: Raw events in deterministic order.
         """
+        # Compare the IDs present at both samples. A newly seen ID gives a
+        # formation candidate, and an ID that disappears gives a dissolution
+        # candidate. The same change can also produce a merger or split.
         formed: dict[int, list[int]] = defaultdict(list)
         dissolved: dict[int, list[int]] = defaultdict(list)
         for (source, target), fish in cohorts.items():
@@ -183,6 +194,9 @@ class StructuralEventDetector:
                 )
             )
 
+        # Each overlap connects one earlier group to one current group and
+        # counts the fish they share. A single shared fish is too few to count
+        # towards either a merger or a split.
         incoming: dict[int, list[MembershipOverlap]] = defaultdict(list)
         outgoing: dict[int, list[MembershipOverlap]] = defaultdict(list)
         for edge in identity.overlaps:
@@ -191,22 +205,26 @@ class StructuralEventDetector:
 
             source, target = edge.predecessor_id, edge.successor_id
 
-            # An established recipient can merge with a retired donor that
-            # sent at least half its fish. Transfers between continuing groups
-            # do not qualify. For a split, new branches must derive at least
-            # half of their membership from the parent.
+            # For a merger, collect links by current group. Fish that stayed
+            # under the same ID qualify. A donor with a different ID must have
+            # disappeared and sent at least half of its former members here.
             if source == target or (
                 source not in after
                 and edge.shared_fish >= _MINIMUM_LINEAGE_FRACTION * before[source]
             ):
                 incoming[target].append(edge)
 
+            # For a split, collect links by earlier group. Fish that kept the
+            # original ID qualify. A group with a new ID must have received
+            # at least half of its current members from the earlier group.
             if source == target or (
                 target not in before
                 and edge.shared_fish >= _MINIMUM_LINEAGE_FRACTION * after[target]
             ):
                 outgoing[source].append(edge)
 
+        # A merger needs two qualifying sources for the same current group.
+        # A split needs two qualifying destinations from the same earlier group.
         for kind, branches in (
             (StructuralEventType.MERGER, incoming),
             (StructuralEventType.SPLIT, outgoing),
@@ -233,9 +251,13 @@ class StructuralEventDetector:
                     )
                 )
 
+        # The first sample can show groups already present, but there is no
+        # preceding sample from which to infer individual movements.
         if self._step is None:
             return events
 
+        # Record departures, arrivals and transfers independently of any
+        # group-level events. Fish changing between the same pair share an event.
         for (source, target), members in cohorts.items():
             if source == target:
                 continue
@@ -310,6 +332,7 @@ class StructuralEventDetector:
         """
         persistent_fish = ()
         if event.kind is StructuralEventType.FORMATION:
+            # At least two of the founding members must still be in the group.
             target = event.after[0].group_id
             persists = (
                 sum(membership[fish] == target for fish in event.fish_indices)
@@ -317,7 +340,8 @@ class StructuralEventDetector:
             )
         elif event.kind is StructuralEventType.DISSOLUTION:
             # A retired ID is never reused. Look for the same fish regrouping
-            # under a fresh ID before treating the dissolution as persistent.
+            # under a fresh ID. The regrouped fish must number at least two
+            # and make up at least half of both the old and the new group.
             regrouped = Counter(
                 group_id
                 for fish in event.fish_indices
@@ -333,6 +357,9 @@ class StructuralEventDetector:
                 for group_id, count in regrouped.items()
             )
         elif event.lineage:
+            # Check each merger or split link separately. At least two fish
+            # and at least half of the original shared fish must still be
+            # in that link's destination group.
             persists = all(
                 sum(
                     membership[fish] == edge.successor_id
@@ -345,6 +372,8 @@ class StructuralEventDetector:
                 for edge in event.lineage
             )
         else:
+            # A movement persists if any fish still has the destination
+            # membership. For a departure, that means remaining ungrouped.
             target = event.after[0].group_id if event.after else None
             persistent_fish = tuple(
                 fish for fish in event.fish_indices if membership[fish] == target
