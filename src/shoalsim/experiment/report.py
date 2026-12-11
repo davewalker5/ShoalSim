@@ -5,7 +5,9 @@ from html import escape
 from importlib.resources import files
 from json import JSONEncoder
 from pathlib import Path
+from textwrap import indent
 
+from shoalsim.analysis.rotational_events import RotationalEventType
 from shoalsim.experiment.comparison import (
     COMPARISON_VERSION,
     RUN_MEAN_RANGE_RULE,
@@ -13,6 +15,12 @@ from shoalsim.experiment.comparison import (
     ComparativeAnalysis,
     MetricComparison,
     WindowComparison,
+)
+from shoalsim.experiment.milestones import (
+    MILESTONE_RULE,
+    RunMilestones,
+    TrajectoryMilestones,
+    structure_series,
 )
 from shoalsim.experiment.models import Number
 from shoalsim.experiment.output_paths import output_path
@@ -40,14 +48,19 @@ def _table(headings: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
     :param rows: Plain-text data rows.
     :return: HTML table within a scrollable container.
     """
-    header = "".join(f'<th scope="col">{escape(label)}</th>' for label in headings)
-    body = "".join(
-        "<tr>" + "".join(f"<td>{escape(value)}</td>" for value in row) + "</tr>"
+    header = "\n".join(f'<th scope="col">{escape(label)}</th>' for label in headings)
+    body = "\n".join(
+        "<tr>\n"
+        + indent("\n".join(f"<td>{escape(value)}</td>" for value in row), "  ")
+        + "\n</tr>"
         for row in rows
     )
     return (
-        f'<div class="table"><table><thead><tr>{header}</tr></thead>'
-        f"<tbody>{body}</tbody></table></div>"
+        '<div class="table">\n  <table>\n    <thead>\n      <tr>\n'
+        + indent(header, "        ")
+        + "\n      </tr>\n    </thead>\n    <tbody>\n"
+        + indent(body, "      ")
+        + "\n    </tbody>\n  </table>\n</div>\n"
     )
 
 
@@ -91,12 +104,14 @@ def _metric_table(result: MetricComparison) -> str:
         rows.append((run.run_id, actual_interval, observations, *map(_number, stats)))
 
     unit = result.measurement.unit
-    text = f"<h4>{escape(label)} ({escape(unit)})</h4>"
+    text = f"<h4>{escape(label)} ({escape(unit)})</h4>\n"
     text += _table(
         ("Run", "Observed interval (s)", "Valid / selected", *STATISTIC_NAMES), rows
     )
     if result.finding is None:
-        return text + "<p>Cross-run comparison requires two runs with observations.</p>"
+        return (
+            text + "<p>Cross-run comparison requires two runs with observations.</p>\n"
+        )
 
     finding = result.finding
     minimum_runs = escape(", ".join(finding.minimum_runs))
@@ -113,7 +128,7 @@ def _metric_table(result: MetricComparison) -> str:
     mean, _, _, sd = result.across_run_means
     return text + (
         f"<p>{comparison} Mean of run means {_number(mean)}. "
-        f"Population SD of run means {_number(sd)}.</p>"
+        f"Population SD of run means {_number(sd)}.</p>\n"
     )
 
 
@@ -126,7 +141,8 @@ def _window_section(result: WindowComparison) -> str:
     title = escape(result.window.name)
     selection = escape(_window_label(result.window))
     metrics = "".join(_metric_table(metric) for metric in result.metrics)
-    return f"<section><h2>{title}</h2><p>{selection}.</p>{metrics}</section>"
+    content = f"<h2>{title}</h2>\n<p>{selection}.</p>\n{metrics}"
+    return f"<section>\n{indent(content, '  ')}</section>\n"
 
 
 def _provenance(analysis: ComparativeAnalysis) -> str:
@@ -173,27 +189,185 @@ def _provenance(analysis: ComparativeAnalysis) -> str:
         coverage,
     )
     warnings_html = (
-        "<ul>" + "".join(warnings) + "</ul>"
+        "<ul>\n" + indent("\n".join(warnings), "  ") + "\n</ul>\n"
         if warnings
-        else "<p>Workbook validation reported no warnings.</p>"
+        else "<p>Workbook validation reported no warnings.</p>\n"
     )
-    return (
-        "<section><h2>Sources and validation</h2>"
+    section = (
+        "<h2>Sources and validation</h2>\n"
         + content
         + warnings_html
-        + "<h3>Settings and coverage differences</h3>"
+        + "<h3>Settings and coverage differences</h3>\n"
         + (
             _table(("Field", *(run.folder.name for run in runs)), differences)
             if differences
-            else "<p>No differences recorded across these inputs.</p>"
+            else "<p>No differences recorded across these inputs.</p>\n"
         )
-        + "<details><summary>Common settings and coverage</summary>"
-        + _table(
-            ("Field", "Value"),
-            [(name, str(value)) for name, value in experiment.common_settings.items()],
+        + "<details>\n  <summary>Common settings and coverage</summary>\n"
+        + indent(
+            _table(
+                ("Field", "Value"),
+                [
+                    (name, str(value))
+                    for name, value in experiment.common_settings.items()
+                ],
+            ),
+            "  ",
         )
-        + "</details></section>"
+        + "</details>\n"
     )
+    return f"<section>\n{indent(section, '  ')}</section>\n"
+
+
+def _milestone_cells(trajectory: TrajectoryMilestones) -> tuple[str, ...]:
+    """Format observed crossings, sustained intervals and stability evidence.
+
+    :param trajectory: Full-run results for one run and measurement.
+    :return: Plain text for the crossing, confirmation, episodes and coverage cells.
+    """
+    if not trajectory.valid_samples:
+        return ("Unavailable", "Unavailable", "—", str(trajectory.unavailable_samples))
+
+    first = f"{trajectory.first.time_s:g} s" if trajectory.first else "Never attained"
+    episodes = trajectory.episodes
+    sustained = (
+        f"{episodes[0].onset.time_s:g} s "
+        f"(confirmed {episodes[0].confirmation.time_s:g} s)"
+        if episodes
+        else "Never confirmed"
+    )
+    details = "; ".join(
+        f"{episode.onset.time_s:g}–{episode.end.time_s:g} s "
+        f"({episode.duration_s:g} s, {episode.end_reason}"
+        + (", recovery" if episode.recovery else "")
+        + f", population SD {episode.population_sd:.4g})"
+        for episode in episodes
+    )
+    return first, sustained, details or "—", str(trajectory.unavailable_samples)
+
+
+def _group_order_cells(run: RunMilestones) -> tuple[str, ...]:
+    """Summarise final spatial counts and exported group-level order evidence.
+
+    :param run: Full-run assessment for one replicate.
+    :return: Plain text for the replicate's spatial and group-event cells.
+    """
+    final = run.final_structure
+    structure = (
+        f"{final.groups} groups, {final.singletons} singletons, "
+        f"largest {final.largest_group}/{final.population} fish at {final.time_s:g} s"
+        if final
+        else "Unavailable"
+    )
+    order = run.group_order
+    if order is None:
+        return run.run_id, structure, "Unavailable", "Unavailable"
+
+    establishments = [
+        event for event in order.events if event.kind == RotationalEventType.ESTABLISHED
+    ]
+    first = min(establishments, key=lambda event: event.onset_s, default=None)
+    group = (
+        f"{first.group} at {first.onset_s:g} s, confirmed {first.confirmation_s:g} s "
+        f"(Event Timeline row {first.row})"
+        if first
+        else "Never confirmed"
+    )
+    group += (
+        f". {len(establishments)} confirmed establishments, "
+        f"{len(order.events) - len(establishments)} losses"
+    )
+    settings = order.settings
+    criteria = (
+        f"≥ {settings.establishment_threshold:g} for "
+        f"{settings.establishment_persistence:g} s; loss below "
+        f"{settings.loss_threshold:g} for {settings.loss_persistence:g} s"
+        if settings
+        else "Unavailable"
+    )
+    return run.run_id, structure, group, criteria
+
+
+def _milestones_section(analysis: ComparativeAnalysis) -> str:
+    """Compare when and for how long each replicate sustained behaviour.
+
+    :param analysis: Experiment comparison with full-run milestone evidence.
+    :return: HTML section with interpretation, thresholds and replicate comparisons.
+    """
+    settings = analysis.milestone_settings
+    parts = [
+        "<h2>Emergence, aggregation and stability</h2>",
+        "<p>Milestones use all recorded samples. A first crossing can be temporary. "
+        "A sustained span begins at the first qualifying sample once persistence "
+        "is confirmed. Times at the start or end of the recording are coverage "
+        "limits. Missing samples interrupt established spans.</p>",
+        f"<p>Grouped fraction ≥ {settings.aggregation:g}; largest group fraction "
+        f"≥ {settings.dominant_group:g}. Both divide by all fish, including "
+        f"singletons. Group-weighted order and polarisation establish at "
+        f"≥ {settings.establishment:g} and are lost below {settings.loss:g}. "
+        f"Entry and exit require {settings.persistence_s:g} s of consecutive "
+        "qualifying observations. Aggregation exits below its entry threshold.</p>",
+    ]
+    measurements = dict.fromkeys(
+        item.measurement for run in analysis.milestones for item in run.trajectories
+    )
+    for measurement in measurements:
+        rows = []
+        onsets = []
+        durations = []
+        for run in analysis.milestones:
+            result = next(
+                (item for item in run.trajectories if item.measurement == measurement),
+                None,
+            )
+            if result is None:
+                rows.append((run.run_id, "Unavailable", "Unavailable", "—", "—"))
+                continue
+
+            rows.append((run.run_id, *_milestone_cells(result)))
+            if result.episodes:
+                onsets.append(result.episodes[0].onset.time_s)
+                durations.append(sum(episode.duration_s for episode in result.episodes))
+
+        heading = escape(f"{measurement.basis} · {measurement.label}")
+        parts.append(f"<h3>{heading}</h3>")
+        if len(onsets) >= 2:
+            parts.append(
+                f"<p>Established in {len(onsets)} of {len(rows)} runs. "
+                f"First sustained onset ranges from {min(onsets):g} "
+                f"to {max(onsets):g} s. "
+                f"Total established time ranges from {min(durations):g} to "
+                f"{max(durations):g} s among those runs.</p>"
+            )
+
+        parts.append(
+            _table(
+                (
+                    "Run",
+                    "First crossing",
+                    "First sustained onset",
+                    "Established spans",
+                    "Unavailable samples",
+                ),
+                rows,
+            )
+        )
+
+    parts.append("<h3>Final spatial structure and confirmed group rotation</h3>")
+    parts.append("<p>Group events use the workbook's recorded detector settings.</p>")
+    parts.append(
+        _table(
+            (
+                "Run",
+                "Final structure",
+                "Recorded group rotation",
+                "Group detector criteria",
+            ),
+            [_group_order_cells(run) for run in analysis.milestones],
+        )
+    )
+    content = "\n".join(part.rstrip("\n") for part in parts)
+    return f"<section>\n{indent(content, '  ')}\n</section>\n"
 
 
 def _render_html(analysis: ComparativeAnalysis, name: str) -> str:
@@ -207,38 +381,61 @@ def _render_html(analysis: ComparativeAnalysis, name: str) -> str:
     runs = analysis.experiment.runs
     series_by_metric = {}
     for run in runs:
-        for series in run.series:
+        for series in (*run.series, *structure_series(run)):
             series_by_metric.setdefault(series.measurement, []).append(
                 (run.folder.name, series)
             )
 
+    assessments = {
+        item.measurement: item
+        for run in analysis.milestones
+        for item in run.trajectories
+    }
     charts = []
     for metric, traces in series_by_metric.items():
         heading = escape(f"{metric.basis} {metric.label.lower()} ({metric.unit})")
-        chart = render_overlay(tuple(traces), analysis.experiment.threshold)
-        charts.append(f"<figure><h3>{heading}</h3>{chart}</figure>")
+        assessed = assessments.get(metric)
+        references = ()
+        if assessed is not None:
+            references = (("Entry", assessed.threshold),)
+            if assessed.loss_threshold != assessed.threshold:
+                references += (("Loss", assessed.loss_threshold),)
+
+        chart = render_overlay(tuple(traces), analysis.experiment.threshold, references)
+        content = indent(f"<h3>{heading}</h3>\n{chart}", "  ")
+        charts.append(f"<figure>\n{content}\n</figure>")
 
     windows = "".join(_window_section(window) for window in analysis.windows)
     # Embed the bundled stylesheet so the exported report can be moved on its own.
     stylesheet = files("shoalsim").joinpath("assets", "experiment-report.css")
     styles = stylesheet.read_text(encoding="utf-8")
-    return (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{title}</title><style>\n{styles}</style></head><body><main>"
-        f"<h1>{title}</h1><p>{len(runs)} validated run(s). "
-        '<a href="analysis-results.json">Structured results and source rows</a></p>'
+    # Indent blocks at their boundaries. Keep inline links with the surrounding
+    # text so formatting cannot introduce spaces within sentences.
+    body = (
+        f"<h1>{title}</h1>\n<p>{len(runs)} validated run(s). "
+        '<a href="analysis-results.json">Structured results and source rows</a></p>\n'
         "<p>Each run contributes one mean to cross-run statistics. Each mean uses "
         "available observations within the selected window. These comparisons "
         "describe the recorded runs. Check coverage and settings before interpreting "
-        "differences.</p>"
+        "differences.</p>\n"
+        + _milestones_section(analysis)
         + windows
-        + "<section><h2>Recorded trajectories</h2>"
-        + "<p>All saved times are shown. Gaps indicate unavailable measurements.</p>"
-        + "".join(charts)
-        + "</section>"
+        + "<section>\n  <h2>Recorded trajectories</h2>\n"
+        + "  <p>All saved times are shown. "
+        "Gaps indicate unavailable measurements.</p>\n"
+        + indent("\n".join(charts) + "\n", "  ")
+        + "</section>\n"
         + _provenance(analysis)
-        + "</main></body></html>\n"
+    )
+    return (
+        '<!doctype html>\n<html lang="en">\n  <head>\n'
+        '    <meta charset="utf-8">\n'
+        '    <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"    <title>{title}</title>\n"
+        f"    <style>\n{indent(styles, '      ')}    </style>\n"
+        "  </head>\n  <body>\n    <main>\n"
+        f"{indent(body, '      ')}"
+        "    </main>\n  </body>\n</html>\n"
     )
 
 
@@ -257,7 +454,9 @@ def _json_payload(analysis: ComparativeAnalysis, root: Path) -> dict[str, object
         "experiment_root": str(root.absolute()),
         "time_unit": "s",
         "statistics_order": STATISTIC_NAMES,
-        "rules": [RUN_MEAN_RANGE_RULE],
+        "rules": [RUN_MEAN_RANGE_RULE, MILESTONE_RULE],
+        "milestone_settings": asdict(analysis.milestone_settings),
+        "milestones": [asdict(run) for run in analysis.milestones],
         "settling_threshold_s": experiment.threshold,
         "validation": {
             "common_settings": experiment.common_settings,
@@ -284,7 +483,9 @@ def _json_payload(analysis: ComparativeAnalysis, root: Path) -> dict[str, object
                 "warnings": run.warnings,
                 "coverage_s": (run.first_time, run.last_time),
                 "sample_interval_s": run.sample_interval,
-                "series": [asdict(series) for series in run.series],
+                "series": [
+                    asdict(series) for series in (*run.series, *structure_series(run))
+                ],
             }
             for run in experiment.runs
         ],

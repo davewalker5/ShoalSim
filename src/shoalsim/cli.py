@@ -16,6 +16,7 @@ from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
 from shoalsim.analysis.run_analysis import analyse
 from shoalsim.experiment.comparison import compare_runs
 from shoalsim.experiment.csv_export import export_summary
+from shoalsim.experiment.milestones import MilestoneSettings
 from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
 from shoalsim.experiment.report import export_report
 from shoalsim.experiment.summary import load_experiment, summarise
@@ -84,6 +85,19 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--report-folder", type=Path, help="Destination directory for HTML and JSON"
     )
+    milestone_flags = (
+        ("--aggregation-threshold", "Grouped fish fraction required for aggregation"),
+        (
+            "--dominant-group-threshold",
+            "Population fraction required in the largest group",
+        ),
+        ("--order-threshold", "Establishment threshold for group-weighted order"),
+        ("--order-loss-threshold", "Loss threshold for group-weighted order"),
+        ("--milestone-persistence", "Seconds of consecutive qualifying observations"),
+    )
+    for flag, description in milestone_flags:
+        parser.add_argument(flag, type=float, help=description)
+
     parser.add_argument(
         "--window-start", type=float, help="Inclusive custom interval start in seconds"
     )
@@ -150,6 +164,17 @@ def _validate_arguments(
     :param parser: Parser used to report usage errors.
     :param options: Parsed stage and path arguments.
     """
+    report_values = (
+        options.report_folder,
+        options.window_start,
+        options.window_end,
+        options.aggregation_threshold,
+        options.dominant_group_threshold,
+        options.order_threshold,
+        options.order_loss_threshold,
+        options.milestone_persistence,
+    )
+    report_options = any(value is not None for value in report_values)
     if options.experiment:
         if (
             options.simulate
@@ -177,15 +202,8 @@ def _validate_arguments(
         if options.output is not None and not options.summarise:
             parser.error("experiment --output requires --summarise")
 
-        if not options.analyse and any(
-            value is not None
-            for value in (
-                options.report_folder,
-                options.window_start,
-                options.window_end,
-            )
-        ):
-            parser.error("report folder and custom interval options require -an")
+        if not options.analyse and report_options:
+            parser.error("Report options require experiment analysis (-E -an).")
 
         return
 
@@ -195,9 +213,7 @@ def _validate_arguments(
         or options.an
         or options.folder is not None
         or options.threshold is not None
-        or options.report_folder is not None
-        or options.window_start is not None
-        or options.window_end is not None
+        or report_options
     ):
         parser.error("experiment options require --experiment")
 
@@ -445,8 +461,24 @@ def _experiment(options: argparse.Namespace) -> None:
             print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
 
     if options.analyse:
+        requested = {
+            "aggregation": options.aggregation_threshold,
+            "dominant_group": options.dominant_group_threshold,
+            "establishment": options.order_threshold,
+            "loss": options.order_loss_threshold,
+            "persistence_s": options.milestone_persistence,
+        }
         comparison = compare_runs(
-            experiment, start_s=options.window_start, end_s=options.window_end
+            experiment,
+            start_s=options.window_start,
+            end_s=options.window_end,
+            milestone_settings=MilestoneSettings(
+                **{
+                    name: value
+                    for name, value in requested.items()
+                    if value is not None
+                }
+            ),
         )
         report_folder = options.report_folder or options.folder / "experiment-analysis"
         report, results = export_report(comparison, options.folder, report_folder)

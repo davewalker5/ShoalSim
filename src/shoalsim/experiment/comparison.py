@@ -3,6 +3,11 @@
 from dataclasses import dataclass
 from math import isfinite
 
+from shoalsim.experiment.milestones import (
+    MilestoneSettings,
+    RunMilestones,
+    analyse_milestones,
+)
 from shoalsim.experiment.models import (
     ExperimentInput,
     Measurement,
@@ -12,7 +17,7 @@ from shoalsim.experiment.models import (
 )
 from shoalsim.experiment.summary import descriptive_statistics
 
-COMPARISON_VERSION = 1
+COMPARISON_VERSION = 2
 RUN_MEAN_RANGE_RULE = "run-mean-range/v1"
 
 
@@ -100,6 +105,8 @@ class ComparativeAnalysis:
 
     experiment: ExperimentInput
     windows: tuple[WindowComparison, ...]
+    milestone_settings: MilestoneSettings
+    milestones: tuple[RunMilestones, ...]
 
 
 def _run_statistics(
@@ -173,12 +180,14 @@ def compare_runs(
     *,
     start_s: float | None = None,
     end_s: float | None = None,
+    milestone_settings: MilestoneSettings = MilestoneSettings(),
 ) -> ComparativeAnalysis:
     """Compare full-run, post-settling and optionally bounded measurements.
 
     :param experiment: Validated experiment and its settling threshold.
     :param start_s: Optional inclusive lower bound for an additional window.
     :param end_s: Optional inclusive upper bound for an additional window.
+    :param milestone_settings: Full-run aggregation and order criteria.
     :return: Full-precision comparative results and source references.
     :raises ValueError: The optional window is invalid.
     """
@@ -207,4 +216,6 @@ def compare_runs(
             )
             for window in windows
         ),
+        milestone_settings,
+        tuple(analyse_milestones(run, milestone_settings) for run in experiment.runs),
     )

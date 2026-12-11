@@ -6,12 +6,14 @@ import subprocess
 import sys
 from importlib.resources import files
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 from openpyxl import Workbook, load_workbook
 
 from shoalsim.cli import main
-from shoalsim.experiment.models import Number
+from shoalsim.experiment.milestones import assess_trajectory
+from shoalsim.experiment.models import Measurement, MeasurementSeries, Number
 from shoalsim.experiment.summary import load_experiment, summarise
 from shoalsim.experiment.workbook import POPULATION_COLUMNS
 from shoalsim.model.configuration import Configuration
@@ -286,11 +288,33 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
     )
     report = (tmp_path / "report.html").read_text(encoding="utf-8")
     stylesheet = files("shoalsim").joinpath("assets", "experiment-report.css")
-    assert f"<style>\n{stylesheet.read_text(encoding='utf-8')}</style>" in report
-    assert report.count("<svg ") == 9
+    embedded_styles = report.split("    <style>\n", 1)[1].split("    </style>", 1)[0]
+    assert dedent(embedded_styles) == stylesheet.read_text(encoding="utf-8")
+    assert "\n  <body>\n    <main>\n      <h1>" in report
+    assert "\n              <tr>\n                <th " in report
+    assert report.count("<svg ") == 11
+    assert "Emergence, aggregation and stability" in report
 
     result = json.loads((tmp_path / "analysis-results.json").read_bytes())
     assert result["validation"]["run_order"] == ["01", "02", "03", "04", "05"]
+    first_run = result["milestones"][0]
+    grouped = first_run["trajectories"][0]
+    assert grouped["first"] == {"time_s": 3.5, "row": 9}
+    assert grouped["episodes"][0]["confirmation"]["time_s"] == 5.5
+    assert first_run["group_order"]["events"][0]["onset_s"] == 9.5
+    assert first_run["group_order"]["events"][0]["confirmation_s"] == 11.5
+
+    third_run = result["milestones"][2]
+    rotation = next(
+        item
+        for item in third_run["trajectories"]
+        if item["measurement"]["field"] == "rotational_order"
+    )
+    first_order, restored = rotation["episodes"]
+    assert first_order["end"]["time_s"] == 92.5
+    assert restored["onset"]["time_s"] == 136.5
+    assert restored["recovery"]
+
     full, post = result["windows"]
     assert full["window"]["name"] == "Full run"
     assert post["window"]["start_s"] == 120
@@ -356,3 +380,69 @@ def test_cli_reports_empty_windows_and_preserves_zero(tmp_path: Path) -> None:
     assert post["metrics"][0]["finding"] is None
     assert custom["metrics"][0]["runs"][0]["statistics"] == [0, 0, 0, 0]
     assert not (tmp_path / "results.csv").exists()
+
+
+def test_milestones_distinguish_dips_losses_recovery_and_missing_data() -> None:
+    """Preserve onset evidence and split established order at an undefined reading."""
+    values = (0.7, 0.8, 0.4, 0.5, 0.4, 0.3, 0.7, 0.8, None, 0.8, 0.9)
+    series = MeasurementSeries(
+        Measurement("polarisation", "Polarisation", "unitless", "Group-weighted"),
+        "Population",
+        "Group-weighted polarisation (unitless)",
+        tuple(range(len(values))),
+        tuple(range(2, len(values) + 2)),
+        values,
+    )
+
+    result = assess_trajectory(series, 0.7, 0.5, 1.0)
+    established, recovered, after_gap = result.episodes
+    assert result.status == "established"
+    assert result.first.time_s == 0
+    assert result.unavailable_samples == 1
+    assert established.confirmation.time_s == 1
+    assert established.end.time_s == 4
+    assert established.loss_confirmation.time_s == 5
+    assert established.end_reason == "confirmed loss"
+    assert recovered.recovery
+    assert recovered.end.time_s == 7
+    assert recovered.end_reason == "missing data"
+    assert not after_gap.recovery
+    assert after_gap.end_reason == "recording end"
+
+
+def test_milestone_settings_are_reported_and_empty_evidence_stays_unavailable(
+    tmp_path: Path,
+) -> None:
+    """Distinguish a threshold crossed once, a failed crossing and missing values.
+
+    :param tmp_path: Experiment containing two recorded observations.
+    """
+    _run(tmp_path / "01", [(0, 0.75, None, 1), (0.5, 0.4, None, 1)])
+    assert (
+        main(
+            [
+                "-E",
+                "-an",
+                "-f",
+                str(tmp_path),
+                "--order-threshold",
+                "0.75",
+                "--milestone-persistence",
+                "0.5",
+            ]
+        )
+        == 0
+    )
+
+    output = tmp_path / "experiment-analysis" / "analysis-results.json"
+    report = json.loads(output.read_bytes())
+    assert report["milestone_settings"]["establishment"] == 0.75
+    assert report["milestone_settings"]["persistence_s"] == 0.5
+    run = report["milestones"][0]
+    polarisation, rotation = run["trajectories"]
+    assert polarisation["status"] == "not_sustained"
+    assert polarisation["first"]["time_s"] == 0
+    assert rotation["status"] == "unavailable"
+    assert rotation["first"] is None
+    assert run["final_structure"] is None
+    assert run["group_order"] is None

@@ -16,6 +16,7 @@ figure {margin: 0}
 svg {width: 100%; display: block}
 svg text {font: 11px system-ui, sans-serif; fill: #172c37}
 .grid {stroke: #dde8eb}
+.milestone-threshold {stroke: #52636b; stroke-dasharray: 2 4}
 .settling {stroke: #52636b; stroke-dasharray: 5 5}
 .legend {display: flex; flex-wrap: wrap; gap: .25rem 1.2rem;
          list-style: none; padding: 0; margin: 0}

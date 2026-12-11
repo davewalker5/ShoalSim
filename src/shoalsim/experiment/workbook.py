@@ -4,18 +4,24 @@ from __future__ import annotations
 
 from math import isclose, isfinite
 from pathlib import Path
+from re import fullmatch
 from typing import TYPE_CHECKING
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 from shoalsim.analysis.analysis_tables import settings_rows
+from shoalsim.analysis.rotational_events import RotationalEventType, RotationalSettings
 from shoalsim.analysis.run_analysis import AGGREGATE_METRICS, METRICS, Metric
 from shoalsim.experiment.models import (
     SUMMARY_METRICS,
+    GroupOrderEvent,
+    GroupOrderEvidence,
     Measurement,
     MeasurementSeries,
+    Number,
     RunInput,
     Setting,
+    StructureSample,
 )
 from shoalsim.model.configuration import MODEL_VERSION
 from shoalsim.persistence.analysis_preset import AnalysisPreset
@@ -257,6 +263,157 @@ def _series(
     )
 
 
+def _structure_samples(
+    workbook: Workbook, times: tuple[Number, ...]
+) -> tuple[StructureSample, ...]:
+    """Read spatial population counts recorded at the same times as the metrics.
+
+    :param workbook: Source workbook.
+    :param times: Validated Population times in seconds.
+    :return: Population structure evidence, if exported.
+    :raises ValueError: The worksheet has inconsistent coverage or counts.
+    """
+    if "Spatial Structure" not in workbook.sheetnames:
+        return ()
+
+    rows = workbook["Spatial Structure"].values
+    headings = next(rows, ())
+    required = (
+        TIME_COLUMN,
+        "Population size",
+        "Group count",
+        "Singleton count",
+        "Grouped individuals",
+        "Largest group size",
+    )
+    if any(headings.count(label) != 1 for label in required):
+        raise ValueError(
+            "Spatial Structure is missing unique time or population columns"
+        )
+
+    indices = tuple(headings.index(label) for label in required)
+    samples = []
+    for row_number, row in enumerate(rows, start=2):
+        if all(value is None for value in row):
+            continue
+
+        time, population, groups, singletons, grouped, largest = (
+            row[index] for index in indices
+        )
+        if not all(
+            type(value) is int and value >= 0
+            for value in (population, groups, singletons, grouped, largest)
+        ) or (
+            not population
+            or singletons + grouped != population
+            or grouped < 2 * groups
+            or (groups == 0) != (grouped == 0)
+            or largest > grouped
+            or (groups > 0 and largest < 2)
+            or (groups == 0 and largest != 0)
+        ):
+            raise ValueError(
+                f"invalid population counts in Spatial Structure row {row_number}"
+            )
+
+        if type(time) not in (int, float) or not isfinite(time):
+            raise ValueError(f"invalid time in Spatial Structure row {row_number}")
+
+        samples.append(
+            StructureSample(time, row_number, population, groups, singletons, largest)
+        )
+
+    if tuple(sample.time_s for sample in samples) != times:
+        raise ValueError(
+            "Spatial Structure and Population have different simulation times"
+        )
+
+    return tuple(samples)
+
+
+def _group_order(
+    workbook: Workbook,
+    schema: float,
+    metadata: dict[str, Setting],
+    times: tuple[Number, ...],
+) -> GroupOrderEvidence | None:
+    """Read confirmed group rotation transitions from the typed event timeline.
+
+    :param workbook: Source workbook.
+    :param schema: Workbook export schema version.
+    :param metadata: Effective analysis parameters recorded by the exporter.
+    :param times: Recorded Population times in seconds.
+    :return: Detector evidence when group rotation was exported.
+    :raises ValueError: A recorded rotation event is malformed.
+    """
+    if schema < 8 or "Event Timeline" not in workbook.sheetnames:
+        return None
+
+    rows = workbook["Event Timeline"].values
+    headings = next(rows, ())
+    required = ("Time (s)", "Event Type", "Event description")
+    if any(headings.count(label) != 1 for label in required):
+        raise ValueError("Event Timeline is missing unique event columns")
+
+    time_column, kind_column, description_column = (
+        headings.index(label) for label in required
+    )
+    keys = (
+        "Rotational order establishment threshold",
+        "Rotational order loss threshold",
+        "Rotational order establishment persistence (s)",
+        "Rotational order loss persistence (s)",
+    )
+    values = tuple(_metadata_number(metadata, key) for key in keys)
+    settings = (
+        RotationalSettings(*values)
+        if all(value is not None for value in values)
+        else None
+    )
+    times_set = set(times)
+    events = []
+    for row_number, row in enumerate(rows, start=2):
+        kind = row[kind_column]
+        if kind not in (RotationalEventType.ESTABLISHED, RotationalEventType.LOST):
+            continue
+
+        onset = row[time_column]
+        description = row[description_column]
+        match = fullmatch(
+            r"(G[1-9][0-9]*) · Confirmed at (\S+) s \(step [0-9,]+\)",
+            description if isinstance(description, str) else "",
+        )
+        if match is None or type(onset) not in (int, float) or onset not in times_set:
+            raise ValueError(
+                f"invalid rotation transition in Event Timeline row {row_number}"
+            )
+
+        # Confirmation is rendered to 12 significant digits in the workbook.
+        confirmation = float(match[2])
+        if not isfinite(confirmation) or (
+            (confirmation < onset and not isclose(confirmation, onset, rel_tol=1e-11))
+            or (
+                confirmation > times[-1]
+                and not isclose(confirmation, times[-1], rel_tol=1e-11)
+            )
+        ):
+            raise ValueError(
+                f"invalid confirmation time in Event Timeline row {row_number}"
+            )
+
+        events.append(
+            GroupOrderEvent(
+                RotationalEventType(kind), match[1], onset, confirmation, row_number
+            )
+        )
+
+    # Earlier or selective exports may carry a timeline without rotation analysis.
+    if settings is None and not events:
+        return None
+
+    return GroupOrderEvidence(settings, tuple(events))
+
+
 def read_run(folder: Path, workbook_name: str, *, comparative: bool) -> RunInput:
     """Load one run's presets and analysis workbook with source-specific errors.
 
@@ -412,4 +569,6 @@ def _read_workbook(
         metadata,
         settings,
         warnings,
+        _structure_samples(workbook, times) if comparative else (),
+        _group_order(workbook, schema, metadata, times) if comparative else None,
     )

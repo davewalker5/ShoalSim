@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from shoalsim.analysis.rotational_events import RotationalEventType, RotationalSettings
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.preset import Preset
 
@@ -42,6 +43,38 @@ class MeasurementSeries:
 
 
 @dataclass(frozen=True)
+class StructureSample:
+    """Population structure at one recorded time, with its workbook row."""
+
+    time_s: Number
+    row: int
+    population: int
+    groups: int
+    singletons: int
+    largest_group: int
+
+
+@dataclass(frozen=True)
+class GroupOrderEvent:
+    """Confirmed group rotation transition exported by the run analyser."""
+
+    kind: RotationalEventType
+    group: str
+    onset_s: Number
+    confirmation_s: float
+    row: int
+
+
+@dataclass(frozen=True)
+class GroupOrderEvidence:
+    """The recorded detector settings and its confirmed group transitions."""
+
+    settings: RotationalSettings | None
+    events: tuple[GroupOrderEvent, ...]
+    sheet: str = "Event Timeline"
+
+
+@dataclass(frozen=True)
 class RunInput:
     """Source presets, effective settings and workbook observations for one run."""
 
@@ -58,6 +91,8 @@ class RunInput:
     metadata: dict[str, Setting]
     effective_settings: dict[str, Setting]
     warnings: tuple[str, ...]
+    structure: tuple[StructureSample, ...] = ()
+    group_order: GroupOrderEvidence | None = None
 
 
 @dataclass(frozen=True)

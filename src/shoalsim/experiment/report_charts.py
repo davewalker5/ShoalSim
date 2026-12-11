@@ -2,6 +2,7 @@
 
 from html import escape
 from itertools import groupby
+from textwrap import indent, wrap
 
 from shoalsim.experiment.models import MeasurementSeries
 
@@ -30,7 +31,8 @@ def _trace(
     :return: SVG markup for the observed segments.
     """
     marks = [
-        f'<g stroke="{colour}" fill="{colour}"><title>Run {escape(run_id)}</title>'
+        f'<g stroke="{colour}" fill="{colour}">',
+        f"  <title>Run {escape(run_id)}</title>",
     ]
     samples = zip(series.times, series.values, strict=True)
 
@@ -52,22 +54,29 @@ def _trace(
         ]
         if len(points) == 1:
             x, y = points[0]
-            marks.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2.5"/>')
+            marks.append(f'  <circle cx="{x:.2f}" cy="{y:.2f}" r="2.5"/>')
         else:
             coordinates = " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
-            marks.append(f'<polyline points="{coordinates}" fill="none"/>')
+            # SVG point lists accept whitespace between coordinate pairs.
+            wrapped = "\n".join(wrap(coordinates, width=88, break_long_words=False))
+            marks.append(
+                f'  <polyline fill="none" points="\n{indent(wrapped, "    ")}\n  "/>'
+            )
 
     marks.append("</g>")
-    return "".join(marks)
+    return "\n".join(marks)
 
 
 def render_overlay(
-    traces: tuple[tuple[str, MeasurementSeries], ...], threshold: float
+    traces: tuple[tuple[str, MeasurementSeries], ...],
+    threshold: float,
+    references: tuple[tuple[str, float], ...] = (),
 ) -> str:
     """Overlay full recorded trajectories on a shared simulation-time axis.
 
     :param traces: Ordered run IDs and series for the same measurement basis.
     :param threshold: Post-settling boundary in simulated seconds.
+    :param references: Named horizontal thresholds in measurement units.
     :return: Accessible inline SVG with an HTML legend.
     """
     visible = tuple(
@@ -98,9 +107,11 @@ def render_overlay(
     bottom = PLOT_TOP + PLOT_HEIGHT
     right = PLOT_LEFT + PLOT_WIDTH
     label = escape(f"{metric.basis} {metric.label} ({metric.unit})")
-    parts = [
+    opening = (
         '<svg viewBox="0 0 790 278" role="img" '
-        f'aria-label="{label} by simulation time">',
+        f'aria-label="{label} by simulation time">'
+    )
+    elements = [
         f'<text x="{PLOT_LEFT}" y="{bottom + 43}">Simulation time (s)</text>',
         f'<text x="4" y="{PLOT_TOP + 3}">{escape(metric.unit)}</text>',
     ]
@@ -108,7 +119,7 @@ def render_overlay(
         fraction = tick / TICK_INTERVALS
         x = PLOT_LEFT + fraction * PLOT_WIDTH
         y = bottom - fraction * PLOT_HEIGHT
-        parts.extend(
+        elements.extend(
             (
                 f'<path d="M{PLOT_LEFT},{y:.2f} H{right}" class="grid"/>',
                 f'<text x="{PLOT_LEFT - 6}" y="{y + 4:.2f}" text-anchor="end">'
@@ -121,25 +132,36 @@ def render_overlay(
     settling_legend = ""
     if earliest <= threshold <= latest:
         x = PLOT_LEFT + (threshold - earliest) * scale[0]
-        parts.append(f'<path d="M{x:.2f},{PLOT_TOP} V{bottom}" class="settling"/>')
+        elements.append(f'<path d="M{x:.2f},{PLOT_TOP} V{bottom}" class="settling"/>')
         settling_legend = f"<li>Dashed line: settling boundary ({threshold:g} s)</li>"
 
     legend = []
+    for name, value in references:
+        y = bottom - (value - low) * scale[1]
+        elements.append(
+            f'<path d="M{PLOT_LEFT},{y:.2f} H{right}" class="milestone-threshold"/>'
+        )
+        legend.append(f"<li>{escape(name)} threshold {value:g}</li>")
+
     for index, (run_id, series) in enumerate(visible):
         # Adjacent run IDs should have contrasting hues in the overlay.
         hue = (index * 137.508 + 220) % 360
         colour = f"hsl({hue:.1f} 72% 36%)"
         escaped_run = escape(run_id)
-        parts.append(_trace(run_id, series, colour, origin, scale))
+        elements.append(_trace(run_id, series, colour, origin, scale))
         legend.append(
             f'<li><span style="color:{colour}" aria-hidden="true">━</span> '
             f"Run {escaped_run}</li>"
         )
 
+    if settling_legend:
+        legend.append(settling_legend)
+
     return (
-        "".join(parts)
-        + '</svg><ul class="legend">'
-        + "".join(legend)
-        + settling_legend
-        + "</ul>"
+        opening
+        + "\n"
+        + indent("\n".join(elements), "  ")
+        + '\n</svg>\n<ul class="legend">\n'
+        + indent("\n".join(legend), "  ")
+        + "\n</ul>"
     )
