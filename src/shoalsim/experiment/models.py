@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from shoalsim.analysis.rotational_events import RotationalEventType, RotationalSettings
+from shoalsim.analysis.structural_events import EventStatus, StructuralEventType
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.preset import Preset
 
@@ -75,6 +76,34 @@ class GroupOrderEvidence:
 
 
 @dataclass(frozen=True)
+class StructuralObservation:
+    """A raw transition with run-local group labels and its persistence check."""
+
+    kind: StructuralEventType
+    status: EventStatus
+    onset_s: Number
+    check_s: Number | None
+    before: tuple[str, ...]
+    after: tuple[str, ...]
+    fish: int
+    persisted_fish: int | None
+    initial: bool
+    row: int
+
+
+@dataclass(frozen=True)
+class GroupSample:
+    """Size and order of one persistent group, with exact workbook provenance."""
+
+    group: str
+    time_s: Number
+    row: int
+    fish: int
+    polarisation: Number | None
+    rotation: Number | None
+
+
+@dataclass(frozen=True)
 class RunInput:
     """Source presets, effective settings and workbook observations for one run."""
 
@@ -93,6 +122,8 @@ class RunInput:
     warnings: tuple[str, ...]
     structure: tuple[StructureSample, ...] = ()
     group_order: GroupOrderEvidence | None = None
+    structural_events: tuple[StructuralObservation, ...] | None = None
+    group_samples: tuple[GroupSample, ...] = ()
 
 
 @dataclass(frozen=True)

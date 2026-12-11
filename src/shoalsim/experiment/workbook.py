@@ -12,6 +12,11 @@ from zipfile import BadZipFile
 from shoalsim.analysis.analysis_tables import settings_rows
 from shoalsim.analysis.rotational_events import RotationalEventType, RotationalSettings
 from shoalsim.analysis.run_analysis import AGGREGATE_METRICS, METRICS, Metric
+from shoalsim.analysis.structural_events import StructuralEventType
+from shoalsim.experiment.group_workbook import (
+    read_group_samples,
+    structural_observation,
+)
 from shoalsim.experiment.models import (
     SUMMARY_METRICS,
     GroupOrderEvent,
@@ -21,6 +26,7 @@ from shoalsim.experiment.models import (
     Number,
     RunInput,
     Setting,
+    StructuralObservation,
     StructureSample,
 )
 from shoalsim.model.configuration import MODEL_VERSION
@@ -331,23 +337,23 @@ def _structure_samples(
     return tuple(samples)
 
 
-def _group_order(
+def _timeline(
     workbook: Workbook,
     schema: float,
     metadata: dict[str, Setting],
     times: tuple[Number, ...],
-) -> GroupOrderEvidence | None:
-    """Read confirmed group rotation transitions from the typed event timeline.
+) -> tuple[GroupOrderEvidence | None, tuple[StructuralObservation, ...] | None]:
+    """Read structural and confirmed rotation transitions from the typed timeline.
 
     :param workbook: Source workbook.
     :param schema: Workbook export schema version.
     :param metadata: Effective analysis parameters recorded by the exporter.
     :param times: Recorded Population times in seconds.
-    :return: Detector evidence when group rotation was exported.
+    :return: Rotation and structural evidence, if exported.
     :raises ValueError: A recorded rotation event is malformed.
     """
     if schema < 8 or "Event Timeline" not in workbook.sheetnames:
-        return None
+        return None, None
 
     rows = workbook["Event Timeline"].values
     headings = next(rows, ())
@@ -370,20 +376,39 @@ def _group_order(
         if all(value is not None for value in values)
         else None
     )
-    times_set = set(times)
+    following = dict(zip(times, (*times[1:], None), strict=True))
     events = []
+    structural = []
     for row_number, row in enumerate(rows, start=2):
         kind = row[kind_column]
-        if kind not in (RotationalEventType.ESTABLISHED, RotationalEventType.LOST):
+        if kind not in RotationalEventType and kind not in StructuralEventType:
             continue
 
         onset = row[time_column]
         description = row[description_column]
+        if type(onset) not in (int, float) or onset not in following:
+            raise ValueError(f"invalid onset in Event Timeline row {row_number}")
+
+        if not isinstance(description, str):
+            raise ValueError(f"missing description in Event Timeline row {row_number}")
+
+        if kind in StructuralEventType:
+            structural.append(
+                structural_observation(
+                    StructuralEventType(kind),
+                    description,
+                    onset,
+                    following[onset],
+                    row_number,
+                )
+            )
+            continue
+
         match = fullmatch(
             r"(G[1-9][0-9]*) · Confirmed at (\S+) s \(step [0-9,]+\)",
-            description if isinstance(description, str) else "",
+            description,
         )
-        if match is None or type(onset) not in (int, float) or onset not in times_set:
+        if match is None:
             raise ValueError(
                 f"invalid rotation transition in Event Timeline row {row_number}"
             )
@@ -409,9 +434,9 @@ def _group_order(
 
     # Earlier or selective exports may carry a timeline without rotation analysis.
     if settings is None and not events:
-        return None
+        return None, tuple(structural)
 
-    return GroupOrderEvidence(settings, tuple(events))
+    return GroupOrderEvidence(settings, tuple(events)), tuple(structural)
 
 
 def read_run(folder: Path, workbook_name: str, *, comparative: bool) -> RunInput:
@@ -555,6 +580,9 @@ def _read_workbook(
     if str(metadata.get("Coverage", "")).startswith("Recording interrupted"):
         warnings += ("recording interrupted; coverage ends at the last saved sample",)
 
+    rotation, structural = (
+        _timeline(workbook, schema, metadata, times) if comparative else (None, None)
+    )
     return RunInput(
         path.parent,
         path,
@@ -570,5 +598,7 @@ def _read_workbook(
         settings,
         warnings,
         _structure_samples(workbook, times) if comparative else (),
-        _group_order(workbook, schema, metadata, times) if comparative else None,
+        rotation,
+        structural,
+        read_group_samples(workbook, times) if comparative else (),
     )

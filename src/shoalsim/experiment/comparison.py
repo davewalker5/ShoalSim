@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from math import isfinite
 
+from shoalsim.experiment.episodes import RunEpisodes, analyse_episodes
 from shoalsim.experiment.milestones import (
     MilestoneSettings,
     RunMilestones,
@@ -17,7 +18,7 @@ from shoalsim.experiment.models import (
 )
 from shoalsim.experiment.summary import descriptive_statistics
 
-COMPARISON_VERSION = 2
+COMPARISON_VERSION = 3
 RUN_MEAN_RANGE_RULE = "run-mean-range/v1"
 
 
@@ -107,6 +108,7 @@ class ComparativeAnalysis:
     windows: tuple[WindowComparison, ...]
     milestone_settings: MilestoneSettings
     milestones: tuple[RunMilestones, ...]
+    episodes: tuple[RunEpisodes, ...]
 
 
 def _run_statistics(
@@ -218,4 +220,5 @@ def compare_runs(
         ),
         milestone_settings,
         tuple(analyse_milestones(run, milestone_settings) for run in experiment.runs),
+        tuple(analyse_episodes(run) for run in experiment.runs),
     )

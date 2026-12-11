@@ -16,6 +16,7 @@ from shoalsim.experiment.comparison import (
     MetricComparison,
     WindowComparison,
 )
+from shoalsim.experiment.episodes import EPISODE_RULE, BehaviouralEpisode, RunEpisodes
 from shoalsim.experiment.milestones import (
     MILESTONE_RULE,
     RunMilestones,
@@ -370,6 +371,170 @@ def _milestones_section(analysis: ComparativeAnalysis) -> str:
     return f"<section>\n{indent(content, '  ')}\n</section>\n"
 
 
+def _episode_cells(episode: BehaviouralEpisode) -> tuple[str, ...]:
+    """Show a candidate with the interval and evidence needed to inspect it.
+
+    :param episode: Analysed candidate within one recording.
+    :return: Plain text for the evidence table.
+    """
+    boundaries = []
+    if episode.starts_at_recording_boundary:
+        boundaries.append("Replay starts at coverage limit")
+
+    if episode.ends_at_recording_boundary:
+        boundaries.append("Replay ends at coverage limit")
+
+    if episode.reintegration_observed is False:
+        boundaries.append("No linked reintegration observed")
+
+    if episode.rotation_rows:
+        boundaries.append("Associated rotation transition")
+
+    readings = "; ".join(
+        f"row {sample.row}: {sample.group} at {sample.time_s:g} s, {sample.fish} fish, "
+        f"polarisation {_number(sample.polarisation)}, "
+        f"rotation {_number(sample.rotation)}"
+        for sample in episode.measurements
+    )
+    return (
+        episode.kind,
+        str(episode.status),
+        ", ".join(episode.groups),
+        f"{episode.onset_s:g}–{episode.last_evidence_s:g}",
+        f"{episode.inspection_start_s:g}–{episode.inspection_end_s:g}",
+        "; ".join(boundaries) or "—",
+        ", ".join(map(str, sorted((*episode.structural_rows, *episode.rotation_rows)))),
+        readings or "Unavailable",
+    )
+
+
+def _episode_details(run: RunEpisodes) -> str:
+    """Present a run's raw event rates, candidates and recommended replay interval.
+
+    :param run: Timeline results and grouped candidate episodes for one recording.
+    :return: HTML containing run-specific evidence.
+    """
+    parts = [f"<h3>Run {escape(run.run_id)}</h3>"]
+    if run.timeline is None:
+        parts.append("<p>Typed structural timeline unavailable.</p>")
+
+    if run.rotations is None:
+        parts.append("<p>Confirmed group rotation evidence unavailable.</p>")
+
+    if run.counts:
+        counts = [
+            (event.kind, str(event.status), str(event.count), _number(event.per_minute))
+            for event in run.counts
+        ]
+        parts.extend(
+            (
+                "<details>\n  <summary>Raw event counts and rates</summary>",
+                indent(
+                    _table(("Event", "Status", "Rows", "Rows per min"), counts), "  "
+                ),
+                "</details>",
+            )
+        )
+
+    if run.recording is None:
+        parts.append("<p>Recording unavailable for visual verification.</p>")
+
+    if not run.episodes:
+        if run.timeline is not None or run.rotations is not None:
+            parts.append("<p>No candidate episodes in the recorded coverage.</p>")
+
+        return "\n".join(part.rstrip("\n") for part in parts)
+
+    headings = (
+        "Candidate",
+        "Anchor status",
+        "Group IDs",
+        "Evidence span (s)",
+        "Replay (s)",
+        "Coverage and outcome",
+        "Event Timeline rows",
+        "Groups readings",
+    )
+    recommended = run.recommended
+    if recommended is not None and run.recording is not None:
+        parts.append(f"<p>Suggested visual check in {escape(run.recording)}.</p>")
+        parts.append(_table(headings, [_episode_cells(recommended)]))
+
+    parts.extend(
+        (
+            f"<details>\n  <summary>All {len(run.episodes)} candidates</summary>",
+            indent(
+                _table(headings, [_episode_cells(item) for item in run.episodes]), "  "
+            ),
+            "</details>",
+        )
+    )
+    return "\n".join(part.rstrip("\n") for part in parts)
+
+
+def _episodes_section(analysis: ComparativeAnalysis) -> str:
+    """Compare candidate activity across runs and put it in sampling context.
+
+    :param analysis: Experiment comparison with run-local episode findings.
+    :return: HTML section with cross-run findings and drill-down evidence.
+    """
+    parts = [
+        "<h2>Group dynamics and candidate episodes</h2>",
+        "<p>Initial sightings are separate from subsequent events. Raw counts describe "
+        "timeline rows. Candidate counts combine related lifecycle, membership and "
+        "rotation rows. Reintegrations require a confirmed split and later confirmed "
+        "merger with at least two surviving branch identities. A shared group links "
+        "rotation to a lifecycle boundary within one recorded sample. The associations "
+        "describe timing and shared group identities.</p>",
+        "<p>Replay intervals include a neighbouring sample on each side where coverage "
+        "allows. Group IDs apply within each run.</p>",
+    ]
+    activity = []
+    rates = []
+    for run in analysis.episodes:
+        start, end = run.coverage_s
+        activity.append(
+            (
+                run.run_id,
+                f"{start:g}–{end:g}",
+                _number(run.initial_observations),
+                _number(run.confirmed_lifecycle_count),
+                _number(run.confirmed_lifecycle_per_minute),
+                _number(run.reintegration_count),
+            )
+        )
+        if run.confirmed_lifecycle_per_minute is not None:
+            rates.append((run.confirmed_lifecycle_per_minute, run.run_id))
+
+    parts.append(
+        _table(
+            (
+                "Run",
+                "Coverage (s)",
+                "Initial sightings",
+                "Confirmed lifecycle candidates",
+                "Confirmed per min",
+                "Linked reintegrations",
+            ),
+            activity,
+        )
+    )
+    if len(rates) > 1:
+        low, high = min(rates)[0], max(rates)[0]
+        if low < high:
+            low_runs = ", ".join(run for rate, run in rates if rate == low)
+            high_runs = ", ".join(run for rate, run in rates if rate == high)
+            parts.append(
+                f"<p>Confirmed lifecycle activity ranged from {low:.4g}/min "
+                f"(run {escape(low_runs)}) to {high:.4g}/min "
+                f"(run {escape(high_runs)}).</p>"
+            )
+
+    parts.extend(_episode_details(run) for run in analysis.episodes)
+    content = "\n".join(part.rstrip("\n") for part in parts)
+    return f"<section>\n{indent(content, '  ')}\n</section>\n"
+
+
 def _render_html(analysis: ComparativeAnalysis, name: str) -> str:
     """Create a standalone comparative report with embedded trajectory charts.
 
@@ -419,6 +584,7 @@ def _render_html(analysis: ComparativeAnalysis, name: str) -> str:
         "describe the recorded runs. Check coverage and settings before interpreting "
         "differences.</p>\n"
         + _milestones_section(analysis)
+        + _episodes_section(analysis)
         + windows
         + "<section>\n  <h2>Recorded trajectories</h2>\n"
         + "  <p>All saved times are shown. "
@@ -454,7 +620,8 @@ def _json_payload(analysis: ComparativeAnalysis, root: Path) -> dict[str, object
         "experiment_root": str(root.absolute()),
         "time_unit": "s",
         "statistics_order": STATISTIC_NAMES,
-        "rules": [RUN_MEAN_RANGE_RULE, MILESTONE_RULE],
+        "rules": [RUN_MEAN_RANGE_RULE, MILESTONE_RULE, EPISODE_RULE],
+        "group_dynamics": [asdict(run) for run in analysis.episodes],
         "milestone_settings": asdict(analysis.milestone_settings),
         "milestones": [asdict(run) for run in analysis.milestones],
         "settling_threshold_s": experiment.threshold,

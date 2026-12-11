@@ -17,8 +17,10 @@ from shoalsim.experiment.models import Measurement, MeasurementSeries, Number
 from shoalsim.experiment.summary import load_experiment, summarise
 from shoalsim.experiment.workbook import POPULATION_COLUMNS
 from shoalsim.model.configuration import Configuration
+from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.preset import Preset
+from shoalsim.persistence.recording import RunRecording
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BASELINE = PROJECT_ROOT / "data" / "experiments" / "001-baseline"
@@ -297,6 +299,44 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
 
     result = json.loads((tmp_path / "analysis-results.json").read_bytes())
     assert result["validation"]["run_order"] == ["01", "02", "03", "04", "05"]
+    assert "Group dynamics and candidate episodes" in report
+    dynamics = result["group_dynamics"][0]
+    assert dynamics["initial_observations"] == 21
+    recommended = dynamics["recommended"]
+    assert recommended["kind"] == "Fragmentation and reintegration"
+    assert recommended["inspection_start_s"] == 6.5
+    assert recommended["inspection_end_s"] == 10.5
+    assert "Suggested visual check in 01/recording.json" in report
+
+    # The linked split and merger retain distinct raw rows. Their group
+    # membership evidence can also be reproduced at the recorded snapshot.
+    recording = RunRecording.load(BASELINE / dynamics["recording"])
+    workbook = load_workbook(BASELINE / result["runs"][0]["sources"]["workbook"])
+    try:
+        timeline = workbook["Event Timeline"]
+        kinds = {timeline.cell(row, 3).value for row in recommended["structural_rows"]}
+        assert {"Group split", "Group merger"} <= kinds
+        measurement = recommended["measurements"][0]
+        groups = workbook["Groups"]
+        cells = groups[measurement["row"]]
+        headers = tuple(cell.value for cell in groups[1])
+        group = dict(zip(headers, (cell.value for cell in cells), strict=True))
+    finally:
+        workbook.close()
+
+    assert group["Persistent Group ID"] == measurement["group"]
+    assert group["Fish"] == measurement["fish"]
+    assert group["Simulation time (s)"] == measurement["time_s"]
+    member_indices = tuple(map(int, group["Member fish indices"].split(", ")))
+    snapshot = next(
+        sample
+        for sample in recording.samples
+        if sample.step == group["Simulation step"]
+    )
+    components = identify_groups(
+        snapshot, recording.config, SpatialGroupSettings(5.0)
+    ).components
+    assert member_indices in components
     first_run = result["milestones"][0]
     grouped = first_run["trajectories"][0]
     assert grouped["first"] == {"time_s": 3.5, "row": 9}
@@ -446,3 +486,55 @@ def test_milestone_settings_are_reported_and_empty_evidence_stays_unavailable(
     assert rotation["first"] is None
     assert run["final_structure"] is None
     assert run["group_order"] is None
+
+
+def test_cli_groups_linked_timeline_rows_and_retains_distinct_statuses(
+    tmp_path: Path,
+) -> None:
+    """Distinguish reintegration, independent order and unresolved end evidence.
+
+    :param tmp_path: Experiment root for a synthetic typed timeline.
+    """
+    run = tmp_path / "01"
+    _run(run, [(time, 0.6, 0.7, 1) for time in range(6)])
+    path = run / "analysis.xlsx"
+    workbook = load_workbook(path)
+    timeline = workbook.create_sheet("Event Timeline")
+    for row in (
+        ("Time (s)", "Step", "Event Type", "Event description"),
+        (0, 0, "Group formation", "Initial sample · G1 · 6 fish · Confirmed"),
+        (1, 20, "Group split", "G1 → G1, G2 · 6 fish · Confirmed"),
+        (1, 20, "Individual transfer", "G1 → G2 · 3 fish, 3 persisted · Confirmed"),
+        (1, 20, "Group formation", "G3 · 2 fish · Transient"),
+        (2, 40, "Rotational Order Established", "G2 · Confirmed at 3 s (step 60)"),
+        (2, 40, "Rotational Order Lost", "G9 · Confirmed at 3 s (step 60)"),
+        (3, 60, "Group merger", "G1, G2 → G1 · 6 fish · Confirmed"),
+        (5, 100, "Group split", "G1 → G1, G4 · 6 fish · Unverified"),
+    ):
+        timeline.append(row)
+
+    workbook.save(path)
+    workbook.close()
+    assert main(["-E", "-an", "-f", str(tmp_path)]) == 0
+    report_path = tmp_path / "experiment-analysis" / "analysis-results.json"
+    result = json.loads(report_path.read_bytes())["group_dynamics"][0]
+    assert result["initial_observations"] == 1
+    assert result["confirmed_lifecycle_count"] == 1
+    assert result["confirmed_lifecycle_per_minute"] == 12
+    assert result["reintegration_count"] == 1
+    assert len(result["episodes"]) == 4
+    linked = result["recommended"]
+    assert linked["structural_rows"] == [3, 4, 8]
+    assert linked["rotation_rows"] == [6]
+    assert linked["inspection_start_s"] == 0
+    assert linked["inspection_end_s"] == 5
+    assert linked["measurements"] == []
+    assert result["timeline"][1]["check_s"] == 2
+    assert result["timeline"][-1]["check_s"] is None
+    assert result["episodes"][-1]["status"] == "Unverified"
+    assert result["episodes"][-1]["ends_at_recording_boundary"]
+    assert any(item["status"] == "Transient" for item in result["episodes"])
+    assert any(
+        item["kind"] == "Order transition" and item["rotation_rows"] == [7]
+        for item in result["episodes"]
+    )
