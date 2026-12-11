@@ -1,4 +1,4 @@
-"""Run simulations and analyse recordings without opening the desktop application."""
+"""Run simulations and analyse recordings or experiments from the command line."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ from typing import TYPE_CHECKING
 
 from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
 from shoalsim.analysis.run_analysis import analyse
+from shoalsim.experiment.csv_export import export_summary
+from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
+from shoalsim.experiment.summary import load_experiment, summarise
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
 from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
@@ -56,19 +59,56 @@ def _parser() -> argparse.ArgumentParser:
         prog="shoalsim-cli", description=__doc__, allow_abbrev=False
     )
     parser.add_argument(
-        "-S", "--simulate", action="store_true", help="run a simulation"
+        "-S", "--simulate", action="store_true", help="Run a simulation"
     )
     parser.add_argument(
-        "-A", "--analyse", action="store_true", help="analyse a run recording"
+        "-A", "--analyse", action="store_true", help="Analyse a run recording"
     )
-    parser.add_argument("-p", "--simulation-preset", type=Path, help="simulation JSON")
-    parser.add_argument("-t", "--duration", type=_duration, help="simulation seconds")
-    parser.add_argument("-r", "--run-recording", type=Path, help="run recording JSON")
-    parser.add_argument("-a", "--analysis-preset", type=Path, help="analysis JSON")
     parser.add_argument(
-        "-o", "--spreadsheet", type=Path, help="analysis workbook (.xlsx)"
+        "-E", "--experiment", action="store_true", help="Work with an experiment"
     )
-    parser.add_argument("-d", "--density-png", type=Path, help="density charts (.png)")
+    parser.add_argument(
+        "-s",
+        "--summarise",
+        action="store_true",
+        help="Write the experiment summary CSV",
+    )
+    parser.add_argument(
+        "-v", "--validate", action="store_true", help="Validate experiment inputs"
+    )
+    parser.add_argument(
+        "-f",
+        "--folder",
+        type=Path,
+        help="Experiment directory containing numbered runs",
+    )
+    parser.add_argument(
+        "-th", "--threshold", type=float, help="Exclusive summary threshold in seconds"
+    )
+    parser.add_argument(
+        "-o", "--output", type=Path, help="Experiment CSV or run workbook destination"
+    )
+    parser.add_argument(
+        "-p", "--simulation-preset", type=Path, help="Path to the simulation preset"
+    )
+    parser.add_argument(
+        "-t", "--duration", type=_duration, help="Simulation duration in seconds"
+    )
+    parser.add_argument(
+        "-r", "--run-recording", type=Path, help="Path to the run recording"
+    )
+    parser.add_argument(
+        "-a", "--analysis-preset", type=Path, help="Path to the analysis preset"
+    )
+    parser.add_argument(
+        "-as",
+        "--analysis-spreadsheet",
+        "--spreadsheet",
+        help="Analysis workbook output path or common experiment workbook filename",
+    )
+    parser.add_argument(
+        "-d", "--density-png", type=Path, help="Path to the generated density chart"
+    )
     parser.add_argument(
         "-c",
         "--chart-png",
@@ -76,13 +116,13 @@ def _parser() -> argparse.ArgumentParser:
         nargs=2,
         default=[],
         metavar=("CHART", "FILE"),
-        help="Charts tab selection and PNG destination (repeatable)",
+        help="Chart type and PNG file name for chart export",
     )
     parser.add_argument(
         "-l",
         "--list-charts",
         action="store_true",
-        help="list chart groups and names for --chart-png and exit",
+        help="List the chart groups and names for --chart-png",
     )
     return parser
 
@@ -96,6 +136,53 @@ def _validate_arguments(
     :param parser: Parser used to report usage errors.
     :param options: Parsed stage and path arguments.
     """
+    if options.experiment:
+        if (
+            options.simulate
+            or options.analyse
+            or options.list_charts
+            or options.chart_png
+            or any(
+                getattr(options, name) is not None
+                for name in (
+                    "simulation_preset",
+                    "duration",
+                    "run_recording",
+                    "analysis_preset",
+                    "density_png",
+                )
+            )
+        ):
+            parser.error("--experiment cannot be combined with recording operations")
+
+        if options.folder is None or not (options.summarise or options.validate):
+            parser.error("--experiment requires --folder and at least one of -s or -v")
+
+        if options.output is not None and not options.summarise:
+            parser.error("experiment --output requires --summarise")
+
+        return
+
+    if (
+        options.summarise
+        or options.validate
+        or options.folder is not None
+        or options.threshold is not None
+    ):
+        parser.error("experiment options require --experiment")
+
+    if options.output is not None:
+        if not options.analyse or options.analysis_spreadsheet is not None:
+            parser.error(
+                "use -o or --analysis-spreadsheet once for the analysis workbook"
+            )
+
+        # Earlier versions use -o to name the individual run workbook.
+        options.analysis_spreadsheet = options.output
+
+    if options.analysis_spreadsheet is not None:
+        options.analysis_spreadsheet = Path(options.analysis_spreadsheet)
+
     if not (options.simulate or options.analyse):
         parser.error("select --simulate, --analyse or both")
 
@@ -108,9 +195,9 @@ def _validate_arguments(
         parser.error("--simulate requires --simulation-preset and --duration")
 
     if options.analyse and (
-        options.analysis_preset is None or options.spreadsheet is None
+        options.analysis_preset is None or options.analysis_spreadsheet is None
     ):
-        parser.error("--analyse requires --analysis-preset and --spreadsheet")
+        parser.error("--analyse requires --analysis-preset and --analysis-spreadsheet")
 
     if options.density_png is not None and not options.analyse:
         parser.error("--density-png requires --analyse")
@@ -128,9 +215,9 @@ def _validate_arguments(
 
     if options.analyse:
         inputs.append(options.analysis_preset)
-        outputs.append(options.spreadsheet)
-        if options.spreadsheet.suffix.lower() != ".xlsx":
-            parser.error("--spreadsheet must end in .xlsx")
+        outputs.append(options.analysis_spreadsheet)
+        if options.analysis_spreadsheet.suffix.lower() != ".xlsx":
+            parser.error("--analysis-spreadsheet must end in .xlsx")
 
     if options.density_png is not None:
         outputs.append(options.density_png)
@@ -261,8 +348,8 @@ def _analyse(options: argparse.Namespace) -> None:
         | ExportDataset.GROUP_AGGREGATES
         | ExportDataset.EVENT_TIMELINE
     )
-    export_analysis(result, options.spreadsheet, datasets, group_settings)
-    print(f"Saved analysis workbook to {options.spreadsheet}.")
+    export_analysis(result, options.analysis_spreadsheet, datasets, group_settings)
+    print(f"Saved analysis workbook to {options.analysis_spreadsheet}.")
 
     if options.density_png is not None or options.chart_png:
         from PySide6.QtWidgets import QApplication
@@ -284,6 +371,51 @@ def _analyse(options: argparse.Namespace) -> None:
                 print(f"Saved {name} to {filename}.")
 
 
+def _experiment(options: argparse.Namespace) -> None:
+    """Validate the experiment and write its summary when requested.
+
+    :param options: Validated experiment mode arguments.
+    :raises ValueError: An input or the CSV destination is invalid.
+    :raises OSError: A directory or output file cannot be accessed.
+    """
+    threshold = DEFAULT_THRESHOLD if options.threshold is None else options.threshold
+    workbook_name = (
+        DEFAULT_WORKBOOK
+        if options.analysis_spreadsheet is None
+        else options.analysis_spreadsheet
+    )
+    experiment = load_experiment(
+        options.folder, workbook_name=workbook_name, threshold=threshold
+    )
+    print(f"Validated {len(experiment.runs)} run(s) in {options.folder}.")
+    if len(experiment.runs) == 1:
+        print("Cross-run comparison requires more than one run.")
+    elif options.validate:
+        print("Common settings:")
+        for name, value in experiment.common_settings.items():
+            print(f"  {name} = {value}")
+
+    for name, values in experiment.differing_settings.items():
+        details = ", ".join(
+            f"{run.folder.name}={value}"
+            for run, value in zip(experiment.runs, values, strict=True)
+        )
+        message = f"{name} differs across runs ({details})"
+        if name == "simulation.seed":
+            print(message)
+        else:
+            print(f"Warning: {message}", file=sys.stderr)
+
+    for run in experiment.runs:
+        for warning in run.warnings:
+            print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
+
+    if options.summarise:
+        destination = options.output or options.folder / "results.csv"
+        export_summary(summarise(experiment), destination)
+        print(f"Saved experiment summary to {destination}.")
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     """
     Run the requested stages in order and report errors to standard error.
@@ -293,7 +425,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     """
     parser = _parser()
     options = parser.parse_args(arguments)
-    if options.list_charts:
+    if options.list_charts and not options.experiment:
         group_header = "Chart group"
         group_width = max(map(len, (group_header, *CHART_GROUPS)))
         print(f"{group_header:<{group_width}}  Chart name")
@@ -305,6 +437,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
 
     try:
         _validate_arguments(parser, options)
+        if options.experiment:
+            _experiment(options)
+            return 0
+
         if options.simulate:
             _simulate(
                 Preset.load(options.simulation_preset),

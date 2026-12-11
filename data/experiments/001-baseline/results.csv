@@ -1,4 +1,4 @@
-Metric,B01,B02,B03,B04,B05,Mean,Minimum,Maximum,SD
+Metric,01,02,03,04,05,Mean,Minimum,Maximum,SD
 Mean Polarisation,0.1015,0.1898,0.1259,0.1662,0.1598,0.1486,0.1015,0.1898,0.0312
 Minimum Polarisation,0.0023,0.0509,0.0054,0.0111,0.0499,0.0239,0.0023,0.0509,0.0218
 Maximum Polarisation,0.5631,0.4802,0.6321,0.6333,0.4196,0.5457,0.4196,0.6333,0.0844
