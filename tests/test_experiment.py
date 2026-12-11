@@ -1,12 +1,14 @@
 """Verify experiment discovery, validation and legacy summary parity."""
 
 import csv
+import json
 import subprocess
 import sys
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from shoalsim.cli import main
 from shoalsim.experiment.models import Number
@@ -68,23 +70,12 @@ def _csv(path: Path) -> list[list[str]]:
         return list(csv.reader(stream))
 
 
-def test_cli_matches_baseline_and_legacy_script(tmp_path: Path) -> None:
+def test_cli_matches_baseline_summary(tmp_path: Path) -> None:
     """Reproduce every baseline value from the five original workbooks.
 
-    :param tmp_path: Destination for new and legacy CSVs.
+    :param tmp_path: Destination for the regenerated summary.
     """
-    legacy = tmp_path / "legacy.csv"
     actual = tmp_path / "results.csv"
-    subprocess.run(
-        [
-            sys.executable,
-            str(PROJECT_ROOT / "scripts" / "summarise-experiment.py"),
-            str(BASELINE),
-            "-o",
-            str(legacy),
-        ],
-        check=True,
-    )
     subprocess.run(
         [
             sys.executable,
@@ -100,8 +91,7 @@ def test_cli_matches_baseline_and_legacy_script(tmp_path: Path) -> None:
         check=True,
     )
 
-    legacy_rows = _csv(legacy)
-    assert legacy_rows == _csv(BASELINE / "results.csv")
+    _, *expected_rows = _csv(BASELINE / "results.csv")
     header, *rows = _csv(actual)
     assert header == [
         "Metric",
@@ -115,7 +105,7 @@ def test_cli_matches_baseline_and_legacy_script(tmp_path: Path) -> None:
         "Maximum",
         "SD",
     ]
-    assert rows == legacy_rows[1:]
+    assert rows == expected_rows
 
 
 def test_summary_weights_runs_equally(tmp_path: Path) -> None:
@@ -274,3 +264,95 @@ def test_output_does_not_replace_sources_or_existing_results_on_failure(
     results.write_text("previous results", encoding="utf-8")
     assert main([*command, "-th", "121"]) == 1
     assert results.read_text(encoding="utf-8") == "previous results"
+
+
+def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> None:
+    """Verify baseline findings, worksheet references and embedded report styles.
+
+    :param tmp_path: Destination for the generated HTML and JSON.
+    """
+    assert (
+        main(
+            [
+                "-E",
+                "-an",
+                "-f",
+                str(BASELINE),
+                "--report-folder",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    report = (tmp_path / "report.html").read_text(encoding="utf-8")
+    stylesheet = files("shoalsim").joinpath("assets", "experiment-report.css")
+    assert f"<style>\n{stylesheet.read_text(encoding='utf-8')}</style>" in report
+    assert report.count("<svg ") == 9
+
+    result = json.loads((tmp_path / "analysis-results.json").read_bytes())
+    assert result["validation"]["run_order"] == ["01", "02", "03", "04", "05"]
+    full, post = result["windows"]
+    assert full["window"]["name"] == "Full run"
+    assert post["window"]["start_s"] == 120
+    assert not post["window"]["include_start"]
+    rotational = next(
+        metric
+        for metric in post["metrics"]
+        if metric["measurement"]["field"] == "rotational_order"
+        and metric["measurement"]["basis"] == "Group-weighted"
+    )
+    assert rotational["runs"][0]["first_sample_s"] == 120.5
+    assert rotational["runs"][0]["observation_count"] == 360
+    assert rotational["across_run_means"][0] == pytest.approx(0.77705, abs=0.000005)
+    assert rotational["finding"]["minimum_runs"] == ["04"]
+    assert rotational["finding"]["maximum_runs"] == ["05"]
+
+    run = result["runs"][0]
+    series = next(
+        item
+        for item in run["series"]
+        if item["measurement"] == rotational["measurement"]
+    )
+    workbook = load_workbook(BASELINE / run["sources"]["workbook"], read_only=True)
+    try:
+        sheet = workbook[series["sheet"]]
+        column = next(sheet.values).index(series["column"]) + 1
+        sample = series["times"].index(120.5)
+        assert (
+            sheet.cell(series["rows"][sample], column).value == series["values"][sample]
+        )
+    finally:
+        workbook.close()
+
+
+def test_cli_reports_empty_windows_and_preserves_zero(tmp_path: Path) -> None:
+    """Keep unavailable statistics distinct from valid zero measurements.
+
+    :param tmp_path: Experiment root for two runs ending before settling.
+    """
+    _run(tmp_path / "02", [(0, 0, None, 2), (0.5, 0.5, None, 3)])
+    _run(tmp_path / "07", [(0, 1, 1, 1), (0.5, 1, 1, 1)])
+    assert (
+        main(
+            [
+                "-E",
+                "-an",
+                "-f",
+                str(tmp_path),
+                "--window-start",
+                "0",
+                "--window-end",
+                "0",
+            ]
+        )
+        == 0
+    )
+
+    path = tmp_path / "experiment-analysis" / "analysis-results.json"
+    full, post, custom = json.loads(path.read_bytes())["windows"]
+    assert full["metrics"][0]["across_run_means"][0] == 0.625
+    assert full["metrics"][1]["runs"][0]["statistics"] is None
+    assert post["metrics"][0]["runs"][0]["sample_count"] == 0
+    assert post["metrics"][0]["finding"] is None
+    assert custom["metrics"][0]["runs"][0]["statistics"] == [0, 0, 0, 0]
+    assert not (tmp_path / "results.csv").exists()

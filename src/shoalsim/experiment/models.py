@@ -1,4 +1,4 @@
-"""Inputs and full-precision results for the experiment summary."""
+"""Source measurements and results for the legacy experiment summary."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,8 +20,30 @@ Statistics = tuple[float, Number, Number, float]
 
 
 @dataclass(frozen=True)
+class Measurement:
+    """A measurement identified by its field, weighting basis and units."""
+
+    field: str
+    label: str
+    unit: str
+    basis: str
+
+
+@dataclass(frozen=True)
+class MeasurementSeries:
+    """Aligned observations in seconds with their original workbook coordinates."""
+
+    measurement: Measurement
+    sheet: str
+    column: str
+    times: tuple[Number, ...]
+    rows: tuple[int, ...]
+    values: tuple[Number | None, ...]
+
+
+@dataclass(frozen=True)
 class RunInput:
-    """Source presets and eligible group-weighted observations for one run."""
+    """Source presets, effective settings and workbook observations for one run."""
 
     folder: Path
     workbook: Path
@@ -32,7 +54,9 @@ class RunInput:
     first_time: Number
     last_time: Number
     sample_interval: float | None
-    observations: tuple[tuple[Number, ...], ...]
+    series: tuple[MeasurementSeries, ...]
+    metadata: dict[str, Setting]
+    effective_settings: dict[str, Setting]
     warnings: tuple[str, ...]
 
 

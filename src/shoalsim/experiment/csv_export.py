@@ -5,6 +5,7 @@ from io import StringIO
 from pathlib import Path
 
 from shoalsim.experiment.models import ExperimentSummary
+from shoalsim.experiment.output_paths import output_path
 from shoalsim.persistence.write_atomic import write_atomically
 
 
@@ -19,25 +20,8 @@ def export_summary(summary: ExperimentSummary, destination: Path) -> None:
     if destination.suffix.lower() != ".csv":
         raise ValueError("experiment output must end in .csv")
 
-    target = destination.resolve()
     runs = summary.experiment.runs
-    for run in runs:
-        if target.is_relative_to(run.folder.resolve()):
-            raise ValueError(f"output path would replace a run file: {destination}")
-
-        # An input may itself be a symlink pointing outside the run directory.
-        sources = (
-            run.workbook,
-            *(
-                run.folder / name
-                for name in ("simulation.json", "analysis.json", "recording.json")
-            ),
-        )
-        for source in sources:
-            if target == source.resolve() or (
-                source.exists() and target.exists() and source.samefile(target)
-            ):
-                raise ValueError(f"output path would overwrite {source}")
+    target = output_path(destination, runs)
 
     stream = StringIO(newline="")
     writer = csv.writer(stream)

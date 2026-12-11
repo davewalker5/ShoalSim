@@ -98,12 +98,16 @@ def load_experiment(
     *,
     workbook_name: str = DEFAULT_WORKBOOK,
     threshold: float = DEFAULT_THRESHOLD,
+    comparative: bool = False,
+    require_summary: bool = True,
 ) -> ExperimentInput:
     """Validate sources and compare the recorded sampling and preset conditions.
 
     :param folder: Experiment directory containing numbered run folders.
     :param workbook_name: Common filename of the run analysis workbooks.
     :param threshold: Exclusive lower bound for summary samples in seconds.
+    :param comparative: Whether to load additional measurement bases.
+    :param require_summary: Whether every legacy metric needs eligible samples.
     :return: Validated inputs and common and differing settings.
     :raises ValueError: An argument or required source is invalid.
     :raises OSError: The experiment directory cannot be read.
@@ -118,7 +122,14 @@ def load_experiment(
             "analysis spreadsheet must be an .xlsx filename, without a path"
         )
 
-    runs = tuple(read_run(path, workbook_name, threshold) for path in _discover(folder))
+    runs = tuple(
+        read_run(path, workbook_name, comparative=comparative)
+        for path in _discover(folder)
+    )
+    if require_summary:
+        for run in runs:
+            _summary_samples(run, threshold)
+
     conditions = tuple(_conditions(run) for run in runs)
     common = {}
     differing = {}
@@ -139,13 +150,44 @@ def load_experiment(
     return ExperimentInput(threshold, runs, common, differing)
 
 
-def _statistics(values: tuple[Number, ...]) -> Statistics:
+def descriptive_statistics(values: tuple[Number, ...]) -> Statistics:
     """Describe the supplied observations using population standard deviation.
 
     :param values: At least one eligible observation.
     :return: Mean, minimum, maximum and population standard deviation.
     """
     return mean(values), min(values), max(values), pstdev(values)
+
+
+def _summary_samples(run: RunInput, threshold: float) -> tuple[tuple[Number, ...], ...]:
+    """Select valid group-weighted measurements strictly after settling.
+
+    :param run: Validated recording measurements.
+    :param threshold: Settling boundary in simulation seconds.
+    :return: Eligible observations per legacy metric.
+    :raises ValueError: A required metric has no eligible observations.
+    """
+    groups = {
+        series.measurement.field: series
+        for series in run.series
+        if series.measurement.basis == "Group-weighted"
+    }
+    observations = []
+    for field, _ in SUMMARY_METRICS:
+        series = groups[field]
+        samples = tuple(
+            value
+            for time, value in zip(series.times, series.values, strict=True)
+            if time > threshold and value is not None
+        )
+        if not samples:
+            raise ValueError(
+                f"{run.workbook}: no {series.column} samples after {threshold:g} s"
+            )
+
+        observations.append(samples)
+
+    return tuple(observations)
 
 
 def summarise(experiment: ExperimentInput) -> ExperimentSummary:
@@ -155,9 +197,12 @@ def summarise(experiment: ExperimentInput) -> ExperimentSummary:
     :return: Per-run values and cross-run descriptive statistics.
     """
     rows = []
+    run_samples = (
+        _summary_samples(run, experiment.threshold) for run in experiment.runs
+    )
     for (_, metric), observations in zip(
         SUMMARY_METRICS,
-        zip(*(run.observations for run in experiment.runs), strict=True),
+        zip(*run_samples, strict=True),
         strict=True,
     ):
         labels = (
@@ -169,10 +214,10 @@ def summarise(experiment: ExperimentInput) -> ExperimentSummary:
 
         # Each run contributes one statistic to each row. Pooling samples would
         # give more weight to runs with more available group measurements.
-        run_statistics = (_statistics(samples) for samples in observations)
+        run_statistics = (descriptive_statistics(samples) for samples in observations)
         for label, values in zip(
             labels, zip(*run_statistics, strict=True), strict=True
         ):
-            rows.append(SummaryRow(label, values, _statistics(values)))
+            rows.append(SummaryRow(label, values, descriptive_statistics(values)))
 
     return ExperimentSummary(experiment, tuple(rows))

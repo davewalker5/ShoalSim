@@ -1,4 +1,4 @@
-"""Read the group-weighted Population measurements and workbook provenance."""
+"""Adapt ShoalSim workbook measurements and provenance to experiment inputs."""
 
 from __future__ import annotations
 
@@ -9,8 +9,14 @@ from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 from shoalsim.analysis.analysis_tables import settings_rows
-from shoalsim.analysis.run_analysis import AGGREGATE_METRICS
-from shoalsim.experiment.models import SUMMARY_METRICS, Number, RunInput
+from shoalsim.analysis.run_analysis import AGGREGATE_METRICS, METRICS, Metric
+from shoalsim.experiment.models import (
+    SUMMARY_METRICS,
+    Measurement,
+    MeasurementSeries,
+    RunInput,
+    Setting,
+)
 from shoalsim.model.configuration import MODEL_VERSION
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.preset import Preset
@@ -19,19 +25,27 @@ if TYPE_CHECKING:
     from openpyxl.workbook import Workbook
 
 TIME_COLUMN = "Simulation time (s)"
-_GROUP_WEIGHTED_HEADINGS = {
-    pair[0].field: pair[0].heading for pair in AGGREGATE_METRICS
-}
-POPULATION_COLUMNS = (
-    TIME_COLUMN,
-    *(_GROUP_WEIGHTED_HEADINGS[field] for field, _ in SUMMARY_METRICS),
+_SUMMARY_FIELDS = {field for field, _ in SUMMARY_METRICS}
+_CORE_METRICS = tuple(metric for metric in METRICS if metric.field in _SUMMARY_FIELDS)
+_WEIGHTED_METRICS = tuple(
+    pair for pair in AGGREGATE_METRICS if pair[0].field in _SUMMARY_FIELDS
 )
+_GROUP_COLUMNS = tuple(
+    (original, pair[0], "Group-weighted")
+    for original, pair in zip(_CORE_METRICS, _WEIGHTED_METRICS, strict=True)
+)
+_INDIVIDUAL_COLUMNS = tuple(
+    (original, pair[1], "Individual-weighted")
+    for original, pair in zip(_CORE_METRICS, _WEIGHTED_METRICS, strict=True)
+)
+_WHOLE_COLUMNS = tuple((metric, metric, "Whole population") for metric in _CORE_METRICS)
+POPULATION_COLUMNS = (TIME_COLUMN, *(column.heading for _, column, _ in _GROUP_COLUMNS))
 
 # These export versions preserve the same Population measures and units.
 SUPPORTED_EXPORT_SCHEMAS = frozenset(range(2, 9))
 
 
-def _fields(workbook: Workbook, sheet: str) -> dict[str, object]:
+def _fields(workbook: Workbook, sheet: str) -> dict[str, Setting]:
     """Read labelled provenance fields from an export worksheet.
 
     :param workbook: Open analysis workbook.
@@ -52,13 +66,19 @@ def _fields(workbook: Workbook, sheet: str) -> dict[str, object]:
         if not isinstance(label, str) or label in fields:
             raise ValueError(f"invalid or duplicate {sheet} field {label!r}")
 
+        if value is not None and (
+            type(value) not in (int, float, str, bool)
+            or (isinstance(value, float) and not isfinite(value))
+        ):
+            raise ValueError(f"invalid {sheet} value for {label!r}: {value!r}")
+
         fields[label] = value
 
     return fields
 
 
 def _metadata_number(
-    metadata: dict[str, object], key: str, *, positive: bool = False
+    metadata: dict[str, Setting], key: str, *, positive: bool = False
 ) -> float | None:
     """Read a numeric metadata field, including values stored as display text.
 
@@ -87,14 +107,14 @@ def _metadata_number(
 
 
 def _preset_warnings(
-    workbook: Workbook,
-    metadata: dict[str, object],
+    settings: dict[str, Setting],
+    metadata: dict[str, Setting],
     simulation: Preset,
     analysis: AnalysisPreset,
 ) -> tuple[str, ...]:
     """Compare recorded settings and presets wherever the workbook records both.
 
-    :param workbook: Open analysis workbook.
+    :param settings: Recorded simulation settings.
     :param metadata: Workbook provenance fields.
     :param simulation: Validated simulation preset.
     :param analysis: Validated analysis preset.
@@ -132,7 +152,6 @@ def _preset_warnings(
         ):
             warnings.append(f"Metadata {key}: workbook {actual:g}, preset {value:g}")
 
-    settings = _fields(workbook, "Settings")
     for key, value in settings_rows(simulation.config):
         if key in settings and settings[key] != value:
             warnings.append(
@@ -142,36 +161,56 @@ def _preset_warnings(
     return tuple(warnings)
 
 
-def _population(
-    workbook: Workbook, threshold: float, recorded_interval: float | None
-) -> tuple[list[Number], tuple[tuple[Number, ...], ...]]:
-    """Validate the recorded time axis and select eligible group measurements.
+def _series(
+    workbook: Workbook,
+    sheet: str,
+    required: tuple[tuple[Metric, Metric, str], ...],
+    optional: tuple[tuple[Metric, Metric, str], ...],
+    recorded_interval: float | None,
+) -> tuple[MeasurementSeries, ...]:
+    """Read aligned samples while retaining their weighting and workbook location.
 
     :param workbook: Open analysis workbook.
-    :param threshold: Exclusive end of the settling period in simulation seconds.
-    :param recorded_interval: Sample spacing in seconds if specified by the export.
-    :return: Simulation times and eligible observations per summary metric.
-    :raises ValueError: The sheet or a required observation is invalid.
+    :param sheet: Worksheet containing time-series measurements.
+    :param required: Required metric definitions, workbook columns and bases.
+    :param optional: Additional metric definitions, columns and bases to read.
+    :param recorded_interval: Declared sample spacing in simulation seconds.
+    :return: Time series in measurement order.
+    :raises ValueError: Layout, sample time or numeric data is invalid.
     """
-    if "Population" not in workbook.sheetnames:
-        raise ValueError("missing Population sheet")
+    if sheet not in workbook.sheetnames:
+        if required:
+            raise ValueError(f"missing {sheet} sheet")
 
-    rows = workbook["Population"].values
-    headers = next(rows, ())
-    for column in POPULATION_COLUMNS:
-        if headers.count(column) != 1:
-            raise ValueError(f"Population requires exactly one column named {column!r}")
+        return ()
 
-    time_column, *metric_columns = (headers.index(name) for name in POPULATION_COLUMNS)
+    source = workbook[sheet].values
+    headers = next(source, ())
+    required_headers = (TIME_COLUMN, *(metric.heading for _, metric, _ in required))
+    for heading in required_headers:
+        if headers.count(heading) != 1:
+            raise ValueError(f"{sheet} requires exactly one column named {heading!r}")
+
+    columns = (*required, *(entry for entry in optional if entry[1].heading in headers))
+    for _, column, _ in columns:
+        if headers.count(column.heading) > 1:
+            raise ValueError(f"{sheet} has duplicate column {column.heading!r}")
+
+    if not columns:
+        return ()
+
+    time_column = headers.index(TIME_COLUMN)
+    indices = tuple(headers.index(column.heading) for _, column, _ in columns)
     times = []
-    observations = [[] for _ in metric_columns]
-    for row_number, row in enumerate(rows, start=2):
+    rows = []
+    observations = [[] for _ in columns]
+    for row_number, row in enumerate(source, start=2):
         if all(value is None for value in row):
             continue
 
         time = row[time_column]
         if type(time) not in (int, float) or not isfinite(time) or time < 0:
-            raise ValueError(f"invalid simulation time in Population row {row_number}")
+            raise ValueError(f"invalid simulation time in {sheet} row {row_number}")
 
         if times and (
             time <= times[-1]
@@ -182,42 +221,48 @@ def _population(
                 )
             )
         ):
-            raise ValueError(
-                f"inconsistent sampling time in Population row {row_number}"
-            )
+            raise ValueError(f"inconsistent sampling time in {sheet} row {row_number}")
 
         times.append(time)
-        for column, samples in zip(metric_columns, observations, strict=True):
-            value = row[column]
+        rows.append(row_number)
+        for index, samples in zip(indices, observations, strict=True):
+            value = row[index]
 
-            # A missing group measurement contributes no observation. Genuine
-            # zeros still count, for example when group headings cancel.
-            if value is None:
-                continue
-
-            if type(value) not in (int, float) or not isfinite(value):
+            # A blank cell preserves a gap in the sampled trajectory. Zero is
+            # a valid measurement, for example when group headings cancel.
+            if value is not None and (
+                type(value) not in (int, float) or not isfinite(value)
+            ):
                 raise ValueError(
-                    f"invalid {headers[column]} in Population row {row_number}"
+                    f"invalid {headers[index]} in {sheet} row {row_number}"
                 )
 
-            # The observation at the settling boundary belongs to the settling
-            # period. The summary describes behaviour strictly after it.
-            if time > threshold:
-                samples.append(value)
+            samples.append(value)
 
-    for column, samples in zip(metric_columns, observations, strict=True):
-        if not samples:
-            raise ValueError(f"no {headers[column]} samples after {threshold:g} s")
+    if not times:
+        raise ValueError(f"{sheet} has no time samples")
 
-    return times, tuple(tuple(samples) for samples in observations)
+    sample_times = tuple(times)
+    source_rows = tuple(rows)
+    return tuple(
+        MeasurementSeries(
+            Measurement(metric.field, metric.label, metric.unit, basis),
+            sheet,
+            column.heading,
+            sample_times,
+            source_rows,
+            tuple(samples),
+        )
+        for (metric, column, basis), samples in zip(columns, observations, strict=True)
+    )
 
 
-def read_run(folder: Path, workbook_name: str, threshold: float) -> RunInput:
+def read_run(folder: Path, workbook_name: str, *, comparative: bool) -> RunInput:
     """Load one run's presets and analysis workbook with source-specific errors.
 
     :param folder: Numbered experiment directory.
     :param workbook_name: Workbook filename common to all runs.
-    :param threshold: Exclusive lower bound for eligible simulation times.
+    :param comparative: Whether to load additional measurement bases.
     :return: Validated run input.
     :raises ValueError: A source is missing, invalid or unsupported.
     """
@@ -243,7 +288,7 @@ def read_run(folder: Path, workbook_name: str, threshold: float) -> RunInput:
     try:
         workbook = load_workbook(path, read_only=True, data_only=True)
         try:
-            return _read_workbook(workbook, path, simulation, analysis, threshold)
+            return _read_workbook(workbook, path, simulation, analysis, comparative)
         finally:
             workbook.close()
 
@@ -266,7 +311,7 @@ def _read_workbook(
     path: Path,
     simulation: Preset,
     analysis: AnalysisPreset,
-    threshold: float,
+    comparative: bool,
 ) -> RunInput:
     """Interpret a supported export and compare its settings with the presets.
 
@@ -274,7 +319,7 @@ def _read_workbook(
     :param path: Source workbook path.
     :param simulation: Validated simulation preset.
     :param analysis: Validated analysis preset.
-    :param threshold: Exclusive lower bound for eligible simulation times.
+    :param comparative: Whether to load additional measurement bases.
     :return: Workbook measurements and recorded context.
     :raises ValueError: Required workbook data is invalid.
     """
@@ -294,7 +339,14 @@ def _read_workbook(
 
     recorded_interval = _metadata_number(metadata, "Sample interval (s)", positive=True)
     interval = recorded_interval
-    times, observations = _population(workbook, threshold, interval)
+    population = _series(
+        workbook,
+        "Population",
+        _GROUP_COLUMNS,
+        _INDIVIDUAL_COLUMNS if comparative else (),
+        interval,
+    )
+    times = population[0].times
     if interval is None and len(times) > 1:
         interval = (times[-1] - times[0]) / (len(times) - 1)
         if any(
@@ -319,7 +371,19 @@ def _read_workbook(
                 f"Metadata Recorded time (s) {coverage!r} differs from {expected!r}"
             )
 
-    warnings = _preset_warnings(workbook, metadata, simulation, analysis)
+    series = population
+    if comparative and "Samples" in workbook.sheetnames:
+        whole = _series(workbook, "Samples", (), _WHOLE_COLUMNS, interval)
+
+        # ShoalSim exports both bases from the same recording. A mismatched
+        # time axis would make a chart or window comparison misleading.
+        if whole and whole[0].times != times:
+            raise ValueError("Samples and Population have different simulation times")
+
+        series += whole
+
+    settings = _fields(workbook, "Settings")
+    warnings = _preset_warnings(settings, metadata, simulation, analysis)
     expected_interval = simulation.config.time_step * simulation.recording.interval
     if (
         recorded_interval is None
@@ -344,6 +408,8 @@ def _read_workbook(
         times[0],
         times[-1],
         interval,
-        observations,
+        series,
+        metadata,
+        settings,
         warnings,
     )

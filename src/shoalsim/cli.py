@@ -14,8 +14,10 @@ from typing import TYPE_CHECKING
 
 from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
 from shoalsim.analysis.run_analysis import analyse
+from shoalsim.experiment.comparison import compare_runs
 from shoalsim.experiment.csv_export import export_summary
 from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
+from shoalsim.experiment.report import export_report
 from shoalsim.experiment.summary import load_experiment, summarise
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
@@ -62,7 +64,7 @@ def _parser() -> argparse.ArgumentParser:
         "-S", "--simulate", action="store_true", help="Run a simulation"
     )
     parser.add_argument(
-        "-A", "--analyse", action="store_true", help="Analyse a run recording"
+        "-A", "--analyse", action="store_true", help="Analyse a recording or experiment"
     )
     parser.add_argument(
         "-E", "--experiment", action="store_true", help="Work with an experiment"
@@ -75,6 +77,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "-v", "--validate", action="store_true", help="Validate experiment inputs"
+    )
+    parser.add_argument(
+        "-an", action="store_true", help="Generate an experiment analysis report"
+    )
+    parser.add_argument(
+        "--report-folder", type=Path, help="Destination directory for HTML and JSON"
+    )
+    parser.add_argument(
+        "--window-start", type=float, help="Inclusive custom interval start in seconds"
+    )
+    parser.add_argument(
+        "--window-end", type=float, help="Inclusive custom interval end in seconds"
     )
     parser.add_argument(
         "-f",
@@ -139,7 +153,6 @@ def _validate_arguments(
     if options.experiment:
         if (
             options.simulate
-            or options.analyse
             or options.list_charts
             or options.chart_png
             or any(
@@ -155,19 +168,36 @@ def _validate_arguments(
         ):
             parser.error("--experiment cannot be combined with recording operations")
 
-        if options.folder is None or not (options.summarise or options.validate):
-            parser.error("--experiment requires --folder and at least one of -s or -v")
+        options.analyse = options.analyse or options.an
+        if options.folder is None or not (
+            options.summarise or options.validate or options.analyse
+        ):
+            parser.error("--experiment requires --folder and one of -s, -v or -an")
 
         if options.output is not None and not options.summarise:
             parser.error("experiment --output requires --summarise")
+
+        if not options.analyse and any(
+            value is not None
+            for value in (
+                options.report_folder,
+                options.window_start,
+                options.window_end,
+            )
+        ):
+            parser.error("report folder and custom interval options require -an")
 
         return
 
     if (
         options.summarise
         or options.validate
+        or options.an
         or options.folder is not None
         or options.threshold is not None
+        or options.report_folder is not None
+        or options.window_start is not None
+        or options.window_end is not None
     ):
         parser.error("experiment options require --experiment")
 
@@ -372,7 +402,7 @@ def _analyse(options: argparse.Namespace) -> None:
 
 
 def _experiment(options: argparse.Namespace) -> None:
-    """Validate the experiment and write its summary when requested.
+    """Validate the experiment and publish the requested analytical outputs.
 
     :param options: Validated experiment mode arguments.
     :raises ValueError: An input or the CSV destination is invalid.
@@ -385,7 +415,11 @@ def _experiment(options: argparse.Namespace) -> None:
         else options.analysis_spreadsheet
     )
     experiment = load_experiment(
-        options.folder, workbook_name=workbook_name, threshold=threshold
+        options.folder,
+        workbook_name=workbook_name,
+        threshold=threshold,
+        comparative=options.analyse,
+        require_summary=options.summarise or not options.analyse,
     )
     print(f"Validated {len(experiment.runs)} run(s) in {options.folder}.")
     if len(experiment.runs) == 1:
@@ -409,6 +443,15 @@ def _experiment(options: argparse.Namespace) -> None:
     for run in experiment.runs:
         for warning in run.warnings:
             print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
+
+    if options.analyse:
+        comparison = compare_runs(
+            experiment, start_s=options.window_start, end_s=options.window_end
+        )
+        report_folder = options.report_folder or options.folder / "experiment-analysis"
+        report, results = export_report(comparison, options.folder, report_folder)
+        print(f"Saved experiment report to {report}.")
+        print(f"Saved structured results to {results}.")
 
     if options.summarise:
         destination = options.output or options.folder / "results.csv"
