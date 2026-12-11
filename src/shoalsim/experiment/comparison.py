@@ -18,7 +18,7 @@ from shoalsim.experiment.models import (
 )
 from shoalsim.experiment.summary import descriptive_statistics
 
-COMPARISON_VERSION = 3
+COMPARISON_VERSION = 4
 RUN_MEAN_RANGE_RULE = "run-mean-range/v1"
 
 
@@ -28,34 +28,22 @@ class AnalysisWindow:
 
     name: str
     start_s: float | None = None
-    end_s: float | None = None
-    include_start: bool = True
 
     def __post_init__(self) -> None:
-        """Reject invalid bounds before applying the selection.
+        """Validate the optional settling boundary.
 
-        :raises ValueError: Bounds are non-finite or reversed.
+        :raises ValueError: The boundary is non-finite.
         """
-        for bound in (self.start_s, self.end_s):
-            if bound is not None and not isfinite(bound):
-                raise ValueError("Analysis window bounds must be finite.")
-
-        if self.start_s is not None and self.end_s is not None:
-            if self.start_s > self.end_s:
-                raise ValueError("Analysis window start must be at or before its end.")
+        if self.start_s is not None and not isfinite(self.start_s):
+            raise ValueError("Settling boundary must be finite.")
 
     def includes(self, time: Number) -> bool:
-        """Determine whether an observed sample falls within this window.
+        """Select all samples or only those strictly after settling.
 
         :param time: Recorded simulation time in seconds.
-        :return: Whether both bounds admit this sample. The upper bound is inclusive.
+        :return: Whether this window includes the sample.
         """
-        if self.start_s is not None and (
-            time < self.start_s or (time == self.start_s and not self.include_start)
-        ):
-            return False
-
-        return self.end_s is None or time <= self.end_s
+        return self.start_s is None or time > self.start_s
 
 
 @dataclass(frozen=True)
@@ -180,25 +168,18 @@ def _compare_metric(
 def compare_runs(
     experiment: ExperimentInput,
     *,
-    start_s: float | None = None,
-    end_s: float | None = None,
     milestone_settings: MilestoneSettings = MilestoneSettings(),
 ) -> ComparativeAnalysis:
-    """Compare full-run, post-settling and optionally bounded measurements.
+    """Compare full-run and post-settling measurements.
 
     :param experiment: Validated experiment and its settling threshold.
-    :param start_s: Optional inclusive lower bound for an additional window.
-    :param end_s: Optional inclusive upper bound for an additional window.
     :param milestone_settings: Full-run aggregation and order criteria.
     :return: Full-precision comparative results and source references.
-    :raises ValueError: The optional window is invalid.
     """
-    windows = [
+    windows = (
         AnalysisWindow("Full run"),
-        AnalysisWindow("Post-settling", experiment.threshold, include_start=False),
-    ]
-    if start_s is not None or end_s is not None:
-        windows.append(AnalysisWindow("Custom interval", start_s, end_s))
+        AnalysisWindow("Post-settling", experiment.threshold),
+    )
 
     series_by_run = {
         run.folder.name: {series.measurement: series for series in run.series}

@@ -8,14 +8,11 @@ from statistics import mean, pstdev
 from shoalsim.experiment.models import (
     DEFAULT_THRESHOLD,
     DEFAULT_WORKBOOK,
-    SUMMARY_METRICS,
     ExperimentInput,
-    ExperimentSummary,
     Number,
     RunInput,
     Setting,
     Statistics,
-    SummaryRow,
 )
 from shoalsim.experiment.workbook import read_run
 
@@ -67,7 +64,7 @@ def _conditions(run: RunInput) -> dict[str, Setting]:
     )
 
     # Compare effective preset defaults as well as explicitly stored values.
-    # Density and rotation settings are kept distinct from the summary window.
+    # Density and rotation settings are kept distinct from the post-settling window.
     values.update(
         {
             f"analysis.{field.name}": getattr(analysis, field.name)
@@ -99,15 +96,13 @@ def load_experiment(
     workbook_name: str = DEFAULT_WORKBOOK,
     threshold: float = DEFAULT_THRESHOLD,
     comparative: bool = False,
-    require_summary: bool = True,
 ) -> ExperimentInput:
     """Validate sources and compare the recorded sampling and preset conditions.
 
     :param folder: Experiment directory containing numbered run folders.
     :param workbook_name: Common filename of the run analysis workbooks.
-    :param threshold: Exclusive lower bound for summary samples in seconds.
+    :param threshold: Exclusive lower bound for post-settling samples in seconds.
     :param comparative: Whether to load additional measurement bases.
-    :param require_summary: Whether every legacy metric needs eligible samples.
     :return: Validated inputs and common and differing settings.
     :raises ValueError: An argument or required source is invalid.
     :raises OSError: The experiment directory cannot be read.
@@ -126,9 +121,6 @@ def load_experiment(
         read_run(path, workbook_name, comparative=comparative)
         for path in _discover(folder)
     )
-    if require_summary:
-        for run in runs:
-            _summary_samples(run, threshold)
 
     conditions = tuple(_conditions(run) for run in runs)
     common = {}
@@ -157,67 +149,3 @@ def descriptive_statistics(values: tuple[Number, ...]) -> Statistics:
     :return: Mean, minimum, maximum and population standard deviation.
     """
     return mean(values), min(values), max(values), pstdev(values)
-
-
-def _summary_samples(run: RunInput, threshold: float) -> tuple[tuple[Number, ...], ...]:
-    """Select valid group-weighted measurements strictly after settling.
-
-    :param run: Validated recording measurements.
-    :param threshold: Settling boundary in simulation seconds.
-    :return: Eligible observations per legacy metric.
-    :raises ValueError: A required metric has no eligible observations.
-    """
-    groups = {
-        series.measurement.field: series
-        for series in run.series
-        if series.measurement.basis == "Group-weighted"
-    }
-    observations = []
-    for field, _ in SUMMARY_METRICS:
-        series = groups[field]
-        samples = tuple(
-            value
-            for time, value in zip(series.times, series.values, strict=True)
-            if time > threshold and value is not None
-        )
-        if not samples:
-            raise ValueError(
-                f"{run.workbook}: no {series.column} samples after {threshold:g} s"
-            )
-
-        observations.append(samples)
-
-    return tuple(observations)
-
-
-def summarise(experiment: ExperimentInput) -> ExperimentSummary:
-    """Compute the legacy group-weighted summary at full available precision.
-
-    :param experiment: Validated experiment inputs.
-    :return: Per-run values and cross-run descriptive statistics.
-    """
-    rows = []
-    run_samples = (
-        _summary_samples(run, experiment.threshold) for run in experiment.runs
-    )
-    for (_, metric), observations in zip(
-        SUMMARY_METRICS,
-        zip(*run_samples, strict=True),
-        strict=True,
-    ):
-        labels = (
-            f"Mean {metric}",
-            f"Minimum {metric}",
-            f"Maximum {metric}",
-            f"{metric} SD",
-        )
-
-        # Each run contributes one statistic to each row. Pooling samples would
-        # give more weight to runs with more available group measurements.
-        run_statistics = (descriptive_statistics(samples) for samples in observations)
-        for label, values in zip(
-            labels, zip(*run_statistics, strict=True), strict=True
-        ):
-            rows.append(SummaryRow(label, values, descriptive_statistics(values)))
-
-    return ExperimentSummary(experiment, tuple(rows))

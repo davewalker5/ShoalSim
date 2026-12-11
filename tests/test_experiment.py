@@ -1,9 +1,6 @@
-"""Verify experiment discovery, validation and legacy summary parity."""
+"""Verify experiment discovery, validation and comparative reporting."""
 
-import csv
 import json
-import subprocess
-import sys
 from importlib.resources import files
 from pathlib import Path
 from textwrap import dedent
@@ -12,9 +9,10 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 from shoalsim.cli import main
+from shoalsim.experiment.comparison import compare_runs
 from shoalsim.experiment.milestones import assess_trajectory
 from shoalsim.experiment.models import Measurement, MeasurementSeries, Number
-from shoalsim.experiment.summary import load_experiment, summarise
+from shoalsim.experiment.summary import load_experiment
 from shoalsim.experiment.workbook import POPULATION_COLUMNS
 from shoalsim.model.configuration import Configuration
 from shoalsim.model.spatial import SpatialGroupSettings, identify_groups
@@ -64,55 +62,7 @@ def _run(
     workbook.save(folder / workbook_name)
 
 
-def _csv(path: Path) -> list[list[str]]:
-    """Read generated or baseline CSV rows for exact presentation comparisons.
-
-    :param path: Summary CSV to read.
-    :return: Parsed rows in file order.
-    """
-    with path.open(encoding="utf-8", newline="") as stream:
-        return list(csv.reader(stream))
-
-
-def test_cli_matches_baseline_summary(tmp_path: Path) -> None:
-    """Reproduce every baseline value from the five original workbooks.
-
-    :param tmp_path: Destination for the regenerated summary.
-    """
-    actual = tmp_path / "results.csv"
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "shoalsim.cli",
-            "-E",
-            "-s",
-            "-f",
-            str(BASELINE),
-            "-o",
-            str(actual),
-        ],
-        check=True,
-    )
-
-    _, *expected_rows = _csv(BASELINE / "results.csv")
-    header, *rows = _csv(actual)
-    assert header == [
-        "Metric",
-        "01",
-        "02",
-        "03",
-        "04",
-        "05",
-        "Mean",
-        "Minimum",
-        "Maximum",
-        "SD",
-    ]
-    assert rows == expected_rows
-
-
-def test_summary_weights_runs_equally(tmp_path: Path) -> None:
+def test_post_settling_comparison_weights_runs_equally(tmp_path: Path) -> None:
     """Distinguish strict settling, missing measurements and true zeros.
 
     :param tmp_path: Experiment root for two non-contiguous runs.
@@ -128,14 +78,15 @@ def test_summary_weights_runs_equally(tmp_path: Path) -> None:
     assert [run.folder.name for run in experiment.runs] == ["002", "12"]
     assert experiment.common_settings["analysis.group_distance"] == 5
     assert experiment.differing_settings["workbook.end (s)"] == (121, 120.5)
-    rows = summarise(experiment).rows
-    assert rows[0].values == (0.125, 0.75)
-    assert rows[0].across_runs == (0.4375, 0.125, 0.75, 0.3125)
-    assert rows[3].values == (0.125, 0)
-    assert rows[4].values == (0.5, 1)
+    polarisation, rotation, _ = compare_runs(experiment).windows[1].metrics
+    assert polarisation.runs[0].statistics == (0.125, 0, 0.25, 0.125)
+    assert polarisation.runs[1].statistics == (0.75, 0.75, 0.75, 0)
+    assert polarisation.across_run_means == (0.4375, 0.125, 0.75, 0.3125)
+    assert rotation.runs[0].observation_count == 1
+    assert rotation.runs[0].statistics[0] == 0.5
 
 
-def test_validate_and_summarise_single_run(
+def test_validate_single_run(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Accept a custom workbook name and threshold and flag a preset mismatch.
@@ -149,28 +100,17 @@ def test_validate_and_summarise_single_run(
         group_distance=6,
         workbook_name="custom.xlsx",
     )
-    command = ["-E", "-f", str(tmp_path), "-as", "custom.xlsx", "-th", "0"]
+    command = ["-E", "-f", str(tmp_path), "-as", "custom.xlsx"]
     assert main([*command, "-v"]) == 0
-    assert not (tmp_path / "results.csv").exists()
+    assert not (tmp_path / "experiment-analysis").exists()
     output = capsys.readouterr()
     assert "Cross-run comparison requires more than one run." in output.out
     assert "Group distance (BL): workbook 5, preset 6" in output.err
-
-    assert main([*command, "-s"]) == 0
-    assert _csv(tmp_path / "results.csv")[1] == [
-        "Mean Polarisation",
-        "0.2500",
-        "0.2500",
-        "0.2500",
-        "0.2500",
-        "0.0000",
-    ]
 
 
 @pytest.mark.parametrize(
     ("rows", "diagnostic"),
     [
-        ([(120, 1, 1, 1), (120.5, None, 1, 1)], "no Group-weighted polarisation"),
         ([(121, "n/a", 1, 1)], "invalid Group-weighted polarisation"),
         ([(121, True, 1, 1)], "invalid Group-weighted polarisation"),
         ([(121, 1, 1, 1), (121, 1, 1, 1)], "inconsistent sampling time"),
@@ -257,16 +197,18 @@ def test_output_does_not_replace_sources_or_existing_results_on_failure(
     _run(run, [(121, 0.5, 0.5, 1)])
     source = run / "analysis.xlsx"
     original = source.read_bytes()
-    alias = tmp_path / "output.csv"
-    alias.symlink_to(source)
-    command = ["-E", "-s", "-f", str(tmp_path)]
-    assert main([*command, "-o", str(alias)]) == 1
+    alias_folder = tmp_path / "aliased-report"
+    alias_folder.mkdir()
+    (alias_folder / "report.html").symlink_to(source)
+    command = ["-E", "-an", "-f", str(tmp_path)]
+    assert main([*command, "--report-folder", str(alias_folder)]) == 1
     assert "output path would replace a run file" in capsys.readouterr().err
     assert source.read_bytes() == original
 
-    results = tmp_path / "results.csv"
+    results = tmp_path / "experiment-analysis" / "report.html"
+    results.parent.mkdir()
     results.write_text("previous results", encoding="utf-8")
-    assert main([*command, "-th", "121"]) == 1
+    assert main([*command, "-th", "nan"]) == 1
     assert results.read_text(encoding="utf-8") == "previous results"
 
 
@@ -294,6 +236,7 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
     assert dedent(embedded_styles) == stylesheet.read_text(encoding="utf-8")
     assert "\n  <body>\n    <main>\n      <h1>" in report
     assert "\n              <tr>\n                <th " in report
+    assert not (tmp_path / "results.csv").exists()
     assert report.count("<svg ") == 11
     assert "Emergence, aggregation and stability" in report
 
@@ -358,7 +301,6 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
     full, post = result["windows"]
     assert full["window"]["name"] == "Full run"
     assert post["window"]["start_s"] == 120
-    assert not post["window"]["include_start"]
     rotational = next(
         metric
         for metric in post["metrics"]
@@ -396,30 +338,16 @@ def test_cli_reports_empty_windows_and_preserves_zero(tmp_path: Path) -> None:
     """
     _run(tmp_path / "02", [(0, 0, None, 2), (0.5, 0.5, None, 3)])
     _run(tmp_path / "07", [(0, 1, 1, 1), (0.5, 1, 1, 1)])
-    assert (
-        main(
-            [
-                "-E",
-                "-an",
-                "-f",
-                str(tmp_path),
-                "--window-start",
-                "0",
-                "--window-end",
-                "0",
-            ]
-        )
-        == 0
-    )
+    assert main(["-E", "-an", "-f", str(tmp_path)]) == 0
 
     path = tmp_path / "experiment-analysis" / "analysis-results.json"
-    full, post, custom = json.loads(path.read_bytes())["windows"]
+    full, post = json.loads(path.read_bytes())["windows"]
     assert full["metrics"][0]["across_run_means"][0] == 0.625
     assert full["metrics"][1]["runs"][0]["statistics"] is None
     assert post["metrics"][0]["runs"][0]["sample_count"] == 0
     assert post["metrics"][0]["finding"] is None
-    assert custom["metrics"][0]["runs"][0]["statistics"] == [0, 0, 0, 0]
-    assert not (tmp_path / "results.csv").exists()
+    assert full["metrics"][0]["runs"][0]["statistics"] == [0.25, 0, 0.5, 0.25]
+    assert not (tmp_path / "experiment-analysis" / "results.csv").exists()
 
 
 def test_milestones_distinguish_dips_losses_recovery_and_missing_data() -> None:

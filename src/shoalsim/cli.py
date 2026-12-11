@@ -15,11 +15,10 @@ from typing import TYPE_CHECKING
 from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
 from shoalsim.analysis.run_analysis import analyse
 from shoalsim.experiment.comparison import compare_runs
-from shoalsim.experiment.csv_export import export_summary
 from shoalsim.experiment.milestones import MilestoneSettings
 from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
 from shoalsim.experiment.report import export_report
-from shoalsim.experiment.summary import load_experiment, summarise
+from shoalsim.experiment.summary import load_experiment
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
 from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
@@ -71,19 +70,15 @@ def _parser() -> argparse.ArgumentParser:
         "-E", "--experiment", action="store_true", help="Work with an experiment"
     )
     parser.add_argument(
-        "-s",
-        "--summarise",
-        action="store_true",
-        help="Write the experiment summary CSV",
-    )
-    parser.add_argument(
         "-v", "--validate", action="store_true", help="Validate experiment inputs"
     )
     parser.add_argument(
         "-an", action="store_true", help="Generate an experiment analysis report"
     )
     parser.add_argument(
-        "--report-folder", type=Path, help="Destination directory for HTML and JSON"
+        "--report-folder",
+        type=Path,
+        help="Destination directory for experiment outputs",
     )
     milestone_flags = (
         ("--aggregation-threshold", "Grouped fish fraction required for aggregation"),
@@ -99,22 +94,16 @@ def _parser() -> argparse.ArgumentParser:
         parser.add_argument(flag, type=float, help=description)
 
     parser.add_argument(
-        "--window-start", type=float, help="Inclusive custom interval start in seconds"
-    )
-    parser.add_argument(
-        "--window-end", type=float, help="Inclusive custom interval end in seconds"
-    )
-    parser.add_argument(
         "-f",
         "--folder",
         type=Path,
         help="Experiment directory containing numbered runs",
     )
     parser.add_argument(
-        "-th", "--threshold", type=float, help="Exclusive summary threshold in seconds"
-    )
-    parser.add_argument(
-        "-o", "--output", type=Path, help="Experiment CSV or run workbook destination"
+        "-th",
+        "--threshold",
+        type=float,
+        help="Exclusive post-settling threshold in seconds",
     )
     parser.add_argument(
         "-p", "--simulation-preset", type=Path, help="Path to the simulation preset"
@@ -166,8 +155,6 @@ def _validate_arguments(
     """
     report_values = (
         options.report_folder,
-        options.window_start,
-        options.window_end,
         options.aggregation_threshold,
         options.dominant_group_threshold,
         options.order_threshold,
@@ -194,13 +181,8 @@ def _validate_arguments(
             parser.error("--experiment cannot be combined with recording operations")
 
         options.analyse = options.analyse or options.an
-        if options.folder is None or not (
-            options.summarise or options.validate or options.analyse
-        ):
-            parser.error("--experiment requires --folder and one of -s, -v or -an")
-
-        if options.output is not None and not options.summarise:
-            parser.error("experiment --output requires --summarise")
+        if options.folder is None or not (options.validate or options.analyse):
+            parser.error("--experiment requires --folder and either -v or -an")
 
         if not options.analyse and report_options:
             parser.error("Report options require experiment analysis (-E -an).")
@@ -208,23 +190,13 @@ def _validate_arguments(
         return
 
     if (
-        options.summarise
-        or options.validate
+        options.validate
         or options.an
         or options.folder is not None
         or options.threshold is not None
         or report_options
     ):
         parser.error("experiment options require --experiment")
-
-    if options.output is not None:
-        if not options.analyse or options.analysis_spreadsheet is not None:
-            parser.error(
-                "use -o or --analysis-spreadsheet once for the analysis workbook"
-            )
-
-        # Earlier versions use -o to name the individual run workbook.
-        options.analysis_spreadsheet = options.output
 
     if options.analysis_spreadsheet is not None:
         options.analysis_spreadsheet = Path(options.analysis_spreadsheet)
@@ -435,7 +407,6 @@ def _experiment(options: argparse.Namespace) -> None:
         workbook_name=workbook_name,
         threshold=threshold,
         comparative=options.analyse,
-        require_summary=options.summarise or not options.analyse,
     )
     print(f"Validated {len(experiment.runs)} run(s) in {options.folder}.")
     if len(experiment.runs) == 1:
@@ -460,6 +431,7 @@ def _experiment(options: argparse.Namespace) -> None:
         for warning in run.warnings:
             print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
 
+    report_folder = options.report_folder or options.folder / "experiment-analysis"
     if options.analyse:
         requested = {
             "aggregation": options.aggregation_threshold,
@@ -470,8 +442,6 @@ def _experiment(options: argparse.Namespace) -> None:
         }
         comparison = compare_runs(
             experiment,
-            start_s=options.window_start,
-            end_s=options.window_end,
             milestone_settings=MilestoneSettings(
                 **{
                     name: value
@@ -480,15 +450,9 @@ def _experiment(options: argparse.Namespace) -> None:
                 }
             ),
         )
-        report_folder = options.report_folder or options.folder / "experiment-analysis"
         report, results = export_report(comparison, options.folder, report_folder)
         print(f"Saved experiment report to {report}.")
         print(f"Saved structured results to {results}.")
-
-    if options.summarise:
-        destination = options.output or options.folder / "results.csv"
-        export_summary(summarise(experiment), destination)
-        print(f"Saved experiment summary to {destination}.")
 
 
 def main(arguments: Sequence[str] | None = None) -> int:

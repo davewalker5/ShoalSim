@@ -66,20 +66,15 @@ def _table(headings: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
 
 
 def _window_label(window: AnalysisWindow) -> str:
-    """Express the requested bounds and boundary inclusion in simulation seconds.
+    """Describe the sample selection in simulation seconds.
 
     :param window: Applied window definition.
     :return: Human-readable description of its time bounds.
     """
-    terms = []
-    if window.start_s is not None:
-        operator = "≥" if window.include_start else ">"
-        terms.append(f"time {operator} {window.start_s:g} s")
+    if window.start_s is None:
+        return "All recorded samples"
 
-    if window.end_s is not None:
-        terms.append(f"time ≤ {window.end_s:g} s")
-
-    return " and ".join(terms) or "All recorded samples"
+    return f"time > {window.start_s:g} s"
 
 
 def _metric_table(result: MetricComparison) -> str:

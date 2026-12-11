@@ -1,1 +1,1 @@
-"""Validate and summarise experiments from existing ShoalSim run analyses."""
+"""Validate and analyse experiments from existing ShoalSim run analyses."""

@@ -18,7 +18,6 @@ from shoalsim.experiment.group_workbook import (
     structural_observation,
 )
 from shoalsim.experiment.models import (
-    SUMMARY_METRICS,
     GroupOrderEvent,
     GroupOrderEvidence,
     Measurement,
@@ -37,10 +36,10 @@ if TYPE_CHECKING:
     from openpyxl.workbook import Workbook
 
 TIME_COLUMN = "Simulation time (s)"
-_SUMMARY_FIELDS = {field for field, _ in SUMMARY_METRICS}
-_CORE_METRICS = tuple(metric for metric in METRICS if metric.field in _SUMMARY_FIELDS)
+_CORE_FIELDS = {"polarisation", "rotational_order", "mean_nearest_neighbour_distance"}
+_CORE_METRICS = tuple(metric for metric in METRICS if metric.field in _CORE_FIELDS)
 _WEIGHTED_METRICS = tuple(
-    pair for pair in AGGREGATE_METRICS if pair[0].field in _SUMMARY_FIELDS
+    pair for pair in AGGREGATE_METRICS if pair[0].field in _CORE_FIELDS
 )
 _GROUP_COLUMNS = tuple(
     (original, pair[0], "Group-weighted")
