@@ -100,8 +100,8 @@ def test_validate_single_run(
         group_distance=6,
         workbook_name="custom.xlsx",
     )
-    command = ["-E", "-f", str(tmp_path), "-as", "custom.xlsx"]
-    assert main([*command, "-v"]) == 0
+    command = ["-e", "-ef", str(tmp_path), "-as", "custom.xlsx"]
+    assert main([*command, "-va"]) == 0
     assert not (tmp_path / "experiment-analysis").exists()
     output = capsys.readouterr()
     assert "Cross-run comparison requires more than one run." in output.out
@@ -200,7 +200,7 @@ def test_output_does_not_replace_sources_or_existing_results_on_failure(
     alias_folder = tmp_path / "aliased-report"
     alias_folder.mkdir()
     (alias_folder / "report.html").symlink_to(source)
-    command = ["-E", "-an", "-f", str(tmp_path)]
+    command = ["-e", "-an", "-ef", str(tmp_path)]
     assert main([*command, "--report-folder", str(alias_folder)]) == 1
     assert "output path would replace a run file" in capsys.readouterr().err
     assert source.read_bytes() == original
@@ -220,9 +220,9 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
     assert (
         main(
             [
-                "-E",
+                "-e",
                 "-an",
-                "-f",
+                "-ef",
                 str(BASELINE),
                 "--report-folder",
                 str(tmp_path),
@@ -338,7 +338,7 @@ def test_cli_reports_empty_windows_and_preserves_zero(tmp_path: Path) -> None:
     """
     _run(tmp_path / "02", [(0, 0, None, 2), (0.5, 0.5, None, 3)])
     _run(tmp_path / "07", [(0, 1, 1, 1), (0.5, 1, 1, 1)])
-    assert main(["-E", "-an", "-f", str(tmp_path)]) == 0
+    assert main(["-e", "-an", "-ef", str(tmp_path)]) == 0
 
     path = tmp_path / "experiment-analysis" / "analysis-results.json"
     full, post = json.loads(path.read_bytes())["windows"]
@@ -389,12 +389,18 @@ def test_milestone_settings_are_reported_and_empty_evidence_stays_unavailable(
     assert (
         main(
             [
-                "-E",
+                "-e",
                 "-an",
-                "-f",
+                "-ef",
                 str(tmp_path),
                 "--order-threshold",
                 "0.75",
+                "--order-loss-threshold",
+                "0.45",
+                "--aggregation-threshold",
+                "0.85",
+                "--dominant-group-threshold",
+                "0.55",
                 "--milestone-persistence",
                 "0.5",
             ]
@@ -404,8 +410,13 @@ def test_milestone_settings_are_reported_and_empty_evidence_stays_unavailable(
 
     output = tmp_path / "experiment-analysis" / "analysis-results.json"
     report = json.loads(output.read_bytes())
-    assert report["milestone_settings"]["establishment"] == 0.75
-    assert report["milestone_settings"]["persistence_s"] == 0.5
+    assert report["milestone_settings"] == {
+        "aggregation": 0.85,
+        "dominant_group": 0.55,
+        "establishment": 0.75,
+        "loss": 0.45,
+        "persistence_s": 0.5,
+    }
     run = report["milestones"][0]
     polarisation, rotation = run["trajectories"]
     assert polarisation["status"] == "not_sustained"
@@ -443,7 +454,7 @@ def test_cli_groups_linked_timeline_rows_and_retains_distinct_statuses(
 
     workbook.save(path)
     workbook.close()
-    assert main(["-E", "-an", "-f", str(tmp_path)]) == 0
+    assert main(["-e", "-an", "-ef", str(tmp_path)]) == 0
     report_path = tmp_path / "experiment-analysis" / "analysis-results.json"
     result = json.loads(report_path.read_bytes())["group_dynamics"][0]
     assert result["initial_observations"] == 1

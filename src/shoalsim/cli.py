@@ -98,31 +98,31 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-at",
         "--aggregation-threshold",
-        type=Path,
+        type=float,
         help="Grouped fish fraction required for aggregation",
     )
     parser.add_argument(
         "-dgt",
         "--dominant-group-threshold",
-        type=Path,
+        type=float,
         help="Population fraction required in the largest group",
     )
     parser.add_argument(
         "-ot",
         "--order-threshold",
-        type=Path,
+        type=float,
         help="Establishment threshold for group-weighted order",
     )
     parser.add_argument(
         "-olt",
         "--order-loss-threshold",
-        type=Path,
+        type=float,
         help="Loss threshold for group-weighted order",
     )
     parser.add_argument(
         "-mp",
         "--milestone-persistence",
-        type=Path,
+        type=float,
         help="Milestone persistence threshold",
     )
     parser.add_argument(
