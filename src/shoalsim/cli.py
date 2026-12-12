@@ -61,7 +61,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="shoalsim-cli", description=__doc__, allow_abbrev=False
     )
     parser.add_argument(
-        "-sp",
+        "-s",
         "--simulate",
         action="store_true",
         help="Run a simulation"
@@ -106,6 +106,12 @@ def _parser() -> argparse.ArgumentParser:
         "--dominant-group-threshold",
         type=Path,
         help="Population fraction required in the largest group",
+    )
+    parser.add_argument(
+        "-ot",
+        "--order-threshold",
+        type=Path,
+        help="Establishment threshold for group-weighted order",
     )
     parser.add_argument(
         "-olt",
