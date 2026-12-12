@@ -1,0 +1,22 @@
+body {font: 16px/1.55 system-ui, sans-serif; color: #172c37; background: #f1f6f7;
+      margin: 0; padding: 1.5rem;}
+main {max-width: 76rem; margin: auto}
+h1, h2, h3, h4 {line-height: 1.2}
+section {padding: 1rem 1.5rem; margin: 1.5rem 0; background: #fff;
+         border: 1px solid #d4e1e5; border-radius: 0.5rem;}
+a {color: #175e78}
+.table {overflow-x: auto}
+table {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums}
+th, td {text-align: left; vertical-align: top; padding: .45rem .7rem;
+        border-bottom: 1px solid #d4e1e5;}
+thead {background: #e8f2f5}
+summary {cursor: pointer; font-weight: 600}
+details {margin: 1rem 0}
+figure {margin: 0}
+svg {width: 100%; display: block}
+svg text {font: 11px system-ui, sans-serif; fill: #172c37}
+.grid {stroke: #dde8eb}
+.milestone-threshold {stroke: #52636b; stroke-dasharray: 2 4}
+.settling {stroke: #52636b; stroke-dasharray: 5 5}
+.legend {display: flex; flex-wrap: wrap; gap: .25rem 1.2rem;
+         list-style: none; padding: 0; margin: 0}

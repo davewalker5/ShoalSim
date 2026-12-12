@@ -1,4 +1,4 @@
-"""Run simulations and analyse recordings without opening the desktop application."""
+"""Run simulations and analyse recordings or experiments from the command line."""
 
 from __future__ import annotations
 
@@ -14,6 +14,11 @@ from typing import TYPE_CHECKING
 
 from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
 from shoalsim.analysis.run_analysis import analyse
+from shoalsim.experiment.comparison import compare_runs
+from shoalsim.experiment.milestones import MilestoneSettings
+from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
+from shoalsim.experiment.report import export_report
+from shoalsim.experiment.summary import load_experiment
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
 from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
@@ -56,33 +61,132 @@ def _parser() -> argparse.ArgumentParser:
         prog="shoalsim-cli", description=__doc__, allow_abbrev=False
     )
     parser.add_argument(
-        "-S", "--simulate", action="store_true", help="run a simulation"
+        "-s",
+        "--simulate",
+        action="store_true",
+        help="Run a simulation"
     )
     parser.add_argument(
-        "-A", "--analyse", action="store_true", help="analyse a run recording"
+        "-a",
+        "--analyse",
+        action="store_true",
+        help="Analyse a recording or experiment"
     )
-    parser.add_argument("-p", "--simulation-preset", type=Path, help="simulation JSON")
-    parser.add_argument("-t", "--duration", type=_duration, help="simulation seconds")
-    parser.add_argument("-r", "--run-recording", type=Path, help="run recording JSON")
-    parser.add_argument("-a", "--analysis-preset", type=Path, help="analysis JSON")
     parser.add_argument(
-        "-o", "--spreadsheet", type=Path, help="analysis workbook (.xlsx)"
+        "-e",
+        "--experiment",
+        action="store_true",
+        help="Work with an experiment"
     )
-    parser.add_argument("-d", "--density-png", type=Path, help="density charts (.png)")
     parser.add_argument(
-        "-c",
+        "-va",
+        "--validate",
+        action="store_true",
+        help="Validate experiment inputs"
+    )
+    parser.add_argument(
+        "-an",
+        action="store_true",
+        help="Generate an experiment analysis report"
+    )
+    parser.add_argument(
+        "-rf",
+        "--report-folder",
+        type=Path,
+        help="Destination directory for experiment outputs",
+    )
+    parser.add_argument(
+        "-at",
+        "--aggregation-threshold",
+        type=Path,
+        help="Grouped fish fraction required for aggregation",
+    )
+    parser.add_argument(
+        "-dgt",
+        "--dominant-group-threshold",
+        type=Path,
+        help="Population fraction required in the largest group",
+    )
+    parser.add_argument(
+        "-ot",
+        "--order-threshold",
+        type=Path,
+        help="Establishment threshold for group-weighted order",
+    )
+    parser.add_argument(
+        "-olt",
+        "--order-loss-threshold",
+        type=Path,
+        help="Loss threshold for group-weighted order",
+    )
+    parser.add_argument(
+        "-mp",
+        "--milestone-persistence",
+        type=Path,
+        help="Milestone persistence threshold",
+    )
+    parser.add_argument(
+        "-ef",
+        "--experiment-folder",
+        type=Path,
+        help="Experiment directory containing numbered runs",
+    )
+    parser.add_argument(
+        "-th",
+        "--threshold",
+        type=float,
+        help="Exclusive post-settling threshold in seconds",
+    )
+    parser.add_argument(
+        "-sp",
+        "--simulation-preset",
+        type=Path,
+        help="Path to the simulation preset"
+    )
+    parser.add_argument(
+        "-du",
+        "--duration",
+        type=_duration,
+        help="Simulation duration in seconds"
+    )
+    parser.add_argument(
+        "-rr",
+        "--run-recording",
+        type=Path,
+        help="Path to the run recording"
+    )
+    parser.add_argument(
+        "-ap",
+        "--analysis-preset",
+        type=Path,
+        help="Path to the analysis preset"
+    )
+    parser.add_argument(
+        "-as",
+        "--analysis-spreadsheet",
+        "--spreadsheet",
+        help="Analysis workbook output path or common experiment workbook filename",
+    )
+    parser.add_argument(
+        "-dc",
+        "--density-chart",
+        type=Path,
+        help="Path to the generated density chart"
+    )
+    parser.add_argument(
+        "-ch",
         "--chart-png",
         action="append",
         nargs=2,
         default=[],
         metavar=("CHART", "FILE"),
-        help="Charts tab selection and PNG destination (repeatable)",
+        help="Chart type and PNG file name for chart export",
     )
     parser.add_argument(
-        "-l",
+        "-lc",
         "--list-charts",
         action="store_true",
-        help="list chart groups and names for --chart-png and exit",
+        help="List the chart groups and names for --chart-png",
     )
     return parser
 
@@ -96,6 +200,54 @@ def _validate_arguments(
     :param parser: Parser used to report usage errors.
     :param options: Parsed stage and path arguments.
     """
+    report_values = (
+        options.report_folder,
+        options.aggregation_threshold,
+        options.dominant_group_threshold,
+        options.order_threshold,
+        options.order_loss_threshold,
+        options.milestone_persistence,
+    )
+    report_options = any(value is not None for value in report_values)
+    if options.experiment:
+        if (
+            options.simulate
+            or options.list_charts
+            or options.chart_png
+            or any(
+                getattr(options, name) is not None
+                for name in (
+                    "simulation_preset",
+                    "duration",
+                    "run_recording",
+                    "analysis_preset",
+                    "density_chart",
+                )
+            )
+        ):
+            parser.error("--experiment cannot be combined with recording operations")
+
+        options.analyse = options.analyse or options.an
+        if options.experiment_folder is None or not (options.validate or options.analyse):
+            parser.error("--experiment requires --folder and either -v or -an")
+
+        if not options.analyse and report_options:
+            parser.error("Report options require experiment analysis (-E -an).")
+
+        return
+
+    if (
+        options.validate
+        or options.an
+        or options.experiment_folder is not None
+        or options.threshold is not None
+        or report_options
+    ):
+        parser.error("experiment options require --experiment")
+
+    if options.analysis_spreadsheet is not None:
+        options.analysis_spreadsheet = Path(options.analysis_spreadsheet)
+
     if not (options.simulate or options.analyse):
         parser.error("select --simulate, --analyse or both")
 
@@ -108,12 +260,12 @@ def _validate_arguments(
         parser.error("--simulate requires --simulation-preset and --duration")
 
     if options.analyse and (
-        options.analysis_preset is None or options.spreadsheet is None
+        options.analysis_preset is None or options.analysis_spreadsheet is None
     ):
-        parser.error("--analyse requires --analysis-preset and --spreadsheet")
+        parser.error("--analyse requires --analysis-preset and --analysis-spreadsheet")
 
-    if options.density_png is not None and not options.analyse:
-        parser.error("--density-png requires --analyse")
+    if options.density_chart is not None and not options.analyse:
+        parser.error("--density-chart requires --analyse")
 
     if options.chart_png and not options.analyse:
         parser.error("--chart-png requires --analyse")
@@ -128,14 +280,14 @@ def _validate_arguments(
 
     if options.analyse:
         inputs.append(options.analysis_preset)
-        outputs.append(options.spreadsheet)
-        if options.spreadsheet.suffix.lower() != ".xlsx":
-            parser.error("--spreadsheet must end in .xlsx")
+        outputs.append(options.analysis_spreadsheet)
+        if options.analysis_spreadsheet.suffix.lower() != ".xlsx":
+            parser.error("--analysis-spreadsheet must end in .xlsx")
 
-    if options.density_png is not None:
-        outputs.append(options.density_png)
-        if options.density_png.suffix.lower() != ".png":
-            parser.error("--density-png must end in .png")
+    if options.density_chart is not None:
+        outputs.append(options.density_chart)
+        if options.density_chart.suffix.lower() != ".png":
+            parser.error("--density-chart must end in .png")
 
     for name, filename in options.chart_png:
         if name not in CHART_OPTIONS:
@@ -198,16 +350,19 @@ def _export_density(
     :param destination: PNG image to write.
     :raises OSError: The PNG could not be written.
     """
+    from PySide6.QtCore import Qt
+
     from shoalsim.ui.analysis.density_tab import DensityTab
 
     tab = DensityTab()
+    tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     tab.resize(1200, 600)
     tab.set_recording(recording)
     tab.set_settings(
         preset.grid_columns, preset.grid_rows, preset.start_sample, preset.end_sample
     )
-    tab.ensurePolished()
-    tab.layout().activate()
+    # Showing the tab lays out the two child charts before capture.
+    tab.show()
     _save_png(tab.capture_charts(), destination)
     print(f"Saved density charts to {destination}.")
 
@@ -261,10 +416,10 @@ def _analyse(options: argparse.Namespace) -> None:
         | ExportDataset.GROUP_AGGREGATES
         | ExportDataset.EVENT_TIMELINE
     )
-    export_analysis(result, options.spreadsheet, datasets, group_settings)
-    print(f"Saved analysis workbook to {options.spreadsheet}.")
+    export_analysis(result, options.analysis_spreadsheet, datasets, group_settings)
+    print(f"Saved analysis workbook to {options.analysis_spreadsheet}.")
 
-    if options.density_png is not None or options.chart_png:
+    if options.density_chart is not None or options.chart_png:
         from PySide6.QtWidgets import QApplication
 
         from shoalsim.ui.analysis.analysis_chart import AnalysisChart
@@ -273,8 +428,8 @@ def _analyse(options: argparse.Namespace) -> None:
             ["shoalsim-cli", "-platform", "offscreen"]
         )
         application.processEvents()
-        if options.density_png is not None:
-            _export_density(recording, preset, options.density_png)
+        if options.density_chart is not None:
+            _export_density(recording, preset, options.density_chart)
 
         if options.chart_png:
             chart = AnalysisChart()
@@ -282,6 +437,72 @@ def _analyse(options: argparse.Namespace) -> None:
                 chart.display(result, CHART_OPTIONS[name])
                 _save_png(chart.capture_chart(), Path(filename))
                 print(f"Saved {name} to {filename}.")
+
+
+def _experiment(options: argparse.Namespace) -> None:
+    """Validate the experiment and publish the requested analytical outputs.
+
+    :param options: Validated experiment mode arguments.
+    :raises ValueError: An input or the CSV destination is invalid.
+    :raises OSError: A directory or output file cannot be accessed.
+    """
+    threshold = DEFAULT_THRESHOLD if options.threshold is None else options.threshold
+    workbook_name = (
+        DEFAULT_WORKBOOK
+        if options.analysis_spreadsheet is None
+        else options.analysis_spreadsheet
+    )
+    experiment = load_experiment(
+        options.experiment_folder,
+        workbook_name=workbook_name,
+        threshold=threshold,
+        comparative=options.analyse,
+    )
+    print(f"Validated {len(experiment.runs)} run(s) in {options.experiment_folder}.")
+    if len(experiment.runs) == 1:
+        print("Cross-run comparison requires more than one run.")
+    elif options.validate:
+        print("Common settings:")
+        for name, value in experiment.common_settings.items():
+            print(f"  {name} = {value}")
+
+    for name, values in experiment.differing_settings.items():
+        details = ", ".join(
+            f"{run.folder.name}={value}"
+            for run, value in zip(experiment.runs, values, strict=True)
+        )
+        message = f"{name} differs across runs ({details})"
+        if name == "simulation.seed":
+            print(message)
+        else:
+            print(f"Warning: {message}", file=sys.stderr)
+
+    for run in experiment.runs:
+        for warning in run.warnings:
+            print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
+
+    report_folder = options.report_folder or options.experiment_folder / "experiment-analysis"
+    if options.analyse:
+        requested = {
+            "aggregation": options.aggregation_threshold,
+            "dominant_group": options.dominant_group_threshold,
+            "establishment": options.order_threshold,
+            "loss": options.order_loss_threshold,
+            "persistence_s": options.milestone_persistence,
+        }
+        comparison = compare_runs(
+            experiment,
+            milestone_settings=MilestoneSettings(
+                **{
+                    name: value
+                    for name, value in requested.items()
+                    if value is not None
+                }
+            ),
+        )
+        report, results = export_report(comparison, options.experiment_folder, report_folder)
+        print(f"Saved experiment report to {report}.")
+        print(f"Saved structured results to {results}.")
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -293,7 +514,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     """
     parser = _parser()
     options = parser.parse_args(arguments)
-    if options.list_charts:
+    if options.list_charts and not options.experiment:
         group_header = "Chart group"
         group_width = max(map(len, (group_header, *CHART_GROUPS)))
         print(f"{group_header:<{group_width}}  Chart name")
@@ -305,6 +526,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
 
     try:
         _validate_arguments(parser, options)
+        if options.experiment:
+            _experiment(options)
+            return 0
+
         if options.simulate:
             _simulate(
                 Preset.load(options.simulation_preset),

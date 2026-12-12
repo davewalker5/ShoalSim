@@ -42,7 +42,7 @@ def test_cli_simulates_and_exports_density_and_workbook(tmp_path: Path) -> None:
         str(recording),
         "-a",
         str(analysis_preset),
-        "-o",
+        "-as",
         str(workbook),
     ]
     subprocess.run(
