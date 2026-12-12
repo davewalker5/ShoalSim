@@ -9,7 +9,4 @@ python -m shoalsim.cli -s -a \
     -du 300 \
     -rr recording.json \
     -ap analysis.json \
-    -as analysis.xlsx \
-    -ch "Polarisation (unitless)" polarisation.png \
-    -ch "Rotational order (unitless)" rotation.png \
-    -ch "Mean nearest-neighbour distance (BL)" nng.png
+    -as analysis.xlsx
