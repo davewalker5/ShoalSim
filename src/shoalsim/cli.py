@@ -168,8 +168,8 @@ def _parser() -> argparse.ArgumentParser:
         help="Analysis workbook output path or common experiment workbook filename",
     )
     parser.add_argument(
-        "-de",
-        "--density-png",
+        "-dc",
+        "--density-chart",
         type=Path,
         help="Path to the generated density chart"
     )
@@ -221,7 +221,7 @@ def _validate_arguments(
                     "duration",
                     "run_recording",
                     "analysis_preset",
-                    "density_png",
+                    "density_chart",
                 )
             )
         ):
@@ -264,8 +264,8 @@ def _validate_arguments(
     ):
         parser.error("--analyse requires --analysis-preset and --analysis-spreadsheet")
 
-    if options.density_png is not None and not options.analyse:
-        parser.error("--density-png requires --analyse")
+    if options.density_chart is not None and not options.analyse:
+        parser.error("--density-chart requires --analyse")
 
     if options.chart_png and not options.analyse:
         parser.error("--chart-png requires --analyse")
@@ -284,10 +284,10 @@ def _validate_arguments(
         if options.analysis_spreadsheet.suffix.lower() != ".xlsx":
             parser.error("--analysis-spreadsheet must end in .xlsx")
 
-    if options.density_png is not None:
-        outputs.append(options.density_png)
-        if options.density_png.suffix.lower() != ".png":
-            parser.error("--density-png must end in .png")
+    if options.density_chart is not None:
+        outputs.append(options.density_chart)
+        if options.density_chart.suffix.lower() != ".png":
+            parser.error("--density-chart must end in .png")
 
     for name, filename in options.chart_png:
         if name not in CHART_OPTIONS:
@@ -350,16 +350,19 @@ def _export_density(
     :param destination: PNG image to write.
     :raises OSError: The PNG could not be written.
     """
+    from PySide6.QtCore import Qt
+
     from shoalsim.ui.analysis.density_tab import DensityTab
 
     tab = DensityTab()
+    tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     tab.resize(1200, 600)
     tab.set_recording(recording)
     tab.set_settings(
         preset.grid_columns, preset.grid_rows, preset.start_sample, preset.end_sample
     )
-    tab.ensurePolished()
-    tab.layout().activate()
+    # Showing the tab lays out the two child charts before capture.
+    tab.show()
     _save_png(tab.capture_charts(), destination)
     print(f"Saved density charts to {destination}.")
 
@@ -416,7 +419,7 @@ def _analyse(options: argparse.Namespace) -> None:
     export_analysis(result, options.analysis_spreadsheet, datasets, group_settings)
     print(f"Saved analysis workbook to {options.analysis_spreadsheet}.")
 
-    if options.density_png is not None or options.chart_png:
+    if options.density_chart is not None or options.chart_png:
         from PySide6.QtWidgets import QApplication
 
         from shoalsim.ui.analysis.analysis_chart import AnalysisChart
@@ -425,8 +428,8 @@ def _analyse(options: argparse.Namespace) -> None:
             ["shoalsim-cli", "-platform", "offscreen"]
         )
         application.processEvents()
-        if options.density_png is not None:
-            _export_density(recording, preset, options.density_png)
+        if options.density_chart is not None:
+            _export_density(recording, preset, options.density_chart)
 
         if options.chart_png:
             chart = AnalysisChart()

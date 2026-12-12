@@ -6,7 +6,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
-PAGE_LINK = re.compile(r"(?P<indent> {0,3})[-+*][ \t]+\[\[([^\[\]]+)\]\][ \t]*")
+PAGE_LINK = re.compile(r" {0,3}[-+*][ \t]+\[\[([^\[\]]+)\]\][ \t]*")
 HEADING = re.compile(r" {0,3}(#{1,6})[ \t]+(.+)")
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
@@ -40,7 +40,7 @@ def page_headings(markdown):
                 yield len(heading[1]), label
 
 
-def section_links(markdown, page, max_depth, indent):
+def section_links(markdown, page, max_depth):
     """Build nested links and assign unique anchors in page order."""
     used_anchors = set()
     parent_levels = []
@@ -68,7 +68,7 @@ def section_links(markdown, page, max_depth, indent):
             parent_levels.pop()
 
         parent_levels.append(level)
-        padding = " " * (indent + 2 * len(parent_levels))
+        padding = " " * (2 * (len(parent_levels) - 1))
         yield f"{padding}- [{label}]({quote(page, safe='')}#{quote(anchor)})\n"
 
 
@@ -76,11 +76,16 @@ def render_sidebar(folder, max_depth):
     template = folder / "_Sidebar-Template.md"
     lines = []
     for line in template.read_text(encoding="utf-8").splitlines(keepends=True):
-        lines.append(line)
         if not (link := PAGE_LINK.fullmatch(line.rstrip("\n"))):
+            lines.append(line)
             continue
 
-        page = link[2].split("|", 1)[-1].strip()
+        if lines and lines[-1].strip():
+            lines.append("\n")
+
+        page_link = link[1]
+        lines.append(f"## [[{page_link}]]\n")
+        page = page_link.split("|", 1)[-1].strip()
         filename = page if page.endswith(".md") else f"{page}.md"
         if Path(filename).name != filename:
             raise ValueError(f"Wiki page must be in the template folder: {page}")
@@ -90,8 +95,8 @@ def render_sidebar(folder, max_depth):
             path = folder / filename.replace(" ", "-")
 
         markdown = path.read_text(encoding="utf-8")
-        links = list(section_links(markdown, path.stem, max_depth, len(link["indent"])))
-        if links and not line.endswith("\n"):
+        links = list(section_links(markdown, path.stem, max_depth))
+        if links:
             lines.append("\n")
 
         lines.extend(links)
