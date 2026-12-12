@@ -61,41 +61,67 @@ def _parser() -> argparse.ArgumentParser:
         prog="shoalsim-cli", description=__doc__, allow_abbrev=False
     )
     parser.add_argument(
-        "-S", "--simulate", action="store_true", help="Run a simulation"
+        "-sp",
+        "--simulate",
+        action="store_true",
+        help="Run a simulation"
     )
     parser.add_argument(
-        "-A", "--analyse", action="store_true", help="Analyse a recording or experiment"
+        "-a",
+        "--analyse",
+        action="store_true",
+        help="Analyse a recording or experiment"
     )
     parser.add_argument(
-        "-E", "--experiment", action="store_true", help="Work with an experiment"
+        "-e",
+        "--experiment",
+        action="store_true",
+        help="Work with an experiment"
     )
     parser.add_argument(
-        "-v", "--validate", action="store_true", help="Validate experiment inputs"
+        "-va",
+        "--validate",
+        action="store_true",
+        help="Validate experiment inputs"
     )
     parser.add_argument(
-        "-an", action="store_true", help="Generate an experiment analysis report"
+        "-an",
+        action="store_true",
+        help="Generate an experiment analysis report"
     )
     parser.add_argument(
+        "-rf",
         "--report-folder",
         type=Path,
         help="Destination directory for experiment outputs",
     )
-    milestone_flags = (
-        ("--aggregation-threshold", "Grouped fish fraction required for aggregation"),
-        (
-            "--dominant-group-threshold",
-            "Population fraction required in the largest group",
-        ),
-        ("--order-threshold", "Establishment threshold for group-weighted order"),
-        ("--order-loss-threshold", "Loss threshold for group-weighted order"),
-        ("--milestone-persistence", "Seconds of consecutive qualifying observations"),
-    )
-    for flag, description in milestone_flags:
-        parser.add_argument(flag, type=float, help=description)
-
     parser.add_argument(
-        "-f",
-        "--folder",
+        "-at",
+        "--aggregation-threshold",
+        type=Path,
+        help="Grouped fish fraction required for aggregation",
+    )
+    parser.add_argument(
+        "-dgt",
+        "--dominant-group-threshold",
+        type=Path,
+        help="Population fraction required in the largest group",
+    )
+    parser.add_argument(
+        "-olt",
+        "--order-loss-threshold",
+        type=Path,
+        help="Loss threshold for group-weighted order",
+    )
+    parser.add_argument(
+        "-mp",
+        "--milestone-persistence",
+        type=Path,
+        help="Milestone persistence threshold",
+    )
+    parser.add_argument(
+        "-ef",
+        "--experiment-folder",
         type=Path,
         help="Experiment directory containing numbered runs",
     )
@@ -106,16 +132,28 @@ def _parser() -> argparse.ArgumentParser:
         help="Exclusive post-settling threshold in seconds",
     )
     parser.add_argument(
-        "-p", "--simulation-preset", type=Path, help="Path to the simulation preset"
+        "-sp",
+        "--simulation-preset",
+        type=Path,
+        help="Path to the simulation preset"
     )
     parser.add_argument(
-        "-t", "--duration", type=_duration, help="Simulation duration in seconds"
+        "-du",
+        "--duration",
+        type=_duration,
+        help="Simulation duration in seconds"
     )
     parser.add_argument(
-        "-r", "--run-recording", type=Path, help="Path to the run recording"
+        "-rr",
+        "--run-recording",
+        type=Path,
+        help="Path to the run recording"
     )
     parser.add_argument(
-        "-a", "--analysis-preset", type=Path, help="Path to the analysis preset"
+        "-ap",
+        "--analysis-preset",
+        type=Path,
+        help="Path to the analysis preset"
     )
     parser.add_argument(
         "-as",
@@ -124,10 +162,13 @@ def _parser() -> argparse.ArgumentParser:
         help="Analysis workbook output path or common experiment workbook filename",
     )
     parser.add_argument(
-        "-d", "--density-png", type=Path, help="Path to the generated density chart"
+        "-de",
+        "--density-png",
+        type=Path,
+        help="Path to the generated density chart"
     )
     parser.add_argument(
-        "-c",
+        "-ch",
         "--chart-png",
         action="append",
         nargs=2,
@@ -136,7 +177,7 @@ def _parser() -> argparse.ArgumentParser:
         help="Chart type and PNG file name for chart export",
     )
     parser.add_argument(
-        "-l",
+        "-lc",
         "--list-charts",
         action="store_true",
         help="List the chart groups and names for --chart-png",
@@ -181,7 +222,7 @@ def _validate_arguments(
             parser.error("--experiment cannot be combined with recording operations")
 
         options.analyse = options.analyse or options.an
-        if options.folder is None or not (options.validate or options.analyse):
+        if options.experiment_folder is None or not (options.validate or options.analyse):
             parser.error("--experiment requires --folder and either -v or -an")
 
         if not options.analyse and report_options:
@@ -192,7 +233,7 @@ def _validate_arguments(
     if (
         options.validate
         or options.an
-        or options.folder is not None
+        or options.experiment_folder is not None
         or options.threshold is not None
         or report_options
     ):
@@ -403,12 +444,12 @@ def _experiment(options: argparse.Namespace) -> None:
         else options.analysis_spreadsheet
     )
     experiment = load_experiment(
-        options.folder,
+        options.experiment_folder,
         workbook_name=workbook_name,
         threshold=threshold,
         comparative=options.analyse,
     )
-    print(f"Validated {len(experiment.runs)} run(s) in {options.folder}.")
+    print(f"Validated {len(experiment.runs)} run(s) in {options.experiment_folder}.")
     if len(experiment.runs) == 1:
         print("Cross-run comparison requires more than one run.")
     elif options.validate:
@@ -431,7 +472,7 @@ def _experiment(options: argparse.Namespace) -> None:
         for warning in run.warnings:
             print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
 
-    report_folder = options.report_folder or options.folder / "experiment-analysis"
+    report_folder = options.report_folder or options.experiment_folder / "experiment-analysis"
     if options.analyse:
         requested = {
             "aggregation": options.aggregation_threshold,
@@ -450,7 +491,7 @@ def _experiment(options: argparse.Namespace) -> None:
                 }
             ),
         )
-        report, results = export_report(comparison, options.folder, report_folder)
+        report, results = export_report(comparison, options.experiment_folder, report_folder)
         print(f"Saved experiment report to {report}.")
         print(f"Saved structured results to {results}.")
 
