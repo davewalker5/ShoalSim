@@ -19,6 +19,7 @@ from shoalsim.experiment.milestones import MilestoneSettings
 from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
 from shoalsim.experiment.report import export_report
 from shoalsim.experiment.summary import load_experiment
+from shoalsim.interpretation import export_interpretation
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
 from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
@@ -64,36 +65,42 @@ def _parser() -> argparse.ArgumentParser:
         "-s",
         "--simulate",
         action="store_true",
-        help="Run a simulation"
+        help="Run a simulation",
     )
     parser.add_argument(
         "-a",
         "--analyse",
         action="store_true",
-        help="Analyse a recording or experiment"
+        help="Analyse a recording or experiment",
     )
     parser.add_argument(
         "-e",
         "--experiment",
         action="store_true",
-        help="Work with an experiment"
+        help="Work with an experiment",
     )
     parser.add_argument(
         "-va",
         "--validate",
         action="store_true",
-        help="Validate experiment inputs"
+        help="Validate experiment inputs",
     )
     parser.add_argument(
         "-an",
         action="store_true",
-        help="Generate an experiment analysis report"
+        help="Generate an experiment analysis report",
+    )
+    parser.add_argument(
+        "-i",
+        "--interpretation",
+        action="store_true",
+        help="Interpret existing experiment analysis results",
     )
     parser.add_argument(
         "-rf",
         "--report-folder",
         type=Path,
-        help="Destination directory for experiment outputs",
+        help="Directory containing experiment analysis and interpretation outputs",
     )
     parser.add_argument(
         "-at",
@@ -141,25 +148,25 @@ def _parser() -> argparse.ArgumentParser:
         "-sp",
         "--simulation-preset",
         type=Path,
-        help="Path to the simulation preset"
+        help="Path to the simulation preset",
     )
     parser.add_argument(
         "-du",
         "--duration",
         type=_duration,
-        help="Simulation duration in seconds"
+        help="Simulation duration in seconds",
     )
     parser.add_argument(
         "-rr",
         "--run-recording",
         type=Path,
-        help="Path to the run recording"
+        help="Path to the run recording",
     )
     parser.add_argument(
         "-ap",
         "--analysis-preset",
         type=Path,
-        help="Path to the analysis preset"
+        help="Path to the analysis preset",
     )
     parser.add_argument(
         "-as",
@@ -171,7 +178,7 @@ def _parser() -> argparse.ArgumentParser:
         "-dc",
         "--density-chart",
         type=Path,
-        help="Path to the generated density chart"
+        help="Path to the generated density chart",
     )
     parser.add_argument(
         "-ch",
@@ -200,15 +207,16 @@ def _validate_arguments(
     :param parser: Parser used to report usage errors.
     :param options: Parsed stage and path arguments.
     """
-    report_values = (
-        options.report_folder,
+    analysis_values = (
         options.aggregation_threshold,
         options.dominant_group_threshold,
         options.order_threshold,
         options.order_loss_threshold,
         options.milestone_persistence,
     )
-    report_options = any(value is not None for value in report_values)
+    report_options = options.report_folder is not None or any(
+        value is not None for value in analysis_values
+    )
     if options.experiment:
         if (
             options.simulate
@@ -228,8 +236,30 @@ def _validate_arguments(
             parser.error("--experiment cannot be combined with recording operations")
 
         options.analyse = options.analyse or options.an
-        if options.experiment_folder is None or not (options.validate or options.analyse):
-            parser.error("--experiment requires --folder and either -v or -an")
+        if options.experiment_folder is None or not (
+            options.validate or options.analyse or options.interpretation
+        ):
+            parser.error("--experiment requires --experiment-folder and -va, -an or -i")
+
+        if options.interpretation:
+            if options.validate or options.analyse:
+                parser.error(
+                    "--interpretation cannot be combined with validation or analysis"
+                )
+
+            if any(
+                value is not None
+                for value in (
+                    *analysis_values,
+                    options.threshold,
+                    options.analysis_spreadsheet,
+                )
+            ):
+                parser.error(
+                    "--interpretation uses source settings. Omit analysis options."
+                )
+
+            return
 
         if not options.analyse and report_options:
             parser.error("Report options require experiment analysis (-E -an).")
@@ -239,6 +269,7 @@ def _validate_arguments(
     if (
         options.validate
         or options.an
+        or options.interpretation
         or options.experiment_folder is not None
         or options.threshold is not None
         or report_options
@@ -440,12 +471,20 @@ def _analyse(options: argparse.Namespace) -> None:
 
 
 def _experiment(options: argparse.Namespace) -> None:
-    """Validate the experiment and publish the requested analytical outputs.
+    """Dispatch interpretation or validate runs and export analysis.
 
     :param options: Validated experiment mode arguments.
-    :raises ValueError: An input or the CSV destination is invalid.
+    :raises ValueError: An input or report destination is invalid.
     :raises OSError: A directory or output file cannot be accessed.
     """
+    report_folder = (
+        options.report_folder or options.experiment_folder / "experiment-analysis"
+    )
+    if options.interpretation:
+        output = export_interpretation(report_folder)
+        print(f"Saved experiment interpretation to {output}.")
+        return
+
     threshold = DEFAULT_THRESHOLD if options.threshold is None else options.threshold
     workbook_name = (
         DEFAULT_WORKBOOK
@@ -481,7 +520,6 @@ def _experiment(options: argparse.Namespace) -> None:
         for warning in run.warnings:
             print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
 
-    report_folder = options.report_folder or options.experiment_folder / "experiment-analysis"
     if options.analyse:
         requested = {
             "aggregation": options.aggregation_threshold,
@@ -500,7 +538,9 @@ def _experiment(options: argparse.Namespace) -> None:
                 }
             ),
         )
-        report, results = export_report(comparison, options.experiment_folder, report_folder)
+        report, results = export_report(
+            comparison, options.experiment_folder, report_folder
+        )
         print(f"Saved experiment report to {report}.")
         print(f"Saved structured results to {results}.")
 
@@ -514,7 +554,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     """
     parser = _parser()
     options = parser.parse_args(arguments)
-    if options.list_charts and not options.experiment:
+    if options.list_charts and not (options.experiment or options.interpretation):
         group_header = "Chart group"
         group_width = max(map(len, (group_header, *CHART_GROUPS)))
         print(f"{group_header:<{group_width}}  Chart name")

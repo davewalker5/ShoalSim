@@ -238,11 +238,14 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
     assert "\n              <tr>\n                <th " in report
     assert not (tmp_path / "results.csv").exists()
     assert report.count("<svg ") == 11
-    assert "Emergence, aggregation and stability" in report
+    assert "Emergence, Aggregation and Stability" in report
 
-    result = json.loads((tmp_path / "analysis-results.json").read_bytes())
+    structured = (tmp_path / "analysis-results.json").read_text(encoding="utf-8")
+    assert structured.startswith('{\n  "schema_version": ')
+    assert structured.endswith("\n}\n")
+    result = json.loads(structured)
     assert result["validation"]["run_order"] == ["01", "02", "03", "04", "05"]
-    assert "Group dynamics and candidate episodes" in report
+    assert "Group Dynamics and Candidate Episodes" in report
     dynamics = result["group_dynamics"][0]
     assert dynamics["initial_observations"] == 21
     recommended = dynamics["recommended"]
@@ -299,7 +302,7 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
     assert restored["recovery"]
 
     full, post = result["windows"]
-    assert full["window"]["name"] == "Full run"
+    assert full["window"]["name"] == "Full Run"
     assert post["window"]["start_s"] == 120
     rotational = next(
         metric
