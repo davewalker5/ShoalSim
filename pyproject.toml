@@ -27,6 +27,11 @@ analysis = [
   "openpyxl"
 ]
 
+pdf = [
+  "WeasyPrint>=70,<71",
+  "tinyhtml5>=2,<3"
+]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

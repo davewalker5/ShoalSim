@@ -17,11 +17,13 @@ from shoalsim.analysis.run_analysis import analyse
 from shoalsim.experiment.comparison import compare_runs
 from shoalsim.experiment.milestones import MilestoneSettings
 from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
+from shoalsim.experiment.output_paths import output_path
 from shoalsim.experiment.report import export_report
 from shoalsim.experiment.summary import load_experiment
 from shoalsim.interpretation import export_interpretation
 from shoalsim.model.simulation import Simulation
 from shoalsim.model.spatial import SpatialGroupSettings
+from shoalsim.pdf_report import export_pdf
 from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.preset import Preset
@@ -95,6 +97,11 @@ def _parser() -> argparse.ArgumentParser:
         "--interpretation",
         action="store_true",
         help="Interpret existing experiment analysis results",
+    )
+    parser.add_argument(
+        "--pdf",
+        action="store_true",
+        help="Generate a PDF alongside the experiment HTML report",
     )
     parser.add_argument(
         "-rf",
@@ -207,6 +214,13 @@ def _validate_arguments(
     :param parser: Parser used to report usage errors.
     :param options: Parsed stage and path arguments.
     """
+    if options.pdf and not (
+        options.experiment and (options.an or options.analyse or options.interpretation)
+    ):
+        parser.error(
+            "--pdf requires experiment analysis (-e -an) or interpretation (-e -i)"
+        )
+
     analysis_values = (
         options.aggregation_threshold,
         options.dominant_group_threshold,
@@ -483,6 +497,9 @@ def _experiment(options: argparse.Namespace) -> None:
     if options.interpretation:
         output = export_interpretation(report_folder)
         print(f"Saved experiment interpretation to {output}.")
+        if options.pdf:
+            print(f"Saved experiment PDF to {export_pdf(output)}.")
+
         return
 
     threshold = DEFAULT_THRESHOLD if options.threshold is None else options.threshold
@@ -543,6 +560,9 @@ def _experiment(options: argparse.Namespace) -> None:
         )
         print(f"Saved experiment report to {report}.")
         print(f"Saved structured results to {results}.")
+        if options.pdf:
+            output_path(report.with_suffix(".pdf"), experiment.runs)
+            print(f"Saved experiment PDF to {export_pdf(report)}.")
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -554,7 +574,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
     """
     parser = _parser()
     options = parser.parse_args(arguments)
-    if options.list_charts and not (options.experiment or options.interpretation):
+    if options.list_charts and not (
+        options.experiment or options.interpretation or options.pdf
+    ):
         group_header = "Chart group"
         group_width = max(map(len, (group_header, *CHART_GROUPS)))
         print(f"{group_header:<{group_width}}  Chart name")

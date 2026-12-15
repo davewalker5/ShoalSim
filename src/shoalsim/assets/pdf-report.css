@@ -1,0 +1,92 @@
+@page {
+    size: A4 portrait;
+    margin: 18mm 15mm 17mm;
+    @top-left {
+        content: string(report-title);
+        font: 8pt sans-serif;
+        color: #465965;
+    }
+    @bottom-left {
+        content: "ShoalSim";
+        font: 8pt sans-serif;
+        color: #465965;
+    }
+    @bottom-right {
+        content: counter(page) " / " counter(pages);
+        font: 8pt sans-serif;
+        color: #465965;
+    }
+}
+@page :first {
+    @top-left {content: none}
+}
+
+body {
+    background: white;
+    padding: 0;
+    font: 9.5pt/1.36 sans-serif;
+    overflow-wrap: anywhere;
+    widows: 2;
+    orphans: 2;
+}
+main {max-width: none}
+h1 {font-size: 21pt; margin: 0 0 8pt; string-set: report-title content()}
+h2 {font-size: 14pt; margin: 0 0 5pt; color: #17465b}
+h3 {font-size: 11pt; margin: 9pt 0 4pt}
+h4 {font-size: 9.5pt; margin: 7pt 0 3pt}
+h1, h2, h3, h4 {break-after: avoid}
+p {margin: 0 0 5pt}
+ul, ol {margin: 4pt 0 7pt; padding-left: 16pt}
+li {break-inside: avoid}
+section {
+    background: white;
+    border: 0;
+    border-top: .65pt solid #bccbd1;
+    border-radius: 0;
+    padding: 8pt 0 0;
+    margin: 11pt 0 0;
+    break-inside: avoid;
+}
+.appendix-reference {font-size: 8.5pt}
+.expanded-details {margin: 6pt 0}
+.provenance {break-inside: avoid}
+nav.pdf-contents {
+    display: block;
+    border-top: .65pt solid #bccbd1;
+    margin-top: 10pt;
+    padding-top: 6pt;
+}
+.contents-title {font-size: 12pt; font-weight: bold; break-after: avoid}
+.pdf-contents ul {list-style: none; padding: 0; margin: 0}
+.pdf-contents ul ul {padding-left: 12pt; font-size: 8.5pt}
+.pdf-contents li {break-inside: auto; margin: 2pt 0}
+.pdf-contents a {display: block; break-inside: avoid; text-decoration: none}
+.pdf-contents a::after {
+    content: leader(".") target-counter(attr(href), page);
+    color: #465965;
+}
+.table {overflow: visible; margin-bottom: 6pt}
+table {
+    table-layout: fixed;
+    font-size: 7.5pt;
+    line-height: 1.23;
+    break-inside: avoid;
+}
+thead {display: table-header-group; background: #e9eef0}
+tr {break-inside: avoid}
+th, td {padding: 2.5pt 3pt; overflow-wrap: anywhere}
+figure {break-inside: avoid; margin: 0 0 7pt}
+figure svg, figure img {width: 100%; height: auto; max-height: 210mm}
+.legend {display: block; font-size: 8pt}
+.legend li {display: inline-block; margin-right: 10pt}
+
+.pdf-metadata {color: #465965; font-size: 8.5pt}
+.flowing-table, .wide-table {break-inside: auto}
+@page wide-table {size: A4 landscape}
+.wide-table {page: wide-table}
+figure svg.trace-key {
+    display: inline-block;
+    width: 18pt;
+    height: 5pt;
+    vertical-align: middle;
+}

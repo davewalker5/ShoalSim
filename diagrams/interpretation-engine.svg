@@ -8,7 +8,7 @@ text{font-family:Arial, sans-serif;fill:#17353c}.title{font-size:38px;font-weigh
 <rect width="1280" height="655" rx="24" fill="#f2f7f6"/>
 <text x="40" y="48" class="label">SHOALSIM  /  EXPERIMENT REPORTING</text>
 <text x="40" y="94" class="title">How the interpretation engine works</text>
-<text x="40" y="126" class="body">Turning experiment evidence into a concise account of behaviour across runs.</text>
+<text x="40" y="126" class="body">Examining experiment evidence to dervice a concise account of behaviour across runs.</text>
 <rect x="40" y="153" width="1200" height="79" rx="13" fill="#dceee9"/>
 <text x="61" y="183" class="label">INPUT FROM EXPERIMENT ANALYSIS</text>
 <text x="61" y="210" class="mono">analysis-results.json</text>
@@ -55,5 +55,4 @@ text{font-family:Arial, sans-serif;fill:#17353c}.title{font-size:38px;font-weigh
 <text x="61" y="568" class="heading light">interpretation.html</text>
 <text x="360" y="547" class="note">Links to the structured evidence and to the quantitative report when present.</text>
 <text x="360" y="575" class="note">Replay helps check group identity, membership and what happened around selected events.</text>
-<text x="40" y="637" class="body">Findings are descriptive. Timing and aggregate measurements alone leave cause unresolved.</text>
 </svg>
