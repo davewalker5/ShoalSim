@@ -1,0 +1,2 @@
+# Exclude generated experimental reports from language statistics
+data/experiments/**/*.html linguist-generated=true
