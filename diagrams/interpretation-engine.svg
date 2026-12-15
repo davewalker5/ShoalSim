@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="655" viewBox="0 0 1280 655" role="img" aria-labelledby="title desc">
+<title id="title">How ShoalSim interprets an experiment</title>
+<desc id="desc">Experiment analysis exports structured evidence. The interpretation engine validates it, evaluates rules and uses both evidence and rule findings to synthesise a concise HTML report.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#487779"/></marker></defs>
+<style>
+text{font-family:Arial, sans-serif;fill:#17353c}.title{font-size:38px;font-weight:700}.body{font-size:16px;fill:#35545b}.heading{font-size:20px;font-weight:700}.label{font-size:13px;font-weight:700;letter-spacing:1.5px;fill:#26696a}.mono{font-family:monospace;font-size:15px;fill:#236466}.note{font-size:16px;fill:#e1f2ef}.light{fill:#9ee6d5}
+</style>
+<rect width="1280" height="655" rx="24" fill="#f2f7f6"/>
+<text x="40" y="48" class="label">SHOALSIM  /  EXPERIMENT REPORTING</text>
+<text x="40" y="94" class="title">How the interpretation engine works</text>
+<text x="40" y="126" class="body">Examining experiment evidence to dervice a concise account of behaviour across runs.</text>
+<rect x="40" y="153" width="1200" height="79" rx="13" fill="#dceee9"/>
+<text x="61" y="183" class="label">INPUT FROM EXPERIMENT ANALYSIS</text>
+<text x="61" y="210" class="mono">analysis-results.json</text>
+<text x="411" y="199" class="body">Run metadata, metric histories and summaries, milestones, candidate episodes and recorded criteria.</text>
+<path d="M177 232 H177 V263" fill="none" stroke="#487779" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="40" y="266" width="276" height="174" rx="13" fill="#fff" stroke="#c2d9d6"/>
+<text x="57" y="293" class="label">01  VALIDATE</text>
+<text x="57" y="321" class="heading">Load the evidence</text>
+<text x="57" y="345" class="mono">evidence.py</text>
+<text x="57" y="374" class="body">Check the schema, run coverage</text>
+<text x="57" y="396" class="body">and consistency of measurements.</text>
+<text x="57" y="418" class="body">Index records and hash the source.</text>
+<path d="M316 353 H346 V353" fill="none" stroke="#487779" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="348" y="266" width="276" height="174" rx="13" fill="#fff" stroke="#c2d9d6"/>
+<text x="365" y="293" class="label">02  EVALUATE</text>
+<text x="365" y="321" class="heading">Apply interpretation rules</text>
+<text x="365" y="345" class="mono">rules.py</text>
+<text x="365" y="374" class="body">Assess run comparability and look</text>
+<text x="365" y="396" class="body">for patterns in aggregation, order,</text>
+<text x="365" y="418" class="body">stability and group dynamics.</text>
+<path d="M624 353 H654 V353" fill="none" stroke="#487779" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="656" y="266" width="276" height="174" rx="13" fill="#fff" stroke="#c2d9d6"/>
+<text x="673" y="293" class="label">03  CONDENSE</text>
+<text x="673" y="321" class="heading">Synthesise across runs</text>
+<text x="673" y="345" class="mono">synthesis.py</text>
+<text x="673" y="374" class="body">Summarise recurring patterns,</text>
+<text x="673" y="396" class="body">select meaningful exceptions and</text>
+<text x="673" y="418" class="body">suggest what to examine in replay.</text>
+<path d="M932 353 H962 V353" fill="none" stroke="#487779" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="964" y="266" width="276" height="174" rx="13" fill="#fff" stroke="#c2d9d6"/>
+<text x="981" y="293" class="label">04  PUBLISH</text>
+<text x="981" y="321" class="heading">Render the report</text>
+<text x="981" y="345" class="mono">report.py</text>
+<text x="981" y="374" class="body">Build headline findings, evidence</text>
+<text x="981" y="396" class="body">tables and investigation prompts.</text>
+<text x="981" y="418" class="body">Include criteria and rule provenance.</text>
+
+<path d="M178 440 V470 H794 V443" fill="none" stroke="#487779" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<rect x="416" y="456" width="173" height="26" rx="10" fill="#f2f7f6"/>
+<text x="429" y="475" class="body">Validated evidence</text>
+<path d="M1102 440 H1102 V499" fill="none" stroke="#487779" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="40" y="502" width="1200" height="108" rx="13" fill="#163e46"/>
+<text x="61" y="533" class="label light">OUTPUT</text>
+<text x="61" y="568" class="heading light">interpretation.html</text>
+<text x="360" y="547" class="note">Links to the structured evidence and to the quantitative report when present.</text>
+<text x="360" y="575" class="note">Replay helps check group identity, membership and what happened around selected events.</text>
+</svg>

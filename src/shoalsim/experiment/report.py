@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from html import escape
 from importlib.resources import files
+from itertools import chain
 from json import JSONEncoder
 from pathlib import Path
 from textwrap import indent
@@ -190,7 +191,7 @@ def _provenance(analysis: ComparativeAnalysis) -> str:
         else "<p>Workbook validation reported no warnings.</p>\n"
     )
     section = (
-        "<h2>Sources and validation</h2>\n"
+        "<h2>Sources and Validation</h2>\n"
         + content
         + warnings_html
         + "<h3>Settings and coverage differences</h3>\n"
@@ -292,7 +293,7 @@ def _milestones_section(analysis: ComparativeAnalysis) -> str:
     """
     settings = analysis.milestone_settings
     parts = [
-        "<h2>Emergence, aggregation and stability</h2>",
+        "<h2>Emergence, Aggregation and Stability</h2>",
         "<p>Milestones use all recorded samples. A first crossing can be temporary. "
         "A sustained span begins at the first qualifying sample once persistence "
         "is confirmed. Times at the start or end of the recording are coverage "
@@ -474,7 +475,7 @@ def _episodes_section(analysis: ComparativeAnalysis) -> str:
     :return: HTML section with cross-run findings and drill-down evidence.
     """
     parts = [
-        "<h2>Group dynamics and candidate episodes</h2>",
+        "<h2>Group Dynamics and Candidate Episodes</h2>",
         "<p>Initial sightings are separate from subsequent events. Raw counts describe "
         "timeline rows. Candidate counts combine related lifecycle, membership and "
         "rotation rows. Reintegrations require a confirmed split and later confirmed "
@@ -537,7 +538,7 @@ def _render_html(analysis: ComparativeAnalysis, name: str) -> str:
     :param name: Experiment directory name for display.
     :return: Complete HTML document.
     """
-    title = f"{escape(name)} · Experiment analysis"
+    title = f"Experiment Analysis  · {escape(name)}"
     runs = analysis.experiment.runs
     series_by_metric = {}
     for run in runs:
@@ -581,7 +582,7 @@ def _render_html(analysis: ComparativeAnalysis, name: str) -> str:
         + _milestones_section(analysis)
         + _episodes_section(analysis)
         + windows
-        + "<section>\n  <h2>Recorded trajectories</h2>\n"
+        + "<section>\n  <h2>Recorded Trajectories</h2>\n"
         + "  <p>All saved times are shown. "
         "Gaps indicate unavailable measurements.</p>\n"
         + indent("\n".join(charts) + "\n", "  ")
@@ -681,9 +682,13 @@ def export_report(
 
     # Publish exact source results first so a newly written HTML report can
     # immediately link to its backing evidence.
-    encoder = JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    encoder = JSONEncoder(ensure_ascii=False, allow_nan=False, indent=2)
     write_atomically(
-        results, (chunk.encode("utf-8") for chunk in encoder.iterencode(payload))
+        results,
+        (
+            chunk.encode("utf-8")
+            for chunk in chain(encoder.iterencode(payload), ("\n",))
+        ),
     )
     write_atomically(report, (html.encode("utf-8"),))
     return report, results

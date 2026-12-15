@@ -177,8 +177,8 @@ def compare_runs(
     :return: Full-precision comparative results and source references.
     """
     windows = (
-        AnalysisWindow("Full run"),
-        AnalysisWindow("Post-settling", experiment.threshold),
+        AnalysisWindow("Full Run"),
+        AnalysisWindow("Post-Settling", experiment.threshold),
     )
 
     series_by_run = {

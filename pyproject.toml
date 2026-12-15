@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shoal-sim"
-version = "1.13.0"
+version = "1.14.0"
 description = "A simulation of emergent collective behaviour in fish shoals and schools"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -25,6 +25,11 @@ dev = [
 
 analysis = [
   "openpyxl"
+]
+
+pdf = [
+  "WeasyPrint>=70,<71",
+  "tinyhtml5>=2,<3"
 ]
 
 [tool.setuptools.packages.find]
