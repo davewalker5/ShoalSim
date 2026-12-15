@@ -5,7 +5,7 @@
 <style>text{font-family:Arial,sans-serif;fill:#17353c}.title{font-size:37px;font-weight:700}.body{font-size:16px;fill:#35545b}.heading{font-size:23px;font-weight:700}.sub{font-size:17px;font-weight:700}.label{font-size:13px;font-weight:700;letter-spacing:1.4px;fill:#26696a}.tick{font-size:14px;fill:#35545b}.mono{font:15px monospace;fill:#236466}</style>
 <rect width="1280" height="860" rx="24" fill="#f2f7f6"/>
 <text x="40" y="45" class="label">SHOALSIM  /  INTERPRETATION ENGINE</text>
-<text x="40" y="90" class="title">From rule findings to a cross-run interpretation</text>
+<text x="40" y="90" class="title">Converting rule-based findings to a cross-run interpretation</text>
 <rect x="40" y="114" width="1200" height="47" rx="10" fill="#dceee9"/>
 <text x="59" y="143" class="label">VALIDATED EVIDENCE</text>
 <text x="252" y="143" class="body">Recorded settings and coverage, trajectories and milestones, summary statistics and lifecycle candidates</text>
