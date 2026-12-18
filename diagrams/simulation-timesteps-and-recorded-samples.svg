@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="398" viewBox="0 0 1080 398" role="img" aria-labelledby="title desc">
+  <title id="title">Simulation timesteps and recorded samples</title>
+  <desc id="desc">Illustrative example of simulation updates every 0.05 seconds and recorded samples every 0.25 seconds. A short-lived event at the 0.35 and 0.40 second timesteps occurs between the recordings at 0.25 and 0.50 seconds and is not directly captured.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #263b40; }
+      .row-label { font-size: 19px; font-weight: bold; }
+      .sub { font-size: 14px; fill: #52666b; }
+      .time { font-size: 15px; font-variant-numeric: tabular-nums; }
+      .interval { font-size: 15px; font-weight: bold; }
+    </style>
+  </defs>
+  <rect width="1080" height="398" rx="10" fill="#ffffff"/>
+  <text x="36" y="39" class="sub" font-size="15">Illustrative recording schedule</text>
+
+  <!-- Temporary behaviour exists only at intermediate updates. -->
+  <rect x="545" y="130" width="100" height="40" rx="7" fill="#f8e8d2" stroke="#b57532" stroke-width="1.3"/>
+  <text x="595" y="79" text-anchor="middle" font-size="16" font-weight="bold" fill="#9b581d" style="fill:#9b581d">Short-lived event</text>
+  <path d="M595 88 V125" stroke="#aa641f" stroke-width="1.5" fill="none"/>
+  <path d="M591 119 L595 125 L599 119" stroke="#aa641f" stroke-width="1.5" fill="none"/>
+
+  <!-- Simulation time axis and timestep spacing. -->
+  <text x="36" y="143" class="row-label">Simulation</text>
+  <text x="36" y="166" class="row-label">timesteps</text>
+  <text x="36" y="188" class="sub">Model updates</text>
+  <path d="M220 115 V106 H270 V115" stroke="#667b80" stroke-width="1.4" fill="none"/>
+  <text x="245" y="96" text-anchor="middle" class="interval">0.05 s</text>
+  <line x1="220" y1="150" x2="1002" y2="150" stroke="#8f9fa2" stroke-width="2"/>
+  <path d="M995 145 L1004 150 L995 155" fill="none" stroke="#8f9fa2" stroke-width="2"/>
+    <line x1="220" y1="142" x2="220" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="270" y1="142" x2="270" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="320" y1="142" x2="320" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="370" y1="142" x2="370" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="420" y1="142" x2="420" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="470" y1="142" x2="470" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="520" y1="142" x2="520" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="570" y1="142" x2="570" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="620" y1="142" x2="620" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="670" y1="142" x2="670" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="720" y1="142" x2="720" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="770" y1="142" x2="770" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="820" y1="142" x2="820" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="870" y1="142" x2="870" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="920" y1="142" x2="920" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <line x1="970" y1="142" x2="970" y2="158" stroke="#a1abae" stroke-width="1.5"/>
+    <circle cx="220" cy="150" r="6" fill="#31796e"/>
+    <circle cx="270" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="320" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="370" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="420" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="470" cy="150" r="6" fill="#31796e"/>
+    <circle cx="520" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="570" cy="150" r="4.5" fill="#aa641f"/>
+    <circle cx="620" cy="150" r="4.5" fill="#aa641f"/>
+    <circle cx="670" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="720" cy="150" r="6" fill="#31796e"/>
+    <circle cx="770" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="820" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="870" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="920" cy="150" r="4.5" fill="#6f7e83"/>
+    <circle cx="970" cy="150" r="6" fill="#31796e"/>
+
+  <!-- Sample times align exactly with selected simulation states. -->
+  <text x="36" y="250" class="row-label">Recorded</text>
+  <text x="36" y="273" class="row-label">samples</text>
+  <text x="36" y="295" class="sub">Saved observations</text>
+  <line x1="220" y1="258" x2="1002" y2="258" stroke="#31796e" stroke-width="2"/>
+  <path d="M995 253 L1004 258 L995 263" fill="none" stroke="#31796e" stroke-width="2"/>
+    <line x1="220" y1="159" x2="220" y2="249" stroke="#75a39b" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <circle cx="220" cy="258" r="8" fill="#31796e" stroke="#fff" stroke-width="2"/>
+    <text x="220" y="287" text-anchor="middle" class="time">0.00 s</text>
+    <line x1="470" y1="159" x2="470" y2="249" stroke="#75a39b" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <circle cx="470" cy="258" r="8" fill="#31796e" stroke="#fff" stroke-width="2"/>
+    <text x="470" y="287" text-anchor="middle" class="time">0.25 s</text>
+    <line x1="720" y1="159" x2="720" y2="249" stroke="#75a39b" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <circle cx="720" cy="258" r="8" fill="#31796e" stroke="#fff" stroke-width="2"/>
+    <text x="720" y="287" text-anchor="middle" class="time">0.50 s</text>
+    <line x1="970" y1="159" x2="970" y2="249" stroke="#75a39b" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <circle cx="970" cy="258" r="8" fill="#31796e" stroke="#fff" stroke-width="2"/>
+    <text x="970" y="287" text-anchor="middle" class="time">0.75 s</text>
+  <rect x="482" y="194" width="226" height="36" rx="6" fill="#fbf3e7"/>
+  <text x="595" y="217" font-size="15" text-anchor="middle" style="fill:#9b581d">Event not directly captured</text>
+  <path d="M595 170 V194" stroke="#aa641f" stroke-width="1.5" stroke-dasharray="3 4" fill="none"/>
+
+  <!-- Recording interval measured from adjacent observations. -->
+  <path d="M220 304 V313 H470 V304" stroke="#31796e" stroke-width="1.6" fill="none"/>
+  <text x="345" y="335" text-anchor="middle" class="interval" style="fill:#31796e">0.25 s recording interval</text>
+  <line x1="36" y1="354" x2="1044" y2="354" stroke="#dbe3e2" stroke-width="1"/>
+  <circle cx="43" cy="376" r="4.5" fill="#6f7e83"/>
+  <text x="55" y="381" class="sub">Simulation update</text>
+  <circle cx="250" cy="376" r="6" fill="#31796e"/>
+  <text x="265" y="381" class="sub">Recorded observation</text>
+  <rect x="473" y="370" width="16" height="12" rx="2" fill="#f8e8d2" stroke="#b57532"/>
+  <text x="500" y="381" class="sub">Transient behaviour between observations</text>
+</svg>

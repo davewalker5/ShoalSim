@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1110" height="580" viewBox="0 0 1110 580" role="img" aria-labelledby="title desc">
+<title id="title">Spatial and movement relationships between groups</title><desc id="desc">Reference group A travels east, at a heading of 90 degrees. Group B is north-east of A at a relative bearing of approximately 60 degrees; the heading offset has magnitude 30 degrees. Centre separation joins group centres and minimum inter-group distance joins the closest fish. Group B travels west; the projected collective motion is bringing the two group centres closer together.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#233C52"/></marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2C8375"/></marker>
+  <g id="fish"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g>
+</defs>
+<style>text {font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill:#233343;} .heading {font-size:22px;font-weight:650;} .sub {font-size:16px;fill:#536777;} .label {font-size:16px;font-weight:600;} .small {font-size:14px;} .micro {font-size:12px;font-weight:550;} .note {font-size:16px;fill:#536777;} </style>
+<rect width="1110" height="580" rx="12" fill="#fff" />
+<ellipse cx="310" cy="397" rx="112" ry="96" fill="#31779C" fill-opacity=".06" stroke="#31779C" stroke-width="2" stroke-dasharray="6 5"/><text x="310" y="508" class="heading" text-anchor="middle" style="fill:#31779C">Group A · reference</text>
+<ellipse cx="750" cy="143.0" rx="112" ry="96" fill="#2C8375" fill-opacity=".06" stroke="#2C8375" stroke-width="2" stroke-dasharray="6 5"/><text x="869" y="148.0" class="heading" text-anchor="start" style="fill:#2C8375">Group B</text>
+<line x1="310" y1="397" x2="750" y2="143.0" stroke="#233C52" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="7 6"/>
+<line x1="393.79" y1="412.13" x2="721.21" y2="223.13" stroke="#BD782F" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="4 5"/>
+<g transform="translate(393.79 412.13)"><g transform="rotate(0) scale(0.95)" style="color:#31779C"><use href="#fish"/></g></g>
+<g transform="translate(226.20999999999998 381.87)"><g transform="rotate(0) scale(0.95)" style="color:#31779C"><use href="#fish"/></g></g>
+<g transform="translate(307.25 336.24)"><g transform="rotate(0) scale(0.95)" style="color:#31779C"><use href="#fish"/></g></g>
+<g transform="translate(312.75 457.76)"><g transform="rotate(0) scale(0.95)" style="color:#31779C"><use href="#fish"/></g></g>
+<g transform="translate(296.0 372.75)"><g transform="rotate(0) scale(0.95)" style="color:#31779C"><use href="#fish"/></g></g>
+<g transform="translate(324.0 421.25)"><g transform="rotate(0) scale(0.95)" style="color:#31779C"><use href="#fish"/></g></g>
+<g transform="translate(721.21 223.13)"><g transform="rotate(180) scale(0.95)" style="color:#2C8375"><use href="#fish"/></g></g>
+<g transform="translate(778.79 62.870000000000005)"><g transform="rotate(180) scale(0.95)" style="color:#2C8375"><use href="#fish"/></g></g>
+<g transform="translate(801.25 175.76)"><g transform="rotate(180) scale(0.95)" style="color:#2C8375"><use href="#fish"/></g></g>
+<g transform="translate(698.75 110.24000000000001)"><g transform="rotate(180) scale(0.95)" style="color:#2C8375"><use href="#fish"/></g></g>
+<g transform="translate(736.0 118.75)"><g transform="rotate(180) scale(0.95)" style="color:#2C8375"><use href="#fish"/></g></g>
+<g transform="translate(764.0 167.25)"><g transform="rotate(180) scale(0.95)" style="color:#2C8375"><use href="#fish"/></g></g>
+<circle cx="310" cy="397" r="6" fill="white" stroke="#233C52" stroke-width="2.2"/><circle cx="310" cy="397" r="2.2" fill="#233C52"/><circle cx="750" cy="143.0" r="6" fill="white" stroke="#233C52" stroke-width="2.2"/><circle cx="750" cy="143.0" r="2.2" fill="#233C52"/><circle cx="393.79" cy="412.13" r="20" fill="none" stroke="#BD782F" stroke-width="1.7"/><circle cx="721.21" cy="223.13" r="20" fill="none" stroke="#BD782F" stroke-width="1.7"/><line x1="310" y1="397" x2="470" y2="397" stroke="#31779C" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+<text x="474" y="423" class="label" text-anchor="start" style="fill:#31779C">Heading of A · 90°</text>
+<line x1="750" y1="143.0" x2="630" y2="143.0" stroke="#2C8375" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<text x="630" y="126.0" class="label" text-anchor="end" style="fill:#2C8375">Heading of B · 270°</text>
+<line x1="310" y1="397" x2="310" y2="217" stroke="#9CAEB9" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="5 6"/>
+<text x="310" y="207" class="label" text-anchor="middle">N · 0°</text>
+<path d="M 310.00 275.00 A 122 122 0 0 1 415.66 336.00" fill="none" stroke="#233C52" stroke-width="2.2" /><path d="M 435.57 324.50 A 145 145 0 0 1 455.00 397.00" fill="none" stroke="#233C52" stroke-width="2.2" /><text x="389" y="268" class="label" text-anchor="middle">60°</text>
+<text x="483" y="388" class="label" text-anchor="start">30° heading offset</text>
+<text x="95" y="270" class="label" text-anchor="start">Relative bearing</text>
+<text x="95" y="292" class="small" text-anchor="start">from A to B</text>
+<line x1="236" y1="278" x2="337" y2="275" stroke="#9CAEB9" stroke-width="1.5" stroke-linecap="round"/>
+<g transform="translate(522.0 256.0) rotate(-30)"><text x="0" y="0" class="label" text-anchor="middle">Centre separation</text>
+</g><path d="M 594 296.56 L 661 323 H 786" fill="none" stroke="#BD782F" stroke-width="1.6" stroke-linecap="round"/><circle cx="594" cy="296.56" r="3" fill="#BD782F"/><text x="795" y="320" class="label" text-anchor="start" style="fill:#BD782F">Minimum inter-group distance</text>
+<text x="795" y="341" class="small" text-anchor="start" style="fill:#BD782F">Between the closest fish</text>
+<line x1="38" y1="535" x2="1072" y2="535" stroke="#9CAEB9" stroke-width="1" stroke-linecap="round"/>
+<text x="38" y="562" class="note" text-anchor="start">Closing speed is positive here: the components of group velocities along the centre-to-centre line bring the groups closer.</text>
+</svg>
