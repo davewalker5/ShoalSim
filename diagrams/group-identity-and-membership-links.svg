@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="580" viewBox="0 0 1140 580" role="img" aria-labelledby="title desc">
+<title id="title">Group identity across recorded samples</title><desc id="desc">Three recorded samples show G1 and G2 merging into G1, then G1 splitting into G1 and new G3. Lines indicate shared fish, with number of shared fish. Fish numbers and original membership colours are retained. The merger satisfies persistence criteria at the third sample; the split is a candidate awaiting the next sample.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#233C52"/></marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2C8375"/></marker>
+</defs>
+<style>text {font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; fill:#233343;} .heading {font-size:22px;font-weight:650;} .sub {font-size:16px;fill:#536777;} .label {font-size:16px;font-weight:600;} .small {font-size:14px;} .micro {font-size:12px;font-weight:550;} .note {font-size:16px;fill:#536777;} </style>
+<rect width="1140" height="580" rx="12" fill="#fff" />
+<text x="190" y="39" class="heading" text-anchor="middle">Sample 1</text>
+<text x="190" y="62" class="sub" text-anchor="middle">Two separate groups</text>
+<text x="570" y="39" class="heading" text-anchor="middle">Sample 2</text>
+<text x="570" y="62" class="sub" text-anchor="middle">Merger candidate</text>
+<text x="950" y="39" class="heading" text-anchor="middle">Sample 3</text>
+<text x="950" y="62" class="sub" text-anchor="middle">Split candidate</text>
+<line x1="380" y1="78" x2="380" y2="462" stroke="#9CAEB9" stroke-width="1" stroke-linecap="round" stroke-dasharray="4 7"/>
+<line x1="760" y1="78" x2="760" y2="462" stroke="#9CAEB9" stroke-width="1" stroke-linecap="round" stroke-dasharray="4 7"/>
+<line x1="300" y1="177" x2="453" y2="246" stroke="#233C52" stroke-width="2.4" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="349" y="171" width="56" height="24" rx="6" fill="#fff"/><text x="377" y="188" class="small" text-anchor="middle">4 fish</text>
+<line x1="300" y1="354" x2="453" y2="294" stroke="#233C52" stroke-width="2.4" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="349" y="322" width="56" height="24" rx="6" fill="#fff"/><text x="377" y="339" class="small" text-anchor="middle">3 fish</text>
+<line x1="687" y1="246" x2="840" y2="177" stroke="#233C52" stroke-width="2.4" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="735" y="171" width="56" height="24" rx="6" fill="#fff"/><text x="763" y="188" class="small" text-anchor="middle">4 fish</text>
+<line x1="687" y1="294" x2="840" y2="354" stroke="#233C52" stroke-width="2.4" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="735" y="322" width="56" height="24" rx="6" fill="#fff"/><text x="763" y="339" class="small" text-anchor="middle">3 fish</text>
+<rect x="80" y="98" width="220" height="158" rx="24" fill="#31779C" fill-opacity=".055" stroke="#31779C" stroke-width="2.4" />
+<text x="190" y="123" class="heading" text-anchor="middle" style="fill:#31779C">G1</text>
+<g transform="translate(143 165)"><g transform="rotate(8) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">1</text>
+</g>
+<g transform="translate(237 165)"><g transform="rotate(3) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">2</text>
+</g>
+<g transform="translate(143 216)"><g transform="rotate(-7) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">3</text>
+</g>
+<g transform="translate(237 216)"><g transform="rotate(7) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">4</text>
+</g>
+<rect x="80" y="275" width="220" height="158" rx="24" fill="#BD782F" fill-opacity=".055" stroke="#BD782F" stroke-width="2.4" />
+<text x="190" y="300" class="heading" text-anchor="middle" style="fill:#BD782F">G2</text>
+<g transform="translate(139 350)"><g transform="rotate(-12) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">5</text>
+</g>
+<g transform="translate(241 350)"><g transform="rotate(8) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">6</text>
+</g>
+<g transform="translate(190 394)"><g transform="rotate(3) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">7</text>
+</g>
+<rect x="453" y="122" width="234" height="286" rx="24" fill="#31779C" fill-opacity=".055" stroke="#31779C" stroke-width="2.4" />
+<text x="570" y="147" class="heading" text-anchor="middle" style="fill:#31779C">G1</text>
+<g transform="translate(494 220)"><g transform="rotate(8) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">1</text>
+</g>
+<g transform="translate(570 220)"><g transform="rotate(3) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">2</text>
+</g>
+<g transform="translate(646 220)"><g transform="rotate(-7) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">3</text>
+</g>
+<g transform="translate(494 278)"><g transform="rotate(7) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">4</text>
+</g>
+<g transform="translate(570 278)"><g transform="rotate(-12) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">5</text>
+</g>
+<g transform="translate(646 278)"><g transform="rotate(8) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">6</text>
+</g>
+<g transform="translate(570 336)"><g transform="rotate(3) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">7</text>
+</g>
+<rect x="840" y="98" width="220" height="158" rx="24" fill="#31779C" fill-opacity=".055" stroke="#31779C" stroke-width="2.4" />
+<text x="950" y="123" class="heading" text-anchor="middle" style="fill:#31779C">G1</text>
+<g transform="translate(903 165)"><g transform="rotate(8) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">1</text>
+</g>
+<g transform="translate(997 165)"><g transform="rotate(3) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">2</text>
+</g>
+<g transform="translate(903 216)"><g transform="rotate(-12) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">5</text>
+</g>
+<g transform="translate(997 216)"><g transform="rotate(8) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">6</text>
+</g>
+<rect x="840" y="275" width="220" height="158" rx="24" fill="#2C8375" fill-opacity=".055" stroke="#2C8375" stroke-width="2.4" />
+<text x="950" y="300" class="heading" text-anchor="middle" style="fill:#2C8375">G3</text>
+<g transform="translate(899 350)"><g transform="rotate(-7) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">3</text>
+</g>
+<g transform="translate(1001 350)"><g transform="rotate(7) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#0072B2">4</text>
+</g>
+<g transform="translate(950 394)"><g transform="rotate(3) scale(1)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g><text x="0" y="22" class="micro" text-anchor="middle" style="fill:#D55E00">7</text>
+</g>
+<text x="570" y="446" class="sub" text-anchor="middle">G1 retained · G2 retired</text>
+<text x="950" y="454" class="sub" text-anchor="middle">G1 retained · G3 newly assigned</text>
+<line x1="38" y1="482" x2="1102" y2="482" stroke="#9CAEB9" stroke-width="1" stroke-linecap="round"/>
+<g transform="translate(65 511)"><g transform="rotate(0) scale(0.8)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#0072B2" stroke="#0072B2" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g></g>
+<text x="88" y="516" class="small" text-anchor="start">Originally G1</text>
+<g transform="translate(235 511)"><g transform="rotate(0) scale(0.8)"><path d="M -12 0 Q 0 -9 13 0 Q 0 9 -12 0 L -20 -7 L -20 7 Z" fill="#D55E00" stroke="#D55E00" stroke-width="1" stroke-linejoin="round"/><circle cx="7" cy="-1.6" r="1.4" fill="#fff"/></g></g>
+<text x="258" y="516" class="small" text-anchor="start">Originally G2</text>
+<line x1="430" y1="511" x2="486" y2="511" stroke="#233C52" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow)"/>
+<text x="498" y="516" class="small" text-anchor="start">Membership link (count of shared fish)</text>
+<text x="38" y="551" class="note" text-anchor="start">Sample 3 confirms the merger: at least two fish and half of each original contribution remain in G1. The split awaits verification.</text>
+</svg>
