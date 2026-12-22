@@ -55,7 +55,7 @@ The following _Milling_ configuration:
 ### 2. Experimental Runs
 
 - Five independent simulation runs should be completed
-- The simulation and its random number generator (sed) should be reset before each run
+- The simulation and its random number generator (seed) should be reset before each run
 - All model parameters should remain identical - only the random seed should change:
 
 | Run | Random seed | Simulated duration |
