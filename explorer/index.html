@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="assets/shoalsim.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/explorer.css">
+    <script type="module" src="js/app.js"></script>
+    <title>ShoalSim Explorer</title>
+</head>
+<body>
+    <main>
+        <header class="page-header">
+            <img src="assets/shoalsim.svg" alt="" width="48" height="48">
+            <div>
+                <h1>ShoalSim Explorer</h1>
+                <p>Explore fish schooling and escape responses.</p>
+            </div>
+        </header>
+
+        <div class="workspace">
+            <div class="visual-column">
+                <section class="card arena-card" aria-labelledby="arena-heading">
+                    <header class="arena-heading">
+                        <div>
+                            <h2 id="arena-heading">Simulation arena</h2>
+                            <p id="run-info">Loading simulation…</p>
+                        </div>
+                        <div class="transport">
+                            <button id="play" class="primary" type="button" disabled>Play</button>
+                            <button id="reset" type="button" disabled>Reset</button>
+                        </div>
+                    </header>
+                    <canvas id="arena" role="img"
+                        aria-label="Fish and predator positions in the simulation arena">
+                        The simulation arena requires a browser with canvas support.
+                    </canvas>
+                </section>
+                <section aria-labelledby="monitor-heading">
+                    <h2 id="monitor-heading" class="monitor-heading">Live behaviour</h2>
+                    <dl id="metrics" class="metrics"></dl>
+                </section>
+            </div>
+
+            <aside class="card settings" aria-labelledby="settings-heading">
+                <h2 id="settings-heading">Simulation settings</h2>
+                <div class="preset-buttons">
+                    <button id="load-preset" type="button" disabled>Load preset</button>
+                    <button id="save-preset" type="button" disabled>Save preset</button>
+                    <button id="defaults" type="button" disabled>Defaults</button>
+                </div>
+                <input id="preset-file" type="file" accept=".json,application/json" hidden>
+                <p id="settings-error" class="settings-error" role="alert" hidden></p>
+                <form id="parameters"></form>
+            </aside>
+        </div>
+        <noscript>ShoalSim requires JavaScript to run the simulation.</noscript>
+    </main>
+</body>
+</html>
