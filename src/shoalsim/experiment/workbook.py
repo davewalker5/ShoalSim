@@ -56,7 +56,7 @@ POPULATION_COLUMNS = (TIME_COLUMN, *(column.heading for _, column, _ in _GROUP_C
 SUPPORTED_EXPORT_SCHEMAS = frozenset(range(2, 9))
 
 
-def _fields(workbook: Workbook, sheet: str) -> dict[str, Setting]:
+def workbook_fields(workbook: Workbook, sheet: str) -> dict[str, Setting]:
     """Read labelled provenance fields from an export worksheet.
 
     :param workbook: Open analysis workbook.
@@ -88,7 +88,7 @@ def _fields(workbook: Workbook, sheet: str) -> dict[str, Setting]:
     return fields
 
 
-def _metadata_number(
+def metadata_number(
     metadata: dict[str, Setting], key: str, *, positive: bool = False
 ) -> float | None:
     """Read a numeric metadata field, including values stored as display text.
@@ -157,7 +157,7 @@ def _preset_warnings(
 
     # Some metadata values are exported as text rounded to 12 significant digits.
     for key, value in expected.items():
-        actual = _metadata_number(metadata, key)
+        actual = metadata_number(metadata, key)
         if actual is not None and not isclose(
             actual, value, rel_tol=1e-11, abs_tol=1e-12
         ):
@@ -268,13 +268,14 @@ def _series(
     )
 
 
-def _structure_samples(
-    workbook: Workbook, times: tuple[Number, ...]
+def read_structure_samples(
+    workbook: Workbook, times: tuple[Number, ...], *, time_tolerance: float = 0.0
 ) -> tuple[StructureSample, ...]:
     """Read spatial population counts recorded at the same times as the metrics.
 
     :param workbook: Source workbook.
     :param times: Validated Population times in seconds.
+    :param time_tolerance: Absolute tolerance in seconds for the sample axis.
     :return: Population structure evidence, if exported.
     :raises ValueError: The worksheet has inconsistent coverage or counts.
     """
@@ -328,7 +329,10 @@ def _structure_samples(
             StructureSample(time, row_number, population, groups, singletons, largest)
         )
 
-    if tuple(sample.time_s for sample in samples) != times:
+    if len(samples) != len(times) or any(
+        not isclose(sample.time_s, time, rel_tol=0, abs_tol=time_tolerance)
+        for sample, time in zip(samples, times, strict=True)
+    ):
         raise ValueError(
             "Spatial Structure and Population have different simulation times"
         )
@@ -369,7 +373,7 @@ def _timeline(
         "Rotational order establishment persistence (s)",
         "Rotational order loss persistence (s)",
     )
-    values = tuple(_metadata_number(metadata, key) for key in keys)
+    values = tuple(metadata_number(metadata, key) for key in keys)
     settings = (
         RotationalSettings(*values)
         if all(value is not None for value in values)
@@ -504,21 +508,21 @@ def _read_workbook(
     :return: Workbook measurements and recorded context.
     :raises ValueError: Required workbook data is invalid.
     """
-    metadata = _fields(workbook, "Metadata")
-    schema = _metadata_number(metadata, "Export schema version")
+    metadata = workbook_fields(workbook, "Metadata")
+    schema = metadata_number(metadata, "Export schema version")
     if schema is None or schema not in SUPPORTED_EXPORT_SCHEMAS:
         raise ValueError(f"unsupported or missing Export schema version: {schema!r}")
 
-    metrics_version = _metadata_number(metadata, "Metrics version", positive=True)
+    metrics_version = metadata_number(metadata, "Metrics version", positive=True)
     if metrics_version is not None and not metrics_version.is_integer():
         raise ValueError("Metrics version must be an integer")
 
     for key in ("Population (fish)", "Sample interval (steps)"):
-        count = _metadata_number(metadata, key, positive=True)
+        count = metadata_number(metadata, key, positive=True)
         if count is not None and not count.is_integer():
             raise ValueError(f"Metadata {key} must be an integer")
 
-    recorded_interval = _metadata_number(metadata, "Sample interval (s)", positive=True)
+    recorded_interval = metadata_number(metadata, "Sample interval (s)", positive=True)
     interval = recorded_interval
     population = _series(
         workbook,
@@ -563,7 +567,7 @@ def _read_workbook(
 
         series += whole
 
-    settings = _fields(workbook, "Settings")
+    settings = workbook_fields(workbook, "Settings")
     warnings = _preset_warnings(settings, metadata, simulation, analysis)
     expected_interval = simulation.config.time_step * simulation.recording.interval
     if (
@@ -596,7 +600,7 @@ def _read_workbook(
         metadata,
         settings,
         warnings,
-        _structure_samples(workbook, times) if comparative else (),
+        read_structure_samples(workbook, times) if comparative else (),
         rotation,
         structural,
         read_group_samples(workbook, times) if comparative else (),

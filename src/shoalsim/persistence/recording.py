@@ -136,25 +136,25 @@ def _decode_snapshot(sample: object, step: int, config: Configuration) -> Snapsh
         raise ValueError(f"Expected a snapshot at step {step}.")
 
     fish = sample.get("fish")
-    if (
-        not isinstance(fish, list)
-        or len(fish) != config.population
+    if not isinstance(fish, list) or len(fish) > config.population:
+        raise ValueError(f"Invalid fish states at step {step}: invalid fish array.")
+
+    maximum = np.finfo(float).max.item()
+    invalid = [
+        index
+        for index, state in enumerate(fish)
+        if not isinstance(state, list)
+        or len(state) != 3
         or any(
-            not isinstance(state, list)
-            or len(state) != 3
-            or any(type(value) not in (int, float) for value in state)
-            for state in fish
+            type(value) not in (int, float) or not -maximum <= value <= maximum
+            for value in state
         )
-    ):
-        raise ValueError(f"Invalid fish states at step {step}.")
+    ]
+    invalid.extend(range(len(fish), config.population))
+    if invalid:
+        raise ValueError(f"Invalid fish states at step {step} for fish IDs {invalid}.")
 
-    try:
-        states = np.asarray(fish, dtype=np.float64)
-    except OverflowError as error:
-        raise ValueError(f"Invalid fish states at step {step}.") from error
-
-    if not np.all(np.isfinite(states)):
-        raise ValueError(f"Invalid fish states at step {step}.")
+    states = np.asarray(fish, dtype=np.float64)
 
     predator = None
     if config.predator_enabled:
@@ -174,16 +174,22 @@ def _decode_snapshot(sample: object, step: int, config: Configuration) -> Snapsh
     speeds = None
     if config.escape_speed_enabled:
         values = sample.get("speeds")
-        if (
-            not isinstance(values, list)
-            or len(values) != config.population
-            or any(
-                type(value) not in (int, float)
-                or not config.speed <= value <= config.escape_speed
-                for value in values
+        if not isinstance(values, list) or len(values) > config.population:
+            raise ValueError(
+                f"Invalid fish speeds at step {step}: invalid speed array."
             )
-        ):
-            raise ValueError(f"Invalid fish speeds at step {step}.")
+
+        invalid = [
+            index
+            for index, value in enumerate(values)
+            if type(value) not in (int, float)
+            or not config.speed <= value <= config.escape_speed
+        ]
+        invalid.extend(range(len(values), config.population))
+        if invalid:
+            raise ValueError(
+                f"Invalid fish speeds at step {step} for fish IDs {invalid}."
+            )
 
         speeds = np.array(values, dtype=float)
         speeds.setflags(write=False)
