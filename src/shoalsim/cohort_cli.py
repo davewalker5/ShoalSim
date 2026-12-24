@@ -43,7 +43,7 @@ def validate_cohort_arguments(
             value is not None
             for value in (
                 *selections,
-                options.at,
+                options.snapshot,
                 options.start,
                 options.end,
                 options.output,
@@ -79,12 +79,12 @@ def validate_cohort_arguments(
         )
 
     if options.group is not None and (
-        options.at is None or options.analysis_spreadsheet is None
+        options.snapshot is None or options.analysis_spreadsheet is None
     ):
-        parser.error("--group requires --at and an input --analysis-spreadsheet")
+        parser.error("--group requires --snapshot and an input --analysis-spreadsheet")
 
-    if options.group is None and options.at is not None:
-        parser.error("--at requires --group")
+    if options.group is None and options.snapshot is not None:
+        parser.error("--snapshot requires --group")
 
     if options.start is None or options.end is None or options.output is None:
         parser.error("--cohort requires --start, --end and --output")
@@ -222,9 +222,14 @@ def analyse_cohort(options: argparse.Namespace) -> None:
     selection: dict[str, str | float] = {}
     if options.group is not None:
         assert context is not None
-        members, actual = group_members(recording, context, options.group, options.at)
+        members, actual = group_members(
+            recording, context, options.group, options.snapshot
+        )
         selection.update(
-            method="group", group=options.group, at_s=options.at, recorded_at_s=actual
+            method="group",
+            group=options.group,
+            at_s=options.snapshot,
+            recorded_at_s=actual,
         )
     elif options.fish_file is not None:
         lines = options.fish_file.read_text(encoding="utf-8").splitlines()

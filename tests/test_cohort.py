@@ -32,7 +32,7 @@ def test_baseline_group_cohort(tmp_path: Path) -> None:
         "111.5",
     ]
     group = tmp_path / "group.csv"
-    assert main([*common, "-gr", "G56", "--at", "111.5", "-op", str(group)]) == 0
+    assert main([*common, "-gr", "G56", "--snapshot", "111.5", "-op", str(group)]) == 0
     with group.open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
 
@@ -60,7 +60,7 @@ def test_baseline_group_cohort(tmp_path: Path) -> None:
         assert output.read_bytes() == group.read_bytes()
 
     earlier = [*common[:-2], "-en", "111.0"]
-    assert main([*earlier, "-gr", "G56", "--at", "111.5", "-op", str(group)]) == 0
+    assert main([*earlier, "-gr", "G56", "--snapshot", "111.5", "-op", str(group)]) == 0
 
 
 def test_population_cohort_matches_standard_measurement() -> None:

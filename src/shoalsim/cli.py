@@ -183,7 +183,7 @@ def _parser() -> argparse.ArgumentParser:
         "-gr", "--group", help="Persistent group ID from the input workbook"
     )
     parser.add_argument(
-        "--at", type=float, help="Recorded group snapshot time in seconds"
+        "-sn", "--snapshot", type=float, help="Recorded group snapshot time in seconds"
     )
     parser.add_argument("-op", "--output", type=Path, help="Cohort CSV destination")
     return parser
