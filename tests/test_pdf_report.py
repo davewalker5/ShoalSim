@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from shoalsim import cli
+from shoalsim import cli, experiment_cli
 from shoalsim.pdf_report import _prepare_markup, export_pdf
 
 
@@ -117,8 +117,8 @@ def test_pdf_failure_preserves_html(
         assert report.is_file()
         raise OSError("PDF destination is unavailable")
 
-    monkeypatch.setattr(cli, "export_interpretation", interpret)
-    monkeypatch.setattr(cli, "export_pdf", fail_pdf)
+    monkeypatch.setattr(experiment_cli, "export_interpretation", interpret)
+    monkeypatch.setattr(experiment_cli, "export_pdf", fail_pdf)
     assert cli.main(["-e", "-ef", ".", "-i", "-rf", str(tmp_path), "--pdf"]) == 1
     assert (tmp_path / "interpretation.html").is_file()
     assert not (tmp_path / "interpretation.pdf").exists()

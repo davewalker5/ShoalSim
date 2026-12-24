@@ -5,53 +5,18 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
-from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 from itertools import combinations
 from pathlib import Path
-from threading import Event
-from typing import TYPE_CHECKING
 
-from shoalsim.analysis.chart_options import CHART_GROUPS, CHART_OPTIONS
-from shoalsim.analysis.run_analysis import analyse
-from shoalsim.experiment.comparison import compare_runs
-from shoalsim.experiment.milestones import MilestoneSettings
-from shoalsim.experiment.models import DEFAULT_THRESHOLD, DEFAULT_WORKBOOK
-from shoalsim.experiment.output_paths import output_path
-from shoalsim.experiment.report import export_report
-from shoalsim.experiment.summary import load_experiment
-from shoalsim.interpretation import export_interpretation
-from shoalsim.model.simulation import Simulation
-from shoalsim.model.spatial import SpatialGroupSettings
-from shoalsim.pdf_report import export_pdf
-from shoalsim.persistence.analysis_export import ExportDataset, export_analysis
-from shoalsim.persistence.analysis_preset import AnalysisPreset
-from shoalsim.persistence.preset import Preset
-from shoalsim.persistence.recording import Recorder, RunRecording
-
-if TYPE_CHECKING:
-    from PySide6.QtGui import QImage, QPixmap
-
-
-def _duration(value: str) -> Decimal:
-    """
-    Parse a positive simulation duration in seconds.
-
-    :param value: Command-line argument.
-    :return: Exact decimal duration.
-    :raises argparse.ArgumentTypeError: The duration is invalid.
-    """
-    try:
-        duration = Decimal(value)
-    except InvalidOperation as error:
-        raise argparse.ArgumentTypeError(
-            "duration must be a positive number"
-        ) from error
-
-    if not duration.is_finite() or duration <= 0:
-        raise argparse.ArgumentTypeError("duration must be finite and positive")
-
-    return duration
+from shoalsim.analyse_cli import analyse_recording, list_charts
+from shoalsim.analysis.chart_options import CHART_OPTIONS
+from shoalsim.cohort_cli import (
+    analyse_cohort,
+    cohort_outputs,
+    validate_cohort_arguments,
+)
+from shoalsim.experiment_cli import analyse_experiment, validate_experiment_arguments
+from shoalsim.simulate_cli import parse_duration, simulate
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -160,7 +125,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-du",
         "--duration",
-        type=_duration,
+        type=parse_duration,
         help="Simulation duration in seconds",
     )
     parser.add_argument(
@@ -179,7 +144,7 @@ def _parser() -> argparse.ArgumentParser:
         "-as",
         "--analysis-spreadsheet",
         "--spreadsheet",
-        help="Analysis workbook output path or common experiment workbook filename",
+        help="Run workbook output, cohort workbook input or experiment workbook name",
     )
     parser.add_argument(
         "-dc",
@@ -202,6 +167,25 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="List the chart groups and names for --chart-png",
     )
+    parser.add_argument(
+        "-co",
+        "--cohort",
+        action="store_true",
+        help="Measure a fixed set of fish with --analyse",
+    )
+    parser.add_argument("-st", "--start", type=float, help="Start time in seconds")
+    parser.add_argument("-en", "--end", type=float, help="End time in seconds")
+    parser.add_argument(
+        "-fi", "--fish-ids", help="Comma-separated recording-order fish IDs"
+    )
+    parser.add_argument("-ff", "--fish-file", type=Path, help="One fish ID per line")
+    parser.add_argument(
+        "-gr", "--group", help="Persistent group ID from the input workbook"
+    )
+    parser.add_argument(
+        "-sn", "--snapshot", type=float, help="Recorded group snapshot time in seconds"
+    )
+    parser.add_argument("-op", "--output", type=Path, help="Cohort CSV destination")
     return parser
 
 
@@ -214,81 +198,10 @@ def _validate_arguments(
     :param parser: Parser used to report usage errors.
     :param options: Parsed stage and path arguments.
     """
-    if options.pdf and not (
-        options.experiment and (options.an or options.analyse or options.interpretation)
-    ):
-        parser.error(
-            "--pdf requires experiment analysis (-e -an) or interpretation (-e -i)"
-        )
-
-    analysis_values = (
-        options.aggregation_threshold,
-        options.dominant_group_threshold,
-        options.order_threshold,
-        options.order_loss_threshold,
-        options.milestone_persistence,
-    )
-    report_options = options.report_folder is not None or any(
-        value is not None for value in analysis_values
-    )
+    validate_cohort_arguments(parser, options)
+    validate_experiment_arguments(parser, options)
     if options.experiment:
-        if (
-            options.simulate
-            or options.list_charts
-            or options.chart_png
-            or any(
-                getattr(options, name) is not None
-                for name in (
-                    "simulation_preset",
-                    "duration",
-                    "run_recording",
-                    "analysis_preset",
-                    "density_chart",
-                )
-            )
-        ):
-            parser.error("--experiment cannot be combined with recording operations")
-
-        options.analyse = options.analyse or options.an
-        if options.experiment_folder is None or not (
-            options.validate or options.analyse or options.interpretation
-        ):
-            parser.error("--experiment requires --experiment-folder and -va, -an or -i")
-
-        if options.interpretation:
-            if options.validate or options.analyse:
-                parser.error(
-                    "--interpretation cannot be combined with validation or analysis"
-                )
-
-            if any(
-                value is not None
-                for value in (
-                    *analysis_values,
-                    options.threshold,
-                    options.analysis_spreadsheet,
-                )
-            ):
-                parser.error(
-                    "--interpretation uses source settings. Omit analysis options."
-                )
-
-            return
-
-        if not options.analyse and report_options:
-            parser.error("Report options require experiment analysis (-E -an).")
-
         return
-
-    if (
-        options.validate
-        or options.an
-        or options.interpretation
-        or options.experiment_folder is not None
-        or options.threshold is not None
-        or report_options
-    ):
-        parser.error("experiment options require --experiment")
 
     if options.analysis_spreadsheet is not None:
         options.analysis_spreadsheet = Path(options.analysis_spreadsheet)
@@ -298,6 +211,20 @@ def _validate_arguments(
 
     if options.run_recording is None:
         parser.error("--run-recording is required")
+
+    if options.cohort:
+        inputs = tuple(
+            path
+            for path in (
+                options.run_recording,
+                options.analysis_preset,
+                options.analysis_spreadsheet,
+                options.fish_file,
+            )
+            if path is not None
+        )
+        _validate_paths(parser, inputs, cohort_outputs(options.output))
+        return
 
     if options.simulate and (
         options.simulation_preset is None or options.duration is None
@@ -346,6 +273,18 @@ def _validate_arguments(
 
         outputs.append(destination)
 
+    _validate_paths(parser, inputs, outputs)
+
+
+def _validate_paths(
+    parser: argparse.ArgumentParser, inputs: Sequence[Path], outputs: Sequence[Path]
+) -> None:
+    """Prevent an output from replacing a source or another output.
+
+    :param parser: Parser used to report conflicting paths.
+    :param inputs: Source paths to protect.
+    :param outputs: Destination paths that must be distinct.
+    """
     pairs = list(combinations(outputs, 2))
     pairs.extend((output, source) for output in outputs for source in inputs)
     for first, second in pairs:
@@ -353,216 +292,6 @@ def _validate_arguments(
             first.exists() and second.exists() and first.samefile(second)
         ):
             parser.error(f"output paths must be distinct from other paths ({first})")
-
-
-def _simulate(preset: Preset, duration: Decimal, destination: Path) -> None:
-    """
-    Advance the fixed-step simulation and publish its standard JSON recording.
-
-    :param preset: Model settings and recording interval.
-    :param duration: Requested simulated seconds.
-    :param destination: Run recording to write.
-    :raises ValueError: The duration is too short or recording capacity is exceeded.
-    :raises OSError: The recording could not be written.
-    """
-    time_step = Fraction(str(preset.config.time_step))
-    steps = Fraction(duration) // time_step
-    if steps < 1:
-        raise ValueError("Duration must cover at least one simulation step.")
-
-    simulation = Simulation(preset.config)
-    recorder = Recorder(preset.config, preset.recording.interval, simulation.snapshot)
-    for _ in range(steps):
-        recorder.capture(simulation.advance())
-        if recorder.interrupted:
-            raise ValueError(
-                "Recording capacity exceeded. Use a larger recording interval."
-            )
-
-    recorder.save(destination)
-
-    print(f"Saved {recorder.sample_count:,} samples to {destination}.")
-
-
-def _export_density(
-    recording: RunRecording, preset: AnalysisPreset, destination: Path
-) -> None:
-    """
-    Render both density charts using the desktop renderer on an offscreen surface.
-
-    :param recording: Recording supplying the fish positions.
-    :param preset: Grid dimensions and validated sample interval.
-    :param destination: PNG image to write.
-    :raises OSError: The PNG could not be written.
-    """
-    from PySide6.QtCore import Qt
-
-    from shoalsim.ui.analysis.density_tab import DensityTab
-
-    tab = DensityTab()
-    tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    tab.resize(1200, 600)
-    tab.set_recording(recording)
-    tab.set_settings(
-        preset.grid_columns, preset.grid_rows, preset.start_sample, preset.end_sample
-    )
-    # Showing the tab lays out the two child charts before capture.
-    tab.show()
-    _save_png(tab.capture_charts(), destination)
-    print(f"Saved density charts to {destination}.")
-
-
-def _save_png(image: QImage | QPixmap, destination: Path) -> None:
-    """
-    Save a rendered chart as an atomic PNG output.
-
-    :param image: Rendered chart.
-    :param destination: PNG image to write.
-    :raises OSError: The PNG could not be written.
-    """
-    from PySide6.QtCore import QIODevice, QSaveFile
-
-    output = QSaveFile(str(destination))
-    if not (
-        output.open(QIODevice.OpenModeFlag.WriteOnly)
-        and image.save(output, "PNG")
-        and output.commit()
-    ):
-        raise OSError(f"Could not save {destination}: {output.errorString()}")
-
-
-def _analyse(options: argparse.Namespace) -> None:
-    """
-    Analyse a standard recording and export all workbook datasets.
-
-    :param options: Input preset and recording paths and export destinations.
-    :raises ValueError: An analysis input or sample interval is invalid.
-    :raises OSError: An input could not be read or an output could not be written.
-    """
-    recording = RunRecording.load(options.run_recording)
-    count = len(recording.samples)
-    preset = AnalysisPreset.load(options.analysis_preset, last_sample=count)
-    if preset.end_sample > count:
-        raise ValueError(f"Density sample endpoints must be within 1–{count}.")
-
-    group_settings = SpatialGroupSettings(preset.group_distance)
-    result = analyse(
-        options.run_recording,
-        recording,
-        preset.encounter_distance,
-        Event(),
-        lambda _: None,
-        group_settings=group_settings,
-        rotation_settings=preset.rotational_order,
-    )
-    datasets = (
-        ExportDataset.WHOLE_POPULATION
-        | ExportDataset.GROUPS
-        | ExportDataset.GROUP_AGGREGATES
-        | ExportDataset.EVENT_TIMELINE
-    )
-    export_analysis(result, options.analysis_spreadsheet, datasets, group_settings)
-    print(f"Saved analysis workbook to {options.analysis_spreadsheet}.")
-
-    if options.density_chart is not None or options.chart_png:
-        from PySide6.QtWidgets import QApplication
-
-        from shoalsim.ui.analysis.analysis_chart import AnalysisChart
-
-        application = QApplication.instance() or QApplication(
-            ["shoalsim-cli", "-platform", "offscreen"]
-        )
-        application.processEvents()
-        if options.density_chart is not None:
-            _export_density(recording, preset, options.density_chart)
-
-        if options.chart_png:
-            chart = AnalysisChart()
-            for name, filename in options.chart_png:
-                chart.display(result, CHART_OPTIONS[name])
-                _save_png(chart.capture_chart(), Path(filename))
-                print(f"Saved {name} to {filename}.")
-
-
-def _experiment(options: argparse.Namespace) -> None:
-    """Dispatch interpretation or validate runs and export analysis.
-
-    :param options: Validated experiment mode arguments.
-    :raises ValueError: An input or report destination is invalid.
-    :raises OSError: A directory or output file cannot be accessed.
-    """
-    report_folder = (
-        options.report_folder or options.experiment_folder / "experiment-analysis"
-    )
-    if options.interpretation:
-        output = export_interpretation(report_folder)
-        print(f"Saved experiment interpretation to {output}.")
-        if options.pdf:
-            print(f"Saved experiment PDF to {export_pdf(output)}.")
-
-        return
-
-    threshold = DEFAULT_THRESHOLD if options.threshold is None else options.threshold
-    workbook_name = (
-        DEFAULT_WORKBOOK
-        if options.analysis_spreadsheet is None
-        else options.analysis_spreadsheet
-    )
-    experiment = load_experiment(
-        options.experiment_folder,
-        workbook_name=workbook_name,
-        threshold=threshold,
-        comparative=options.analyse,
-    )
-    print(f"Validated {len(experiment.runs)} run(s) in {options.experiment_folder}.")
-    if len(experiment.runs) == 1:
-        print("Cross-run comparison requires more than one run.")
-    elif options.validate:
-        print("Common settings:")
-        for name, value in experiment.common_settings.items():
-            print(f"  {name} = {value}")
-
-    for name, values in experiment.differing_settings.items():
-        details = ", ".join(
-            f"{run.folder.name}={value}"
-            for run, value in zip(experiment.runs, values, strict=True)
-        )
-        message = f"{name} differs across runs ({details})"
-        if name == "simulation.seed":
-            print(message)
-        else:
-            print(f"Warning: {message}", file=sys.stderr)
-
-    for run in experiment.runs:
-        for warning in run.warnings:
-            print(f"Warning: {run.workbook}: {warning}", file=sys.stderr)
-
-    if options.analyse:
-        requested = {
-            "aggregation": options.aggregation_threshold,
-            "dominant_group": options.dominant_group_threshold,
-            "establishment": options.order_threshold,
-            "loss": options.order_loss_threshold,
-            "persistence_s": options.milestone_persistence,
-        }
-        comparison = compare_runs(
-            experiment,
-            milestone_settings=MilestoneSettings(
-                **{
-                    name: value
-                    for name, value in requested.items()
-                    if value is not None
-                }
-            ),
-        )
-        report, results = export_report(
-            comparison, options.experiment_folder, report_folder
-        )
-        print(f"Saved experiment report to {report}.")
-        print(f"Saved structured results to {results}.")
-        if options.pdf:
-            output_path(report.with_suffix(".pdf"), experiment.runs)
-            print(f"Saved experiment PDF to {export_pdf(report)}.")
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
@@ -575,32 +304,30 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser = _parser()
     options = parser.parse_args(arguments)
     if options.list_charts and not (
-        options.experiment or options.interpretation or options.pdf
+        options.experiment or options.interpretation or options.pdf or options.cohort
     ):
-        group_header = "Chart group"
-        group_width = max(map(len, (group_header, *CHART_GROUPS)))
-        print(f"{group_header:<{group_width}}  Chart name")
-        for group in sorted(CHART_GROUPS, key=str.casefold):
-            for name in sorted(CHART_GROUPS[group], key=str.casefold):
-                print(f"{group:<{group_width}}  {name}")
-
+        list_charts()
         return 0
 
     try:
         _validate_arguments(parser, options)
+        if options.cohort:
+            analyse_cohort(options)
+            return 0
+
         if options.experiment:
-            _experiment(options)
+            analyse_experiment(options)
             return 0
 
         if options.simulate:
-            _simulate(
-                Preset.load(options.simulation_preset),
+            simulate(
+                options.simulation_preset,
                 options.duration,
                 options.run_recording,
             )
 
         if options.analyse:
-            _analyse(options)
+            analyse_recording(options)
 
     except (OSError, ValueError, OverflowError) as error:
         print(f"shoalsim-cli: {error}", file=sys.stderr)
