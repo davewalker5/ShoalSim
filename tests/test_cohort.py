@@ -2,6 +2,7 @@
 
 import csv
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from shoalsim.analysis.cohort import interval_samples, measure_cohort
 from shoalsim.analysis.measurement import measure
 from shoalsim.cli import main
+from shoalsim.model.configuration import Boundary
 from shoalsim.persistence.recording import RunRecording
 
 BASELINE = Path(__file__).resolve().parents[1] / "data/experiments/001-baseline/03"
@@ -66,6 +68,9 @@ def test_baseline_group_cohort(tmp_path: Path) -> None:
 def test_population_cohort_matches_standard_measurement() -> None:
     """Match the whole-population metrics and preserve undefined context."""
     recording = RunRecording.load(BASELINE / "recording.json")
+    recording = replace(
+        recording, config=replace(recording.config, boundary=Boundary.ENCLOSED)
+    )
     samples = interval_samples(recording, 0, 0)
     members = tuple(range(recording.config.population))
     result = measure_cohort(recording, samples, members, 1)

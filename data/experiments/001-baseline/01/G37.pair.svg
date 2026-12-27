@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 500" role="img" aria-label="Two-fish cohesion">
+<title>Two-fish cohesion</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Two-fish cohesion</text>
+<text class="label" x="75" y="60">Separation (BL)</text>
+<text x="755" y="255" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 70 V216 H755"/>
+<path class="grid" d="M75 216.000 H755"/>
+<text x="68" y="220.000" text-anchor="end">0.999534</text>
+<text x="75.000" y="234" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 186.800 H755"/>
+<text x="68" y="190.800" text-anchor="end">1.03983</text>
+<text x="211.000" y="234" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 157.600 H755"/>
+<text x="68" y="161.600" text-anchor="end">1.08013</text>
+<text x="347.000" y="234" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 128.400 H755"/>
+<text x="68" y="132.400" text-anchor="end">1.12043</text>
+<text x="483.000" y="234" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 99.200 H755"/>
+<text x="68" y="103.200" text-anchor="end">1.16073</text>
+<text x="619.000" y="234" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 70.000 H755"/>
+<text x="68" y="74.000" text-anchor="end">1.20103</text>
+<text x="755.000" y="234" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,78.965 191.316,111.940 265.877,132.025 340.439,130.873 415.000,108.978 489.561,79.941 564.123,118.525 638.684,165.601 713.246,207.035"/>
+<circle cx="116.754" cy="78.965" r="2.5"></circle>
+<circle cx="191.316" cy="111.940" r="2.5"></circle>
+<circle cx="265.877" cy="132.025" r="2.5"></circle>
+<circle cx="340.439" cy="130.873" r="2.5"></circle>
+<circle cx="415.000" cy="108.978" r="2.5"></circle>
+<circle cx="489.561" cy="79.941" r="2.5"></circle>
+<circle cx="564.123" cy="118.525" r="2.5"></circle>
+<circle cx="638.684" cy="165.601" r="2.5"></circle>
+<circle cx="713.246" cy="207.035" r="2.5"></circle>
+<text class="label" x="75" y="282">Heading difference (°)</text>
+<text x="755" y="477" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 292 V438 H755"/>
+<path class="grid" d="M75 438.000 H755"/>
+<text x="68" y="442.000" text-anchor="end">0.00708988</text>
+<text x="75.000" y="456" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 408.800 H755"/>
+<text x="68" y="412.800" text-anchor="end">0.529101</text>
+<text x="211.000" y="456" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 379.600 H755"/>
+<text x="68" y="383.600" text-anchor="end">1.05111</text>
+<text x="347.000" y="456" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 350.400 H755"/>
+<text x="68" y="354.400" text-anchor="end">1.57312</text>
+<text x="483.000" y="456" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 321.200 H755"/>
+<text x="68" y="325.200" text-anchor="end">2.09513</text>
+<text x="619.000" y="456" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 292.000 H755"/>
+<text x="68" y="296.000" text-anchor="end">2.61714</text>
+<text x="755.000" y="456" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,334.373 191.316,334.373 265.877,334.373 340.439,334.373 415.000,334.373 489.561,429.035 564.123,327.736 638.684,300.965 713.246,427.340"/>
+<circle cx="116.754" cy="334.373" r="2.5"></circle>
+<circle cx="191.316" cy="334.373" r="2.5"></circle>
+<circle cx="265.877" cy="334.373" r="2.5"></circle>
+<circle cx="340.439" cy="334.373" r="2.5"></circle>
+<circle cx="415.000" cy="334.373" r="2.5"></circle>
+<circle cx="489.561" cy="429.035" r="2.5"></circle>
+<circle cx="564.123" cy="327.736" r="2.5"></circle>
+<circle cx="638.684" cy="300.965" r="2.5"></circle>
+<circle cx="713.246" cy="427.340" r="2.5"></circle>
+</svg>

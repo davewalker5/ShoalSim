@@ -186,6 +186,12 @@ def _parser() -> argparse.ArgumentParser:
         "-sn", "--snapshot", type=float, help="Recorded group snapshot time in seconds"
     )
     parser.add_argument("-op", "--output", type=Path, help="Cohort CSV destination")
+    parser.add_argument(
+        "-cf",
+        "--cohort-chart-format",
+        choices=("svg", "none"),
+        help="File format for exported cohort analysis charts",
+    )
     return parser
 
 
@@ -223,7 +229,9 @@ def _validate_arguments(
             )
             if path is not None
         )
-        _validate_paths(parser, inputs, cohort_outputs(options.output))
+        _validate_paths(
+            parser, inputs, cohort_outputs(options.output, options.cohort_chart_format)
+        )
         return
 
     if options.simulate and (
@@ -304,7 +312,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser = _parser()
     options = parser.parse_args(arguments)
     if options.list_charts and not (
-        options.experiment or options.interpretation or options.pdf or options.cohort
+        options.experiment
+        or options.interpretation
+        or options.pdf
+        or options.cohort
+        or options.cohort_chart_format is not None
     ):
         list_charts()
         return 0
