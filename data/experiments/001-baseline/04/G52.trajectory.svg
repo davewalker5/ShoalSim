@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 555 278" role="img" aria-label="Centroid trajectory">
+<title>Centroid trajectory</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Centroid trajectory</text>
+<text class="label" x="75" y="60">Centroid y (BL)</text>
+<text x="515" y="255" text-anchor="end">Centroid x (BL)</text>
+<path class="axes" d="M75 70 V216 H515"/>
+<path class="grid" d="M75 216.000 H515"/>
+<text x="68" y="220.000" text-anchor="end">24.9536</text>
+<text x="75.000" y="234" text-anchor="middle">41.4583</text>
+<path class="grid" d="M75 186.800 H515"/>
+<text x="68" y="190.800" text-anchor="end">28.4875</text>
+<text x="163.000" y="234" text-anchor="middle">52.1085</text>
+<path class="grid" d="M75 157.600 H515"/>
+<text x="68" y="161.600" text-anchor="end">32.0215</text>
+<text x="251.000" y="234" text-anchor="middle">62.7587</text>
+<path class="grid" d="M75 128.400 H515"/>
+<text x="68" y="132.400" text-anchor="end">35.5554</text>
+<text x="339.000" y="234" text-anchor="middle">73.4089</text>
+<path class="grid" d="M75 99.200 H515"/>
+<text x="68" y="103.200" text-anchor="end">39.0893</text>
+<text x="427.000" y="234" text-anchor="middle">84.0591</text>
+<path class="grid" d="M75 70.000 H515"/>
+<text x="68" y="74.000" text-anchor="end">42.6232</text>
+<text x="515.000" y="234" text-anchor="middle">94.7093</text>
+<text x="75" y="255">Ring: first sample with a changed group assignment</text>
+<polyline class="trace" points="391.051,78.965 396.492,86.801 402.043,94.656 407.837,102.436 413.581,110.088 418.576,117.075 422.611,123.238 425.248,128.091 427.944,131.433 430.573,133.807 433.316,135.776 435.568,138.286 437.538,141.413 438.859,144.758 439.352,148.590 440.006,152.902 440.464,157.547 440.601,162.361 439.942,167.084 437.788,171.916 434.933,175.969 431.674,178.868 428.602,180.659 426.528,182.002 425.234,183.866 423.568,186.420 420.298,189.392 414.903,192.746 407.846,195.024 399.763,195.664 391.711,194.233 384.271,191.865 377.173,189.271 369.613,186.539 361.932,183.529 354.583,179.927 347.428,175.895 340.154,172.443 332.658,169.646 325.019,167.046 317.184,164.971 308.775,163.234 300.015,161.728 291.205,161.287 281.651,161.720 271.217,162.069 260.375,162.593 249.423,163.329 238.163,164.152 226.812,164.119 215.886,163.102 205.304,162.320 195.008,161.926 185.693,161.649 177.903,161.511 171.217,162.462 165.099,164.771 159.495,167.850 155.252,171.109 151.808,174.640 149.804,178.549 149.399,181.844 150.774,185.170 154.296,187.935 158.495,190.796 163.971,192.597 170.550,193.035 176.763,193.500 182.441,194.851 187.655,196.132 192.534,197.095 197.251,197.909 201.425,198.583 204.677,199.591 207.092,200.758 208.501,202.221 209.835,204.573 211.563,207.035"/>
+<circle cx="391.051" cy="78.965" r="2.5"><title>132.5 s | G52: 36</title></circle>
+<circle cx="396.492" cy="86.801" r="2.5"><title>133 s | G52: 36</title></circle>
+<circle cx="402.043" cy="94.656" r="2.5"><title>133.5 s | G52: 36</title></circle>
+<circle cx="407.837" cy="102.436" r="2.5"><title>134 s | G52: 36</title></circle>
+<circle cx="413.581" cy="110.088" r="2.5"><title>134.5 s | G52: 36</title></circle>
+<circle cx="418.576" cy="117.075" r="2.5"><title>135 s | G52: 36</title></circle>
+<circle cx="422.611" cy="123.238" r="2.5"><title>135.5 s | G52: 36</title></circle>
+<circle cx="425.248" cy="128.091" r="2.5"><title>136 s | G52: 36</title></circle>
+<circle cx="427.944" cy="131.433" r="2.5"><title>136.5 s | G52: 36</title></circle>
+<circle cx="430.573" cy="133.807" r="2.5"><title>137 s | G52: 36</title></circle>
+<circle cx="433.316" cy="135.776" r="2.5"><title>137.5 s | G52: 36</title></circle>
+<circle cx="435.568" cy="138.286" r="2.5"><title>138 s | G52: 36</title></circle>
+<circle cx="437.538" cy="141.413" r="2.5"><title>138.5 s | G52: 36</title></circle>
+<circle cx="438.859" cy="144.758" r="2.5"><title>139 s | G52: 36</title></circle>
+<circle cx="439.352" cy="148.590" r="2.5"><title>139.5 s | G52: 36</title></circle>
+<circle class="change" cx="440.006" cy="152.902" r="5"/>
+<circle cx="440.006" cy="152.902" r="2.5"><title>140 s | G52: 35, ungrouped: 1</title></circle>
+<circle class="change" cx="440.464" cy="157.547" r="5"/>
+<circle cx="440.464" cy="157.547" r="2.5"><title>140.5 s | G52: 36</title></circle>
+<circle cx="440.601" cy="162.361" r="2.5"><title>141 s | G52: 36</title></circle>
+<circle cx="439.942" cy="167.084" r="2.5"><title>141.5 s | G52: 36</title></circle>
+<circle cx="437.788" cy="171.916" r="2.5"><title>142 s | G52: 36</title></circle>
+<circle cx="434.933" cy="175.969" r="2.5"><title>142.5 s | G52: 36</title></circle>
+<circle cx="431.674" cy="178.868" r="2.5"><title>143 s | G52: 36</title></circle>
+<circle cx="428.602" cy="180.659" r="2.5"><title>143.5 s | G52: 36</title></circle>
+<circle cx="426.528" cy="182.002" r="2.5"><title>144 s | G52: 36</title></circle>
+<circle cx="425.234" cy="183.866" r="2.5"><title>144.5 s | G52: 36</title></circle>
+<circle cx="423.568" cy="186.420" r="2.5"><title>145 s | G52: 36</title></circle>
+<circle cx="420.298" cy="189.392" r="2.5"><title>145.5 s | G52: 36</title></circle>
+<circle cx="414.903" cy="192.746" r="2.5"><title>146 s | G52: 36</title></circle>
+<circle cx="407.846" cy="195.024" r="2.5"><title>146.5 s | G52: 36</title></circle>
+<circle cx="399.763" cy="195.664" r="2.5"><title>147 s | G52: 36</title></circle>
+<circle cx="391.711" cy="194.233" r="2.5"><title>147.5 s | G52: 36</title></circle>
+<circle class="change" cx="384.271" cy="191.865" r="5"/>
+<circle cx="384.271" cy="191.865" r="2.5"><title>148 s | G52: 35, ungrouped: 1</title></circle>
+<circle cx="377.173" cy="189.271" r="2.5"><title>148.5 s | G52: 35, ungrouped: 1</title></circle>
+<circle cx="369.613" cy="186.539" r="2.5"><title>149 s | G52: 35, ungrouped: 1</title></circle>
+<circle class="change" cx="361.932" cy="183.529" r="5"/>
+<circle cx="361.932" cy="183.529" r="2.5"><title>149.5 s | G52: 32, G59: 4</title></circle>
+<circle cx="354.583" cy="179.927" r="2.5"><title>150 s | G52: 32, G59: 4</title></circle>
+<circle cx="347.428" cy="175.895" r="2.5"><title>150.5 s | G52: 32, G59: 4</title></circle>
+<circle class="change" cx="340.154" cy="172.443" r="5"/>
+<circle cx="340.154" cy="172.443" r="2.5"><title>151 s | G52: 36</title></circle>
+<circle class="change" cx="332.658" cy="169.646" r="5"/>
+<circle cx="332.658" cy="169.646" r="2.5"><title>151.5 s | G52: 34, G60: 2</title></circle>
+<circle cx="325.019" cy="167.046" r="2.5"><title>152 s | G52: 34, G60: 2</title></circle>
+<circle class="change" cx="317.184" cy="164.971" r="5"/>
+<circle cx="317.184" cy="164.971" r="2.5"><title>152.5 s | G52: 34, G9: 2</title></circle>
+<circle cx="308.775" cy="163.234" r="2.5"><title>153 s | G52: 34, G9: 2</title></circle>
+<circle cx="300.015" cy="161.728" r="2.5"><title>153.5 s | G52: 34, G9: 2</title></circle>
+<circle cx="291.205" cy="161.287" r="2.5"><title>154 s | G52: 34, G9: 2</title></circle>
+<circle class="change" cx="281.651" cy="161.720" r="5"/>
+<circle cx="281.651" cy="161.720" r="2.5"><title>154.5 s | G9: 36</title></circle>
+<circle cx="271.217" cy="162.069" r="2.5"><title>155 s | G9: 36</title></circle>
+<circle cx="260.375" cy="162.593" r="2.5"><title>155.5 s | G9: 36</title></circle>
+<circle cx="249.423" cy="163.329" r="2.5"><title>156 s | G9: 36</title></circle>
+<circle cx="238.163" cy="164.152" r="2.5"><title>156.5 s | G9: 36</title></circle>
+<circle cx="226.812" cy="164.119" r="2.5"><title>157 s | G9: 36</title></circle>
+<circle cx="215.886" cy="163.102" r="2.5"><title>157.5 s | G9: 36</title></circle>
+<circle cx="205.304" cy="162.320" r="2.5"><title>158 s | G9: 36</title></circle>
+<circle cx="195.008" cy="161.926" r="2.5"><title>158.5 s | G9: 36</title></circle>
+<circle cx="185.693" cy="161.649" r="2.5"><title>159 s | G9: 36</title></circle>
+<circle cx="177.903" cy="161.511" r="2.5"><title>159.5 s | G9: 36</title></circle>
+<circle cx="171.217" cy="162.462" r="2.5"><title>160 s | G9: 36</title></circle>
+<circle cx="165.099" cy="164.771" r="2.5"><title>160.5 s | G9: 36</title></circle>
+<circle cx="159.495" cy="167.850" r="2.5"><title>161 s | G9: 36</title></circle>
+<circle cx="155.252" cy="171.109" r="2.5"><title>161.5 s | G9: 36</title></circle>
+<circle class="change" cx="151.808" cy="174.640" r="5"/>
+<circle cx="151.808" cy="174.640" r="2.5"><title>162 s | G9: 35, ungrouped: 1</title></circle>
+<circle cx="149.804" cy="178.549" r="2.5"><title>162.5 s | G9: 35, ungrouped: 1</title></circle>
+<circle class="change" cx="149.399" cy="181.844" r="5"/>
+<circle cx="149.399" cy="181.844" r="2.5"><title>163 s | G9: 36</title></circle>
+<circle cx="150.774" cy="185.170" r="2.5"><title>163.5 s | G9: 36</title></circle>
+<circle class="change" cx="154.296" cy="187.935" r="5"/>
+<circle cx="154.296" cy="187.935" r="2.5"><title>164 s | G9: 35, ungrouped: 1</title></circle>
+<circle class="change" cx="158.495" cy="190.796" r="5"/>
+<circle cx="158.495" cy="190.796" r="2.5"><title>164.5 s | G9: 36</title></circle>
+<circle cx="163.971" cy="192.597" r="2.5"><title>165 s | G9: 36</title></circle>
+<circle class="change" cx="170.550" cy="193.035" r="5"/>
+<circle cx="170.550" cy="193.035" r="2.5"><title>165.5 s | G61: 2, G9: 34</title></circle>
+<circle class="change" cx="176.763" cy="193.500" r="5"/>
+<circle cx="176.763" cy="193.500" r="2.5"><title>166 s | G9: 36</title></circle>
+<circle cx="182.441" cy="194.851" r="2.5"><title>166.5 s | G9: 36</title></circle>
+<circle cx="187.655" cy="196.132" r="2.5"><title>167 s | G9: 36</title></circle>
+<circle cx="192.534" cy="197.095" r="2.5"><title>167.5 s | G9: 36</title></circle>
+<circle cx="197.251" cy="197.909" r="2.5"><title>168 s | G9: 36</title></circle>
+<circle cx="201.425" cy="198.583" r="2.5"><title>168.5 s | G9: 36</title></circle>
+<circle cx="204.677" cy="199.591" r="2.5"><title>169 s | G9: 36</title></circle>
+<circle cx="207.092" cy="200.758" r="2.5"><title>169.5 s | G9: 36</title></circle>
+<circle cx="208.501" cy="202.221" r="2.5"><title>170 s | G9: 36</title></circle>
+<circle cx="209.835" cy="204.573" r="2.5"><title>170.5 s | G9: 36</title></circle>
+<circle cx="211.563" cy="207.035" r="2.5"><title>171 s | G9: 36</title></circle>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 555 278" role="img" aria-label="Centroid trajectory">
+<title>Centroid trajectory</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Centroid trajectory</text>
+<text class="label" x="75" y="60">Centroid y (BL)</text>
+<text x="515" y="255" text-anchor="end">Centroid x (BL)</text>
+<path class="axes" d="M75 70 V216 H515"/>
+<path class="grid" d="M75 216.000 H515"/>
+<text x="68" y="220.000" text-anchor="end">13.4131</text>
+<text x="75.000" y="234" text-anchor="middle">58.3185</text>
+<path class="grid" d="M75 186.800 H515"/>
+<text x="68" y="190.800" text-anchor="end">13.5219</text>
+<text x="163.000" y="234" text-anchor="middle">58.6464</text>
+<path class="grid" d="M75 157.600 H515"/>
+<text x="68" y="161.600" text-anchor="end">13.6307</text>
+<text x="251.000" y="234" text-anchor="middle">58.9744</text>
+<path class="grid" d="M75 128.400 H515"/>
+<text x="68" y="132.400" text-anchor="end">13.7395</text>
+<text x="339.000" y="234" text-anchor="middle">59.3023</text>
+<path class="grid" d="M75 99.200 H515"/>
+<text x="68" y="103.200" text-anchor="end">13.8483</text>
+<text x="427.000" y="234" text-anchor="middle">59.6303</text>
+<path class="grid" d="M75 70.000 H515"/>
+<text x="68" y="74.000" text-anchor="end">13.9572</text>
+<text x="515.000" y="234" text-anchor="middle">59.9582</text>
+<text x="75" y="255">Ring: first sample with a changed group assignment</text>
+<polyline class="trace" points="409.482,207.035 310.588,151.294 180.518,78.965"/>
+<circle cx="409.482" cy="207.035" r="2.5"><title>110.5 s | G4: 44</title></circle>
+<circle cx="310.588" cy="151.294" r="2.5"><title>111 s | G4: 44</title></circle>
+<circle class="change" cx="180.518" cy="78.965" r="5"/>
+<circle cx="180.518" cy="78.965" r="2.5"><title>111.5 s | G56: 44</title></circle>
+</svg>

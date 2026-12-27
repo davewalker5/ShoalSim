@@ -506,6 +506,7 @@ def _characteristics(
                 source=" · ".join(row.source for row in items),
             )
         )
+
     results.append(
         Finding(
             "matched-order-bases/v1",

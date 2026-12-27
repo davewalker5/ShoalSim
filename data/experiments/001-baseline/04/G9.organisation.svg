@@ -1,0 +1,513 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 1166" role="img" aria-label="Cohort organisation">
+<title>Cohort organisation</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Cohort organisation</text>
+<text class="label" x="75" y="60">Polarisation (unitless)</text>
+<text x="755" y="255" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 70 V216 H755"/>
+<path class="grid" d="M75 216.000 H755"/>
+<text x="68" y="220.000" text-anchor="end">0.0497301</text>
+<text x="75.000" y="234" text-anchor="middle">129.805</text>
+<path class="grid" d="M75 186.800 H755"/>
+<text x="68" y="190.800" text-anchor="end">0.13368</text>
+<text x="211.000" y="234" text-anchor="middle">138.583</text>
+<path class="grid" d="M75 157.600 H755"/>
+<text x="68" y="161.600" text-anchor="end">0.21763</text>
+<text x="347.000" y="234" text-anchor="middle">147.361</text>
+<path class="grid" d="M75 128.400 H755"/>
+<text x="68" y="132.400" text-anchor="end">0.301581</text>
+<text x="483.000" y="234" text-anchor="middle">156.139</text>
+<path class="grid" d="M75 99.200 H755"/>
+<text x="68" y="103.200" text-anchor="end">0.385531</text>
+<text x="619.000" y="234" text-anchor="middle">164.917</text>
+<path class="grid" d="M75 70.000 H755"/>
+<text x="68" y="74.000" text-anchor="end">0.469481</text>
+<text x="755.000" y="234" text-anchor="middle">173.695</text>
+<polyline class="trace" points="116.754,165.405 124.501,152.670 132.248,153.394 139.994,171.221 147.741,175.554 155.488,175.838 163.234,174.535 170.981,186.736 178.728,175.146 186.474,159.440 194.221,141.602 201.967,153.565 209.714,156.742 217.461,157.131 225.207,156.844 232.954,146.646 240.701,138.993 248.447,133.374 256.194,146.183 263.941,159.154 271.687,170.183 279.434,182.496 287.180,176.445 294.927,174.351 302.674,181.048 310.420,174.664 318.167,153.834 325.914,150.374 333.660,163.130 341.407,172.965 349.154,187.013 356.900,195.245 364.647,187.539 372.393,176.074 380.140,167.619 387.887,162.248 395.633,172.428 403.380,161.242 411.127,168.914 418.873,150.766 426.620,146.002 434.367,140.995 442.113,141.421 449.860,130.219 457.607,143.134 465.353,128.471 473.100,108.675 480.846,98.154 488.593,89.188 496.340,90.990 504.086,82.955 511.833,81.819 519.580,89.368 527.326,78.965 535.073,84.342 542.820,98.727 550.566,119.663 558.313,129.946 566.059,146.394 573.806,156.273 581.553,178.723 589.299,207.035 597.046,204.456 604.793,187.156 612.539,174.273 620.286,148.351 628.033,133.959 635.779,128.154 643.526,132.436 651.272,152.848 659.019,184.087 666.766,177.636 674.512,183.708 682.259,186.489 690.006,172.974 697.752,179.729 705.499,203.924 713.246,207.026"/>
+<circle cx="116.754" cy="165.405" r="2.5"></circle>
+<circle cx="124.501" cy="152.670" r="2.5"></circle>
+<circle cx="132.248" cy="153.394" r="2.5"></circle>
+<circle cx="139.994" cy="171.221" r="2.5"></circle>
+<circle cx="147.741" cy="175.554" r="2.5"></circle>
+<circle cx="155.488" cy="175.838" r="2.5"></circle>
+<circle cx="163.234" cy="174.535" r="2.5"></circle>
+<circle cx="170.981" cy="186.736" r="2.5"></circle>
+<circle cx="178.728" cy="175.146" r="2.5"></circle>
+<circle cx="186.474" cy="159.440" r="2.5"></circle>
+<circle cx="194.221" cy="141.602" r="2.5"></circle>
+<circle cx="201.967" cy="153.565" r="2.5"></circle>
+<circle cx="209.714" cy="156.742" r="2.5"></circle>
+<circle cx="217.461" cy="157.131" r="2.5"></circle>
+<circle cx="225.207" cy="156.844" r="2.5"></circle>
+<circle cx="232.954" cy="146.646" r="2.5"></circle>
+<circle cx="240.701" cy="138.993" r="2.5"></circle>
+<circle cx="248.447" cy="133.374" r="2.5"></circle>
+<circle cx="256.194" cy="146.183" r="2.5"></circle>
+<circle cx="263.941" cy="159.154" r="2.5"></circle>
+<circle cx="271.687" cy="170.183" r="2.5"></circle>
+<circle cx="279.434" cy="182.496" r="2.5"></circle>
+<circle cx="287.180" cy="176.445" r="2.5"></circle>
+<circle cx="294.927" cy="174.351" r="2.5"></circle>
+<circle cx="302.674" cy="181.048" r="2.5"></circle>
+<circle cx="310.420" cy="174.664" r="2.5"></circle>
+<circle cx="318.167" cy="153.834" r="2.5"></circle>
+<circle cx="325.914" cy="150.374" r="2.5"></circle>
+<circle cx="333.660" cy="163.130" r="2.5"></circle>
+<circle cx="341.407" cy="172.965" r="2.5"></circle>
+<circle cx="349.154" cy="187.013" r="2.5"></circle>
+<circle cx="356.900" cy="195.245" r="2.5"></circle>
+<circle cx="364.647" cy="187.539" r="2.5"></circle>
+<circle cx="372.393" cy="176.074" r="2.5"></circle>
+<circle cx="380.140" cy="167.619" r="2.5"></circle>
+<circle cx="387.887" cy="162.248" r="2.5"></circle>
+<circle cx="395.633" cy="172.428" r="2.5"></circle>
+<circle cx="403.380" cy="161.242" r="2.5"></circle>
+<circle cx="411.127" cy="168.914" r="2.5"></circle>
+<circle cx="418.873" cy="150.766" r="2.5"></circle>
+<circle cx="426.620" cy="146.002" r="2.5"></circle>
+<circle cx="434.367" cy="140.995" r="2.5"></circle>
+<circle cx="442.113" cy="141.421" r="2.5"></circle>
+<circle cx="449.860" cy="130.219" r="2.5"></circle>
+<circle cx="457.607" cy="143.134" r="2.5"></circle>
+<circle cx="465.353" cy="128.471" r="2.5"></circle>
+<circle cx="473.100" cy="108.675" r="2.5"></circle>
+<circle cx="480.846" cy="98.154" r="2.5"></circle>
+<circle cx="488.593" cy="89.188" r="2.5"></circle>
+<circle cx="496.340" cy="90.990" r="2.5"></circle>
+<circle cx="504.086" cy="82.955" r="2.5"></circle>
+<circle cx="511.833" cy="81.819" r="2.5"></circle>
+<circle cx="519.580" cy="89.368" r="2.5"></circle>
+<circle cx="527.326" cy="78.965" r="2.5"></circle>
+<circle cx="535.073" cy="84.342" r="2.5"></circle>
+<circle cx="542.820" cy="98.727" r="2.5"></circle>
+<circle cx="550.566" cy="119.663" r="2.5"></circle>
+<circle cx="558.313" cy="129.946" r="2.5"></circle>
+<circle cx="566.059" cy="146.394" r="2.5"></circle>
+<circle cx="573.806" cy="156.273" r="2.5"></circle>
+<circle cx="581.553" cy="178.723" r="2.5"></circle>
+<circle cx="589.299" cy="207.035" r="2.5"></circle>
+<circle cx="597.046" cy="204.456" r="2.5"></circle>
+<circle cx="604.793" cy="187.156" r="2.5"></circle>
+<circle cx="612.539" cy="174.273" r="2.5"></circle>
+<circle cx="620.286" cy="148.351" r="2.5"></circle>
+<circle cx="628.033" cy="133.959" r="2.5"></circle>
+<circle cx="635.779" cy="128.154" r="2.5"></circle>
+<circle cx="643.526" cy="132.436" r="2.5"></circle>
+<circle cx="651.272" cy="152.848" r="2.5"></circle>
+<circle cx="659.019" cy="184.087" r="2.5"></circle>
+<circle cx="666.766" cy="177.636" r="2.5"></circle>
+<circle cx="674.512" cy="183.708" r="2.5"></circle>
+<circle cx="682.259" cy="186.489" r="2.5"></circle>
+<circle cx="690.006" cy="172.974" r="2.5"></circle>
+<circle cx="697.752" cy="179.729" r="2.5"></circle>
+<circle cx="705.499" cy="203.924" r="2.5"></circle>
+<circle cx="713.246" cy="207.026" r="2.5"></circle>
+<text class="label" x="75" y="282">Rotational order (unitless)</text>
+<text x="755" y="477" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 292 V438 H755"/>
+<path class="grid" d="M75 438.000 H755"/>
+<text x="68" y="442.000" text-anchor="end">-0.0355364</text>
+<text x="75.000" y="456" text-anchor="middle">129.805</text>
+<path class="grid" d="M75 408.800 H755"/>
+<text x="68" y="412.800" text-anchor="end">0.15365</text>
+<text x="211.000" y="456" text-anchor="middle">138.583</text>
+<path class="grid" d="M75 379.600 H755"/>
+<text x="68" y="383.600" text-anchor="end">0.342837</text>
+<text x="347.000" y="456" text-anchor="middle">147.361</text>
+<path class="grid" d="M75 350.400 H755"/>
+<text x="68" y="354.400" text-anchor="end">0.532023</text>
+<text x="483.000" y="456" text-anchor="middle">156.139</text>
+<path class="grid" d="M75 321.200 H755"/>
+<text x="68" y="325.200" text-anchor="end">0.72121</text>
+<text x="619.000" y="456" text-anchor="middle">164.917</text>
+<path class="grid" d="M75 292.000 H755"/>
+<text x="68" y="296.000" text-anchor="end">0.910397</text>
+<text x="755.000" y="456" text-anchor="middle">173.695</text>
+<polyline class="trace" points="116.754,304.307 124.501,309.378 132.248,308.320 139.994,308.580 147.741,310.955 155.488,301.493 163.234,300.965 170.981,309.920 178.728,314.587 186.474,320.039 194.221,323.217 201.967,320.434 209.714,318.058 217.461,311.242 225.207,303.964 232.954,304.670 240.701,306.394 248.447,309.799 256.194,314.138 263.941,315.203 271.687,310.620 279.434,307.056 287.180,310.283 294.927,313.538 302.674,313.488 310.420,320.088 318.167,320.670 325.914,321.155 333.660,319.618 341.407,316.370 349.154,312.005 356.900,307.752 364.647,309.996 372.393,318.391 380.140,319.335 387.887,313.163 395.633,308.798 403.380,307.864 411.127,312.939 418.873,315.378 426.620,314.431 434.367,316.211 442.113,320.551 449.860,326.434 457.607,326.732 465.353,336.149 473.100,352.851 480.846,367.118 488.593,387.381 496.340,400.741 504.086,416.719 511.833,429.035 519.580,410.522 527.326,403.015 535.073,400.609 542.820,399.978 550.566,390.537 558.313,384.210 566.059,385.850 573.806,377.512 581.553,375.425 589.299,372.939 597.046,370.425 604.793,364.898 612.539,368.177 620.286,366.757 628.033,362.470 635.779,354.773 643.526,351.363 651.272,345.930 659.019,347.286 666.766,344.114 674.512,343.048 682.259,338.380 690.006,340.891 697.752,335.002 705.499,326.385 713.246,319.871"/>
+<circle cx="116.754" cy="304.307" r="2.5"></circle>
+<circle cx="124.501" cy="309.378" r="2.5"></circle>
+<circle cx="132.248" cy="308.320" r="2.5"></circle>
+<circle cx="139.994" cy="308.580" r="2.5"></circle>
+<circle cx="147.741" cy="310.955" r="2.5"></circle>
+<circle cx="155.488" cy="301.493" r="2.5"></circle>
+<circle cx="163.234" cy="300.965" r="2.5"></circle>
+<circle cx="170.981" cy="309.920" r="2.5"></circle>
+<circle cx="178.728" cy="314.587" r="2.5"></circle>
+<circle cx="186.474" cy="320.039" r="2.5"></circle>
+<circle cx="194.221" cy="323.217" r="2.5"></circle>
+<circle cx="201.967" cy="320.434" r="2.5"></circle>
+<circle cx="209.714" cy="318.058" r="2.5"></circle>
+<circle cx="217.461" cy="311.242" r="2.5"></circle>
+<circle cx="225.207" cy="303.964" r="2.5"></circle>
+<circle cx="232.954" cy="304.670" r="2.5"></circle>
+<circle cx="240.701" cy="306.394" r="2.5"></circle>
+<circle cx="248.447" cy="309.799" r="2.5"></circle>
+<circle cx="256.194" cy="314.138" r="2.5"></circle>
+<circle cx="263.941" cy="315.203" r="2.5"></circle>
+<circle cx="271.687" cy="310.620" r="2.5"></circle>
+<circle cx="279.434" cy="307.056" r="2.5"></circle>
+<circle cx="287.180" cy="310.283" r="2.5"></circle>
+<circle cx="294.927" cy="313.538" r="2.5"></circle>
+<circle cx="302.674" cy="313.488" r="2.5"></circle>
+<circle cx="310.420" cy="320.088" r="2.5"></circle>
+<circle cx="318.167" cy="320.670" r="2.5"></circle>
+<circle cx="325.914" cy="321.155" r="2.5"></circle>
+<circle cx="333.660" cy="319.618" r="2.5"></circle>
+<circle cx="341.407" cy="316.370" r="2.5"></circle>
+<circle cx="349.154" cy="312.005" r="2.5"></circle>
+<circle cx="356.900" cy="307.752" r="2.5"></circle>
+<circle cx="364.647" cy="309.996" r="2.5"></circle>
+<circle cx="372.393" cy="318.391" r="2.5"></circle>
+<circle cx="380.140" cy="319.335" r="2.5"></circle>
+<circle cx="387.887" cy="313.163" r="2.5"></circle>
+<circle cx="395.633" cy="308.798" r="2.5"></circle>
+<circle cx="403.380" cy="307.864" r="2.5"></circle>
+<circle cx="411.127" cy="312.939" r="2.5"></circle>
+<circle cx="418.873" cy="315.378" r="2.5"></circle>
+<circle cx="426.620" cy="314.431" r="2.5"></circle>
+<circle cx="434.367" cy="316.211" r="2.5"></circle>
+<circle cx="442.113" cy="320.551" r="2.5"></circle>
+<circle cx="449.860" cy="326.434" r="2.5"></circle>
+<circle cx="457.607" cy="326.732" r="2.5"></circle>
+<circle cx="465.353" cy="336.149" r="2.5"></circle>
+<circle cx="473.100" cy="352.851" r="2.5"></circle>
+<circle cx="480.846" cy="367.118" r="2.5"></circle>
+<circle cx="488.593" cy="387.381" r="2.5"></circle>
+<circle cx="496.340" cy="400.741" r="2.5"></circle>
+<circle cx="504.086" cy="416.719" r="2.5"></circle>
+<circle cx="511.833" cy="429.035" r="2.5"></circle>
+<circle cx="519.580" cy="410.522" r="2.5"></circle>
+<circle cx="527.326" cy="403.015" r="2.5"></circle>
+<circle cx="535.073" cy="400.609" r="2.5"></circle>
+<circle cx="542.820" cy="399.978" r="2.5"></circle>
+<circle cx="550.566" cy="390.537" r="2.5"></circle>
+<circle cx="558.313" cy="384.210" r="2.5"></circle>
+<circle cx="566.059" cy="385.850" r="2.5"></circle>
+<circle cx="573.806" cy="377.512" r="2.5"></circle>
+<circle cx="581.553" cy="375.425" r="2.5"></circle>
+<circle cx="589.299" cy="372.939" r="2.5"></circle>
+<circle cx="597.046" cy="370.425" r="2.5"></circle>
+<circle cx="604.793" cy="364.898" r="2.5"></circle>
+<circle cx="612.539" cy="368.177" r="2.5"></circle>
+<circle cx="620.286" cy="366.757" r="2.5"></circle>
+<circle cx="628.033" cy="362.470" r="2.5"></circle>
+<circle cx="635.779" cy="354.773" r="2.5"></circle>
+<circle cx="643.526" cy="351.363" r="2.5"></circle>
+<circle cx="651.272" cy="345.930" r="2.5"></circle>
+<circle cx="659.019" cy="347.286" r="2.5"></circle>
+<circle cx="666.766" cy="344.114" r="2.5"></circle>
+<circle cx="674.512" cy="343.048" r="2.5"></circle>
+<circle cx="682.259" cy="338.380" r="2.5"></circle>
+<circle cx="690.006" cy="340.891" r="2.5"></circle>
+<circle cx="697.752" cy="335.002" r="2.5"></circle>
+<circle cx="705.499" cy="326.385" r="2.5"></circle>
+<circle cx="713.246" cy="319.871" r="2.5"></circle>
+<text class="label" x="75" y="504">Mean nearest-neighbour distance (BL)</text>
+<text x="755" y="699" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 514 V660 H755"/>
+<path class="grid" d="M75 660.000 H755"/>
+<text x="68" y="664.000" text-anchor="end">0.993344</text>
+<text x="75.000" y="678" text-anchor="middle">129.805</text>
+<path class="grid" d="M75 630.800 H755"/>
+<text x="68" y="634.800" text-anchor="end">1.11351</text>
+<text x="211.000" y="678" text-anchor="middle">138.583</text>
+<path class="grid" d="M75 601.600 H755"/>
+<text x="68" y="605.600" text-anchor="end">1.23368</text>
+<text x="347.000" y="678" text-anchor="middle">147.361</text>
+<path class="grid" d="M75 572.400 H755"/>
+<text x="68" y="576.400" text-anchor="end">1.35384</text>
+<text x="483.000" y="678" text-anchor="middle">156.139</text>
+<path class="grid" d="M75 543.200 H755"/>
+<text x="68" y="547.200" text-anchor="end">1.47401</text>
+<text x="619.000" y="678" text-anchor="middle">164.917</text>
+<path class="grid" d="M75 514.000 H755"/>
+<text x="68" y="518.000" text-anchor="end">1.59418</text>
+<text x="755.000" y="678" text-anchor="middle">173.695</text>
+<polyline class="trace" points="116.754,605.595 124.501,619.132 132.248,615.149 139.994,648.508 147.741,626.832 155.488,590.498 163.234,586.774 170.981,570.040 178.728,580.739 186.474,593.506 194.221,634.389 201.967,639.482 209.714,651.035 217.461,609.796 225.207,605.144 232.954,612.696 240.701,611.295 248.447,630.184 256.194,636.218 263.941,635.527 271.687,636.973 279.434,610.634 287.180,595.449 294.927,613.646 302.674,606.623 310.420,619.011 318.167,629.730 325.914,613.085 333.660,590.018 341.407,604.457 349.154,629.771 356.900,619.000 364.647,645.263 372.393,611.939 380.140,646.813 387.887,636.354 395.633,604.533 403.380,594.625 411.127,570.321 418.873,573.235 426.620,582.802 434.367,570.898 442.113,591.606 449.860,599.771 457.607,629.066 465.353,625.744 473.100,595.631 480.846,566.024 488.593,573.265 496.340,556.040 504.086,547.238 511.833,565.787 519.580,586.295 527.326,593.919 535.073,587.303 542.820,600.578 550.566,592.190 558.313,598.670 566.059,564.373 573.806,580.824 581.553,587.325 589.299,572.878 597.046,522.965 604.793,546.210 612.539,539.652 620.286,545.320 628.033,526.457 635.779,559.288 643.526,591.589 651.272,573.086 659.019,565.661 666.766,543.542 674.512,548.015 682.259,575.808 690.006,586.316 697.752,563.706 705.499,600.805 713.246,595.826"/>
+<circle cx="116.754" cy="605.595" r="2.5"></circle>
+<circle cx="124.501" cy="619.132" r="2.5"></circle>
+<circle cx="132.248" cy="615.149" r="2.5"></circle>
+<circle cx="139.994" cy="648.508" r="2.5"></circle>
+<circle cx="147.741" cy="626.832" r="2.5"></circle>
+<circle cx="155.488" cy="590.498" r="2.5"></circle>
+<circle cx="163.234" cy="586.774" r="2.5"></circle>
+<circle cx="170.981" cy="570.040" r="2.5"></circle>
+<circle cx="178.728" cy="580.739" r="2.5"></circle>
+<circle cx="186.474" cy="593.506" r="2.5"></circle>
+<circle cx="194.221" cy="634.389" r="2.5"></circle>
+<circle cx="201.967" cy="639.482" r="2.5"></circle>
+<circle cx="209.714" cy="651.035" r="2.5"></circle>
+<circle cx="217.461" cy="609.796" r="2.5"></circle>
+<circle cx="225.207" cy="605.144" r="2.5"></circle>
+<circle cx="232.954" cy="612.696" r="2.5"></circle>
+<circle cx="240.701" cy="611.295" r="2.5"></circle>
+<circle cx="248.447" cy="630.184" r="2.5"></circle>
+<circle cx="256.194" cy="636.218" r="2.5"></circle>
+<circle cx="263.941" cy="635.527" r="2.5"></circle>
+<circle cx="271.687" cy="636.973" r="2.5"></circle>
+<circle cx="279.434" cy="610.634" r="2.5"></circle>
+<circle cx="287.180" cy="595.449" r="2.5"></circle>
+<circle cx="294.927" cy="613.646" r="2.5"></circle>
+<circle cx="302.674" cy="606.623" r="2.5"></circle>
+<circle cx="310.420" cy="619.011" r="2.5"></circle>
+<circle cx="318.167" cy="629.730" r="2.5"></circle>
+<circle cx="325.914" cy="613.085" r="2.5"></circle>
+<circle cx="333.660" cy="590.018" r="2.5"></circle>
+<circle cx="341.407" cy="604.457" r="2.5"></circle>
+<circle cx="349.154" cy="629.771" r="2.5"></circle>
+<circle cx="356.900" cy="619.000" r="2.5"></circle>
+<circle cx="364.647" cy="645.263" r="2.5"></circle>
+<circle cx="372.393" cy="611.939" r="2.5"></circle>
+<circle cx="380.140" cy="646.813" r="2.5"></circle>
+<circle cx="387.887" cy="636.354" r="2.5"></circle>
+<circle cx="395.633" cy="604.533" r="2.5"></circle>
+<circle cx="403.380" cy="594.625" r="2.5"></circle>
+<circle cx="411.127" cy="570.321" r="2.5"></circle>
+<circle cx="418.873" cy="573.235" r="2.5"></circle>
+<circle cx="426.620" cy="582.802" r="2.5"></circle>
+<circle cx="434.367" cy="570.898" r="2.5"></circle>
+<circle cx="442.113" cy="591.606" r="2.5"></circle>
+<circle cx="449.860" cy="599.771" r="2.5"></circle>
+<circle cx="457.607" cy="629.066" r="2.5"></circle>
+<circle cx="465.353" cy="625.744" r="2.5"></circle>
+<circle cx="473.100" cy="595.631" r="2.5"></circle>
+<circle cx="480.846" cy="566.024" r="2.5"></circle>
+<circle cx="488.593" cy="573.265" r="2.5"></circle>
+<circle cx="496.340" cy="556.040" r="2.5"></circle>
+<circle cx="504.086" cy="547.238" r="2.5"></circle>
+<circle cx="511.833" cy="565.787" r="2.5"></circle>
+<circle cx="519.580" cy="586.295" r="2.5"></circle>
+<circle cx="527.326" cy="593.919" r="2.5"></circle>
+<circle cx="535.073" cy="587.303" r="2.5"></circle>
+<circle cx="542.820" cy="600.578" r="2.5"></circle>
+<circle cx="550.566" cy="592.190" r="2.5"></circle>
+<circle cx="558.313" cy="598.670" r="2.5"></circle>
+<circle cx="566.059" cy="564.373" r="2.5"></circle>
+<circle cx="573.806" cy="580.824" r="2.5"></circle>
+<circle cx="581.553" cy="587.325" r="2.5"></circle>
+<circle cx="589.299" cy="572.878" r="2.5"></circle>
+<circle cx="597.046" cy="522.965" r="2.5"></circle>
+<circle cx="604.793" cy="546.210" r="2.5"></circle>
+<circle cx="612.539" cy="539.652" r="2.5"></circle>
+<circle cx="620.286" cy="545.320" r="2.5"></circle>
+<circle cx="628.033" cy="526.457" r="2.5"></circle>
+<circle cx="635.779" cy="559.288" r="2.5"></circle>
+<circle cx="643.526" cy="591.589" r="2.5"></circle>
+<circle cx="651.272" cy="573.086" r="2.5"></circle>
+<circle cx="659.019" cy="565.661" r="2.5"></circle>
+<circle cx="666.766" cy="543.542" r="2.5"></circle>
+<circle cx="674.512" cy="548.015" r="2.5"></circle>
+<circle cx="682.259" cy="575.808" r="2.5"></circle>
+<circle cx="690.006" cy="586.316" r="2.5"></circle>
+<circle cx="697.752" cy="563.706" r="2.5"></circle>
+<circle cx="705.499" cy="600.805" r="2.5"></circle>
+<circle cx="713.246" cy="595.826" r="2.5"></circle>
+<text class="label" x="75" y="726">Radius of gyration (BL)</text>
+<text x="755" y="921" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 736 V882 H755"/>
+<path class="grid" d="M75 882.000 H755"/>
+<text x="68" y="886.000" text-anchor="end">5.46317</text>
+<text x="75.000" y="900" text-anchor="middle">129.805</text>
+<path class="grid" d="M75 852.800 H755"/>
+<text x="68" y="856.800" text-anchor="end">5.88678</text>
+<text x="211.000" y="900" text-anchor="middle">138.583</text>
+<path class="grid" d="M75 823.600 H755"/>
+<text x="68" y="827.600" text-anchor="end">6.31038</text>
+<text x="347.000" y="900" text-anchor="middle">147.361</text>
+<path class="grid" d="M75 794.400 H755"/>
+<text x="68" y="798.400" text-anchor="end">6.73399</text>
+<text x="483.000" y="900" text-anchor="middle">156.139</text>
+<path class="grid" d="M75 765.200 H755"/>
+<text x="68" y="769.200" text-anchor="end">7.15759</text>
+<text x="619.000" y="900" text-anchor="middle">164.917</text>
+<path class="grid" d="M75 736.000 H755"/>
+<text x="68" y="740.000" text-anchor="end">7.5812</text>
+<text x="755.000" y="900" text-anchor="middle">173.695</text>
+<polyline class="trace" points="116.754,861.240 124.501,866.518 132.248,868.788 139.994,867.601 147.741,860.247 155.488,851.836 163.234,848.698 170.981,849.929 178.728,856.932 186.474,867.331 194.221,872.048 201.967,872.585 209.714,866.335 217.461,855.646 225.207,846.042 232.954,841.155 240.701,841.538 248.447,843.600 256.194,845.920 263.941,841.982 271.687,832.401 279.434,823.020 287.180,820.440 294.927,827.336 302.674,841.740 310.420,858.795 318.167,869.608 325.914,871.110 333.660,870.359 341.407,870.326 349.154,870.036 356.900,871.477 364.647,873.035 372.393,872.354 380.140,863.327 387.887,846.700 395.633,828.155 403.380,814.250 411.127,810.543 418.873,815.676 426.620,826.165 434.367,837.898 442.113,848.483 449.860,855.192 457.607,854.373 465.353,840.646 473.100,814.436 480.846,788.648 488.593,770.620 496.340,759.343 504.086,758.031 511.833,763.565 519.580,772.076 527.326,782.451 535.073,793.251 542.820,800.421 550.566,800.770 558.313,796.543 566.059,790.364 573.806,788.001 581.553,786.210 589.299,778.633 597.046,769.902 604.793,763.459 612.539,756.733 620.286,748.747 628.033,744.965 635.779,749.406 643.526,755.947 651.272,763.317 659.019,769.966 666.766,782.071 674.512,798.852 682.259,817.257 690.006,831.406 697.752,835.649 705.499,832.657 713.246,821.268"/>
+<circle cx="116.754" cy="861.240" r="2.5"></circle>
+<circle cx="124.501" cy="866.518" r="2.5"></circle>
+<circle cx="132.248" cy="868.788" r="2.5"></circle>
+<circle cx="139.994" cy="867.601" r="2.5"></circle>
+<circle cx="147.741" cy="860.247" r="2.5"></circle>
+<circle cx="155.488" cy="851.836" r="2.5"></circle>
+<circle cx="163.234" cy="848.698" r="2.5"></circle>
+<circle cx="170.981" cy="849.929" r="2.5"></circle>
+<circle cx="178.728" cy="856.932" r="2.5"></circle>
+<circle cx="186.474" cy="867.331" r="2.5"></circle>
+<circle cx="194.221" cy="872.048" r="2.5"></circle>
+<circle cx="201.967" cy="872.585" r="2.5"></circle>
+<circle cx="209.714" cy="866.335" r="2.5"></circle>
+<circle cx="217.461" cy="855.646" r="2.5"></circle>
+<circle cx="225.207" cy="846.042" r="2.5"></circle>
+<circle cx="232.954" cy="841.155" r="2.5"></circle>
+<circle cx="240.701" cy="841.538" r="2.5"></circle>
+<circle cx="248.447" cy="843.600" r="2.5"></circle>
+<circle cx="256.194" cy="845.920" r="2.5"></circle>
+<circle cx="263.941" cy="841.982" r="2.5"></circle>
+<circle cx="271.687" cy="832.401" r="2.5"></circle>
+<circle cx="279.434" cy="823.020" r="2.5"></circle>
+<circle cx="287.180" cy="820.440" r="2.5"></circle>
+<circle cx="294.927" cy="827.336" r="2.5"></circle>
+<circle cx="302.674" cy="841.740" r="2.5"></circle>
+<circle cx="310.420" cy="858.795" r="2.5"></circle>
+<circle cx="318.167" cy="869.608" r="2.5"></circle>
+<circle cx="325.914" cy="871.110" r="2.5"></circle>
+<circle cx="333.660" cy="870.359" r="2.5"></circle>
+<circle cx="341.407" cy="870.326" r="2.5"></circle>
+<circle cx="349.154" cy="870.036" r="2.5"></circle>
+<circle cx="356.900" cy="871.477" r="2.5"></circle>
+<circle cx="364.647" cy="873.035" r="2.5"></circle>
+<circle cx="372.393" cy="872.354" r="2.5"></circle>
+<circle cx="380.140" cy="863.327" r="2.5"></circle>
+<circle cx="387.887" cy="846.700" r="2.5"></circle>
+<circle cx="395.633" cy="828.155" r="2.5"></circle>
+<circle cx="403.380" cy="814.250" r="2.5"></circle>
+<circle cx="411.127" cy="810.543" r="2.5"></circle>
+<circle cx="418.873" cy="815.676" r="2.5"></circle>
+<circle cx="426.620" cy="826.165" r="2.5"></circle>
+<circle cx="434.367" cy="837.898" r="2.5"></circle>
+<circle cx="442.113" cy="848.483" r="2.5"></circle>
+<circle cx="449.860" cy="855.192" r="2.5"></circle>
+<circle cx="457.607" cy="854.373" r="2.5"></circle>
+<circle cx="465.353" cy="840.646" r="2.5"></circle>
+<circle cx="473.100" cy="814.436" r="2.5"></circle>
+<circle cx="480.846" cy="788.648" r="2.5"></circle>
+<circle cx="488.593" cy="770.620" r="2.5"></circle>
+<circle cx="496.340" cy="759.343" r="2.5"></circle>
+<circle cx="504.086" cy="758.031" r="2.5"></circle>
+<circle cx="511.833" cy="763.565" r="2.5"></circle>
+<circle cx="519.580" cy="772.076" r="2.5"></circle>
+<circle cx="527.326" cy="782.451" r="2.5"></circle>
+<circle cx="535.073" cy="793.251" r="2.5"></circle>
+<circle cx="542.820" cy="800.421" r="2.5"></circle>
+<circle cx="550.566" cy="800.770" r="2.5"></circle>
+<circle cx="558.313" cy="796.543" r="2.5"></circle>
+<circle cx="566.059" cy="790.364" r="2.5"></circle>
+<circle cx="573.806" cy="788.001" r="2.5"></circle>
+<circle cx="581.553" cy="786.210" r="2.5"></circle>
+<circle cx="589.299" cy="778.633" r="2.5"></circle>
+<circle cx="597.046" cy="769.902" r="2.5"></circle>
+<circle cx="604.793" cy="763.459" r="2.5"></circle>
+<circle cx="612.539" cy="756.733" r="2.5"></circle>
+<circle cx="620.286" cy="748.747" r="2.5"></circle>
+<circle cx="628.033" cy="744.965" r="2.5"></circle>
+<circle cx="635.779" cy="749.406" r="2.5"></circle>
+<circle cx="643.526" cy="755.947" r="2.5"></circle>
+<circle cx="651.272" cy="763.317" r="2.5"></circle>
+<circle cx="659.019" cy="769.966" r="2.5"></circle>
+<circle cx="666.766" cy="782.071" r="2.5"></circle>
+<circle cx="674.512" cy="798.852" r="2.5"></circle>
+<circle cx="682.259" cy="817.257" r="2.5"></circle>
+<circle cx="690.006" cy="831.406" r="2.5"></circle>
+<circle cx="697.752" cy="835.649" r="2.5"></circle>
+<circle cx="705.499" cy="832.657" r="2.5"></circle>
+<circle cx="713.246" cy="821.268" r="2.5"></circle>
+<text class="label" x="75" y="948">Mean speed (BL/s)</text>
+<text x="755" y="1143" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 958 V1104 H755"/>
+<path class="grid" d="M75 1104.000 H755"/>
+<text x="68" y="1108.000" text-anchor="end">2.79</text>
+<text x="75.000" y="1122" text-anchor="middle">129.805</text>
+<path class="grid" d="M75 1074.800 H755"/>
+<text x="68" y="1078.800" text-anchor="end">2.874</text>
+<text x="211.000" y="1122" text-anchor="middle">138.583</text>
+<path class="grid" d="M75 1045.600 H755"/>
+<text x="68" y="1049.600" text-anchor="end">2.958</text>
+<text x="347.000" y="1122" text-anchor="middle">147.361</text>
+<path class="grid" d="M75 1016.400 H755"/>
+<text x="68" y="1020.400" text-anchor="end">3.042</text>
+<text x="483.000" y="1122" text-anchor="middle">156.139</text>
+<path class="grid" d="M75 987.200 H755"/>
+<text x="68" y="991.200" text-anchor="end">3.126</text>
+<text x="619.000" y="1122" text-anchor="middle">164.917</text>
+<path class="grid" d="M75 958.000 H755"/>
+<text x="68" y="962.000" text-anchor="end">3.21</text>
+<text x="755.000" y="1122" text-anchor="middle">173.695</text>
+<polyline class="trace" points="116.754,1031.000 124.501,1031.000 132.248,1031.000 139.994,1031.000 147.741,1031.000 155.488,1031.000 163.234,1031.000 170.981,1031.000 178.728,1031.000 186.474,1031.000 194.221,1031.000 201.967,1031.000 209.714,1031.000 217.461,1031.000 225.207,1031.000 232.954,1031.000 240.701,1031.000 248.447,1031.000 256.194,1031.000 263.941,1031.000 271.687,1031.000 279.434,1031.000 287.180,1031.000 294.927,1031.000 302.674,1031.000 310.420,1031.000 318.167,1031.000 325.914,1031.000 333.660,1031.000 341.407,1031.000 349.154,1031.000 356.900,1031.000 364.647,1031.000 372.393,1031.000 380.140,1031.000 387.887,1031.000 395.633,1031.000 403.380,1031.000 411.127,1031.000 418.873,1031.000 426.620,1031.000 434.367,1031.000 442.113,1031.000 449.860,1031.000 457.607,1031.000 465.353,1031.000 473.100,1031.000 480.846,1031.000 488.593,1031.000 496.340,1031.000 504.086,1031.000 511.833,1031.000 519.580,1031.000 527.326,1031.000 535.073,1031.000 542.820,1031.000 550.566,1031.000 558.313,1031.000 566.059,1031.000 573.806,1031.000 581.553,1031.000 589.299,1031.000 597.046,1031.000 604.793,1031.000 612.539,1031.000 620.286,1031.000 628.033,1031.000 635.779,1031.000 643.526,1031.000 651.272,1031.000 659.019,1031.000 666.766,1031.000 674.512,1031.000 682.259,1031.000 690.006,1031.000 697.752,1031.000 705.499,1031.000 713.246,1031.000"/>
+<circle cx="116.754" cy="1031.000" r="2.5"></circle>
+<circle cx="124.501" cy="1031.000" r="2.5"></circle>
+<circle cx="132.248" cy="1031.000" r="2.5"></circle>
+<circle cx="139.994" cy="1031.000" r="2.5"></circle>
+<circle cx="147.741" cy="1031.000" r="2.5"></circle>
+<circle cx="155.488" cy="1031.000" r="2.5"></circle>
+<circle cx="163.234" cy="1031.000" r="2.5"></circle>
+<circle cx="170.981" cy="1031.000" r="2.5"></circle>
+<circle cx="178.728" cy="1031.000" r="2.5"></circle>
+<circle cx="186.474" cy="1031.000" r="2.5"></circle>
+<circle cx="194.221" cy="1031.000" r="2.5"></circle>
+<circle cx="201.967" cy="1031.000" r="2.5"></circle>
+<circle cx="209.714" cy="1031.000" r="2.5"></circle>
+<circle cx="217.461" cy="1031.000" r="2.5"></circle>
+<circle cx="225.207" cy="1031.000" r="2.5"></circle>
+<circle cx="232.954" cy="1031.000" r="2.5"></circle>
+<circle cx="240.701" cy="1031.000" r="2.5"></circle>
+<circle cx="248.447" cy="1031.000" r="2.5"></circle>
+<circle cx="256.194" cy="1031.000" r="2.5"></circle>
+<circle cx="263.941" cy="1031.000" r="2.5"></circle>
+<circle cx="271.687" cy="1031.000" r="2.5"></circle>
+<circle cx="279.434" cy="1031.000" r="2.5"></circle>
+<circle cx="287.180" cy="1031.000" r="2.5"></circle>
+<circle cx="294.927" cy="1031.000" r="2.5"></circle>
+<circle cx="302.674" cy="1031.000" r="2.5"></circle>
+<circle cx="310.420" cy="1031.000" r="2.5"></circle>
+<circle cx="318.167" cy="1031.000" r="2.5"></circle>
+<circle cx="325.914" cy="1031.000" r="2.5"></circle>
+<circle cx="333.660" cy="1031.000" r="2.5"></circle>
+<circle cx="341.407" cy="1031.000" r="2.5"></circle>
+<circle cx="349.154" cy="1031.000" r="2.5"></circle>
+<circle cx="356.900" cy="1031.000" r="2.5"></circle>
+<circle cx="364.647" cy="1031.000" r="2.5"></circle>
+<circle cx="372.393" cy="1031.000" r="2.5"></circle>
+<circle cx="380.140" cy="1031.000" r="2.5"></circle>
+<circle cx="387.887" cy="1031.000" r="2.5"></circle>
+<circle cx="395.633" cy="1031.000" r="2.5"></circle>
+<circle cx="403.380" cy="1031.000" r="2.5"></circle>
+<circle cx="411.127" cy="1031.000" r="2.5"></circle>
+<circle cx="418.873" cy="1031.000" r="2.5"></circle>
+<circle cx="426.620" cy="1031.000" r="2.5"></circle>
+<circle cx="434.367" cy="1031.000" r="2.5"></circle>
+<circle cx="442.113" cy="1031.000" r="2.5"></circle>
+<circle cx="449.860" cy="1031.000" r="2.5"></circle>
+<circle cx="457.607" cy="1031.000" r="2.5"></circle>
+<circle cx="465.353" cy="1031.000" r="2.5"></circle>
+<circle cx="473.100" cy="1031.000" r="2.5"></circle>
+<circle cx="480.846" cy="1031.000" r="2.5"></circle>
+<circle cx="488.593" cy="1031.000" r="2.5"></circle>
+<circle cx="496.340" cy="1031.000" r="2.5"></circle>
+<circle cx="504.086" cy="1031.000" r="2.5"></circle>
+<circle cx="511.833" cy="1031.000" r="2.5"></circle>
+<circle cx="519.580" cy="1031.000" r="2.5"></circle>
+<circle cx="527.326" cy="1031.000" r="2.5"></circle>
+<circle cx="535.073" cy="1031.000" r="2.5"></circle>
+<circle cx="542.820" cy="1031.000" r="2.5"></circle>
+<circle cx="550.566" cy="1031.000" r="2.5"></circle>
+<circle cx="558.313" cy="1031.000" r="2.5"></circle>
+<circle cx="566.059" cy="1031.000" r="2.5"></circle>
+<circle cx="573.806" cy="1031.000" r="2.5"></circle>
+<circle cx="581.553" cy="1031.000" r="2.5"></circle>
+<circle cx="589.299" cy="1031.000" r="2.5"></circle>
+<circle cx="597.046" cy="1031.000" r="2.5"></circle>
+<circle cx="604.793" cy="1031.000" r="2.5"></circle>
+<circle cx="612.539" cy="1031.000" r="2.5"></circle>
+<circle cx="620.286" cy="1031.000" r="2.5"></circle>
+<circle cx="628.033" cy="1031.000" r="2.5"></circle>
+<circle cx="635.779" cy="1031.000" r="2.5"></circle>
+<circle cx="643.526" cy="1031.000" r="2.5"></circle>
+<circle cx="651.272" cy="1031.000" r="2.5"></circle>
+<circle cx="659.019" cy="1031.000" r="2.5"></circle>
+<circle cx="666.766" cy="1031.000" r="2.5"></circle>
+<circle cx="674.512" cy="1031.000" r="2.5"></circle>
+<circle cx="682.259" cy="1031.000" r="2.5"></circle>
+<circle cx="690.006" cy="1031.000" r="2.5"></circle>
+<circle cx="697.752" cy="1031.000" r="2.5"></circle>
+<circle cx="705.499" cy="1031.000" r="2.5"></circle>
+<circle cx="713.246" cy="1031.000" r="2.5"></circle>
+</svg>

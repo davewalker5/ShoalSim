@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "shoalsim_version": "1.15.0",
+  "schema_version": 2,
+  "shoalsim_version": "1.16.0",
   "model_version": 1,
   "metrics_version": 3,
   "recording": {
@@ -71,6 +71,7 @@
     98,
     99
   ],
+  "cohort_size": 44,
   "fish_id_convention": "Zero-based recording order",
   "fish_file": "g56.fish.txt",
   "interval": {
@@ -79,6 +80,16 @@
     "first_sample_s": 110.5,
     "last_sample_s": 111.5,
     "sample_count": 3
+  },
+  "outputs": {
+    "samples": "g56.csv",
+    "movement": "g56.movement.csv",
+    "turning": "g56.turning.csv",
+    "charts": {
+      "organisation": "g56.organisation.svg",
+      "trajectory": "g56.trajectory.svg",
+      "course": "g56.course.svg"
+    }
   },
   "metrics": {
     "units": {
@@ -97,10 +108,303 @@
       100.0,
       65.0
     ],
-    "encounter_threshold_bl": 1.0,
+    "coordinate_handling": "Local periodic image anchored to lowest fish ID. Samples are linked when the travel bound gives a unique common shift.",
+    "position_tolerance_bl": 1e-09,
+    "periodic_pair_distances": "Shortest image for each pair",
     "encounter_comparison": "strictly below threshold",
-    "rotation_centre": "Cohort least-squares centre",
+    "rotation_centre": "Arithmetic mean in a common cohort image",
     "mean_speed_source": "configured speed",
-    "unavailable": "Empty metric cells listed in unavailable_fields"
-  }
+    "unavailable": "Empty metric cells listed in unavailable_fields",
+    "encounter_threshold_bl": 1.0
+  },
+  "movement_conventions": {
+    "units": {
+      "time": "s",
+      "displacement": "BL",
+      "velocity": "BL/s",
+      "course": "degrees",
+      "course_change_rate": "degrees/s"
+    },
+    "angle_convention": "Counterclockwise from positive x",
+    "course_timestamp": "Midpoint of successive sample times",
+    "turn_timestamp": "Midpoint of successive course times",
+    "course_unwrapping_assumption": "Successive valid centroid courses change by less than 180 degrees. The recording cannot resolve larger turns. A half-turn or an unavailable course breaks the sequence.",
+    "angle_tolerance_deg": 1e-09,
+    "turn_comparison": "Sampled centroid course-change rates are compared with the model's individual steering limit before boundary reflections."
+  },
+  "model_parameters": {
+    "repulsion_radius_bl": 1.0,
+    "orientation_radius_bl": 2.0,
+    "attraction_radius_bl": 15.0,
+    "field_of_view_deg": 270.0,
+    "configured_speed_bl_per_s": 3.0,
+    "escape_speed_enabled": false,
+    "maximum_speed_bl_per_s": 3.0,
+    "maximum_turn_rate_deg_per_s": 70.0
+  },
+  "summary": {
+    "metric_ranges": {
+      "polarisation": {
+        "min": 0.22642372520927403,
+        "max": 0.3766943461908472
+      },
+      "rotational_order": {
+        "min": 0.753892282836938,
+        "max": 0.7791814080456928
+      },
+      "mean_nearest_neighbour_distance": {
+        "min": 1.1052310619198304,
+        "max": 1.216926238503798
+      },
+      "radius_of_gyration": {
+        "min": 4.726952157313691,
+        "max": 5.108273533519233
+      },
+      "mean_speed": {
+        "min": 3.0,
+        "max": 3.0
+      },
+      "close_encounters": {
+        "min": 11,
+        "max": 15
+      }
+    },
+    "membership_transitions": [
+      {
+        "previous_sample_s": 111.0,
+        "observed_at_s": 111.5,
+        "changes": [
+          {
+            "fish_id": 0,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 6,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 10,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 13,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 15,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 18,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 21,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 23,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 25,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 26,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 28,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 32,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 35,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 36,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 40,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 41,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 43,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 45,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 48,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 51,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 53,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 56,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 57,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 58,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 63,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 67,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 68,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 70,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 74,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 75,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 76,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 79,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 81,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 82,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 85,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 87,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 88,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 90,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 91,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 93,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 95,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 97,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 98,
+            "from": "G4",
+            "to": "G56"
+          },
+          {
+            "fish_id": 99,
+            "from": "G4",
+            "to": "G56"
+          }
+        ]
+      }
+    ],
+    "spatially_unwrapped_sample_count": 0,
+    "trajectory_segments": 1,
+    "valid_course_change_count": 1,
+    "peak_absolute_course_change_rate_deg_per_s": 0.6600877325694796,
+    "peak_absolute_rate_minus_configured_limit_deg_per_s": -69.33991226743052,
+    "course_changes_above_configured_limit": 0,
+    "theoretical_continuous_turning_radius_bl": 2.4555334077035282,
+    "turning_radius_basis": "Normal speed during continuous maximum steering"
+  },
+  "warnings": []
 }

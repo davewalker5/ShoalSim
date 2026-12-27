@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 555 278" role="img" aria-label="Centroid trajectory">
+<title>Centroid trajectory</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Centroid trajectory</text>
+<text class="label" x="75" y="60">Centroid y (BL)</text>
+<text x="515" y="255" text-anchor="end">Centroid x (BL)</text>
+<path class="axes" d="M75 70 V216 H515"/>
+<path class="grid" d="M75 216.000 H515"/>
+<text x="68" y="220.000" text-anchor="end">53.5273</text>
+<text x="75.000" y="234" text-anchor="middle">73.4412</text>
+<path class="grid" d="M75 186.800 H515"/>
+<text x="68" y="190.800" text-anchor="end">53.9627</text>
+<text x="163.000" y="234" text-anchor="middle">74.7533</text>
+<path class="grid" d="M75 157.600 H515"/>
+<text x="68" y="161.600" text-anchor="end">54.398</text>
+<text x="251.000" y="234" text-anchor="middle">76.0653</text>
+<path class="grid" d="M75 128.400 H515"/>
+<text x="68" y="132.400" text-anchor="end">54.8334</text>
+<text x="339.000" y="234" text-anchor="middle">77.3774</text>
+<path class="grid" d="M75 99.200 H515"/>
+<text x="68" y="103.200" text-anchor="end">55.2688</text>
+<text x="427.000" y="234" text-anchor="middle">78.6894</text>
+<path class="grid" d="M75 70.000 H515"/>
+<text x="68" y="74.000" text-anchor="end">55.7041</text>
+<text x="515.000" y="234" text-anchor="middle">80.0015</text>
+<polyline class="trace" points="338.756,153.085 303.309,115.028 270.834,88.490 252.518,78.965 251.244,83.385 256.607,102.351 261.072,137.253 263.147,173.393 263.990,207.035"/>
+<circle cx="338.756" cy="153.085" r="2.5"><title>6.5 s | G3: 17</title></circle>
+<circle cx="303.309" cy="115.028" r="2.5"><title>7 s | G3: 17</title></circle>
+<circle cx="270.834" cy="88.490" r="2.5"><title>7.5 s | G3: 17</title></circle>
+<circle cx="252.518" cy="78.965" r="2.5"><title>8 s | G3: 17</title></circle>
+<circle cx="251.244" cy="83.385" r="2.5"><title>8.5 s | G3: 17</title></circle>
+<circle cx="256.607" cy="102.351" r="2.5"><title>9 s | G3: 17</title></circle>
+<circle cx="261.072" cy="137.253" r="2.5"><title>9.5 s | G3: 17</title></circle>
+<circle cx="263.147" cy="173.393" r="2.5"><title>10 s | G3: 17</title></circle>
+<circle cx="263.990" cy="207.035" r="2.5"><title>10.5 s | G3: 17</title></circle>
+</svg>

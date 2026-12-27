@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 500" role="img" aria-label="Centroid course and turning">
+<title>Centroid course and turning</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Centroid course and turning</text>
+<text class="label" x="75" y="60">Unwrapped course (°)</text>
+<text x="755" y="255" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 70 V216 H755"/>
+<path class="grid" d="M75 216.000 H755"/>
+<text x="68" y="220.000" text-anchor="end">150.569</text>
+<text x="75.000" y="234" text-anchor="middle">110.43</text>
+<path class="grid" d="M75 186.800 H755"/>
+<text x="68" y="190.800" text-anchor="end">150.645</text>
+<text x="211.000" y="234" text-anchor="middle">110.658</text>
+<path class="grid" d="M75 157.600 H755"/>
+<text x="68" y="161.600" text-anchor="end">150.72</text>
+<text x="347.000" y="234" text-anchor="middle">110.886</text>
+<path class="grid" d="M75 128.400 H755"/>
+<text x="68" y="132.400" text-anchor="end">150.795</text>
+<text x="483.000" y="234" text-anchor="middle">111.114</text>
+<path class="grid" d="M75 99.200 H755"/>
+<text x="68" y="103.200" text-anchor="end">150.87</text>
+<text x="619.000" y="234" text-anchor="middle">111.342</text>
+<path class="grid" d="M75 70.000 H755"/>
+<text x="68" y="74.000" text-anchor="end">150.946</text>
+<text x="755.000" y="234" text-anchor="middle">111.57</text>
+<polyline class="trace" points="265.877,207.035 564.123,78.965"/>
+<circle cx="265.877" cy="207.035" r="2.5"></circle>
+<circle cx="564.123" cy="78.965" r="2.5"></circle>
+<text class="label" x="75" y="282">Course-change rate (°/s)</text>
+<text x="755" y="477" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 292 V438 H755"/>
+<path class="grid" d="M75 438.000 H755"/>
+<text x="68" y="442.000" text-anchor="end">-79.8</text>
+<text x="75.000" y="456" text-anchor="middle">110.43</text>
+<path class="grid" d="M75 408.800 H755"/>
+<text x="68" y="412.800" text-anchor="end">-47.88</text>
+<text x="211.000" y="456" text-anchor="middle">110.658</text>
+<path class="grid" d="M75 379.600 H755"/>
+<text x="68" y="383.600" text-anchor="end">-15.96</text>
+<text x="347.000" y="456" text-anchor="middle">110.886</text>
+<path class="grid" d="M75 350.400 H755"/>
+<text x="68" y="354.400" text-anchor="end">15.96</text>
+<text x="483.000" y="456" text-anchor="middle">111.114</text>
+<path class="grid" d="M75 321.200 H755"/>
+<text x="68" y="325.200" text-anchor="end">47.88</text>
+<text x="619.000" y="456" text-anchor="middle">111.342</text>
+<path class="grid" d="M75 292.000 H755"/>
+<text x="68" y="296.000" text-anchor="end">79.8</text>
+<text x="755.000" y="456" text-anchor="middle">111.57</text>
+<path class="reference" d="M75 429.035 H755"><title>Individual steering limit: -70 °/s</title></path>
+<path class="reference" d="M75 300.965 H755"><title>Individual steering limit: +70 °/s</title></path>
+<text x="75" y="477">Dashed lines: configured individual steering limit</text>
+<circle cx="415.000" cy="364.396" r="2.5"></circle>
+</svg>

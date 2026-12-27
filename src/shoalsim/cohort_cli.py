@@ -1,22 +1,30 @@
 """Command-line selection and export for fixed-cohort analysis."""
 
 import argparse
-import csv
-import io
 import json
 import logging
 from math import isclose
-from pathlib import Path
 from re import fullmatch
 
 from shoalsim.analysis.cohort import (
-    CohortSample,
     group_members,
     interval_samples,
     measure_cohort,
 )
+from shoalsim.analysis.cohort_charts import render_cohort_charts
+from shoalsim.analysis.cohort_movement import (
+    CourseChange,
+    MovementInterval,
+    measure_movement,
+)
 from shoalsim.analysis.measurement import METRIC_VERSION
-from shoalsim.analysis.run_analysis import METRICS
+from shoalsim.cohort_export import (
+    chart_outputs,
+    cohort_csv,
+    cohort_outputs,
+    metadata_details,
+    rows_csv,
+)
 from shoalsim.model.configuration import MODEL_VERSION
 from shoalsim.persistence.analysis_preset import AnalysisPreset
 from shoalsim.persistence.cohort_workbook import load_group_context
@@ -25,8 +33,6 @@ from shoalsim.persistence.write_atomic import write_atomically
 from shoalsim.version import application_version
 
 _LOGGER = logging.getLogger(__name__)
-_METRIC_FIELDS = tuple(metric.field for metric in METRICS)
-_CENTRE_FIELDS = ("centroid_x_bl", "centroid_y_bl")
 
 
 def validate_cohort_arguments(
@@ -47,6 +53,7 @@ def validate_cohort_arguments(
                 options.start,
                 options.end,
                 options.output,
+                options.cohort_chart_format,
             )
         ):
             parser.error(
@@ -93,15 +100,6 @@ def validate_cohort_arguments(
         parser.error("--output must end in .csv for cohort analysis")
 
 
-def cohort_outputs(output: Path) -> tuple[Path, Path, Path]:
-    """Determine the CSV, metadata and reusable fish-list destinations.
-
-    :param output: Requested CSV destination.
-    :return: Paths for the three cohort outputs.
-    """
-    return output, output.with_suffix(".json"), output.with_suffix(".fish.txt")
-
-
 def _explicit_members(tokens: list[str], population: int) -> tuple[int, ...]:
     """Validate, de-duplicate and sort explicit recording-order fish indices.
 
@@ -137,54 +135,6 @@ def _explicit_members(tokens: list[str], population: int) -> tuple[int, ...]:
         )
 
     return tuple(sorted(members))
-
-
-def _csv_data(samples: list[CohortSample], size: int) -> bytes:
-    """Encode metrics, unavailable fields and group counts in sample order.
-
-    :param samples: Completed cohort measurements.
-    :param size: Fixed number of selected fish.
-    :return: UTF-8 CSV data.
-    """
-    stream = io.StringIO(newline="")
-    writer = csv.writer(stream)
-    writer.writerow(
-        (
-            "time_s",
-            "simulation_step",
-            "cohort_size",
-            *_METRIC_FIELDS,
-            *_CENTRE_FIELDS,
-            "group_context",
-            "group_counts",
-            "unavailable_fields",
-        )
-    )
-    for sample in samples:
-        values = tuple(getattr(sample.metrics, field) for field in _METRIC_FIELDS)
-        measurements = (*values, *sample.centre)
-        unavailable = ", ".join(
-            field
-            for field, value in zip(
-                (*_METRIC_FIELDS, *_CENTRE_FIELDS), measurements, strict=True
-            )
-            if value is None
-        )
-        writer.writerow(
-            (
-                sample.time,
-                sample.metrics.step,
-                size,
-                *measurements,
-                "unavailable" if sample.groups is None else "available",
-                ""
-                if sample.groups is None
-                else json.dumps(sample.groups, sort_keys=True),
-                unavailable,
-            )
-        )
-
-    return stream.getvalue().encode("utf-8")
 
 
 def analyse_cohort(options: argparse.Namespace) -> None:
@@ -245,9 +195,19 @@ def analyse_cohort(options: argparse.Namespace) -> None:
 
     readings = measure_cohort(recording, snapshots, members, encounter, context)
     config = recording.config
-    output, metadata_path, fish_path = cohort_outputs(options.output)
+    output, metadata_path, fish_path, movement_path, turning_path, *_ = cohort_outputs(
+        options.output, options.cohort_chart_format
+    )
+    movement, turns = measure_movement(readings)
+    charts = (
+        {}
+        if options.cohort_chart_format == "none"
+        else render_cohort_charts(readings, movement, turns, config.turn_rate)
+    )
+    chart_paths = chart_outputs(output)
+    details = metadata_details(readings, movement, turns, config)
     metadata = {
-        "schema_version": 1,
+        "schema_version": 2,
         "shoalsim_version": application_version(),
         "model_version": MODEL_VERSION,
         "metrics_version": METRIC_VERSION,
@@ -275,6 +235,7 @@ def analyse_cohort(options: argparse.Namespace) -> None:
         ),
         "selection": selection,
         "fish_ids": members,
+        "cohort_size": len(members),
         "fish_id_convention": "Zero-based recording order",
         "fish_file": fish_path.name,
         "interval": {
@@ -284,28 +245,33 @@ def analyse_cohort(options: argparse.Namespace) -> None:
             "last_sample_s": readings[-1].time,
             "sample_count": len(readings),
         },
-        "metrics": {
-            "units": {
-                **{metric.field: metric.unit for metric in METRICS},
-                "time_s": "s",
-                **dict.fromkeys(_CENTRE_FIELDS, "BL"),
-            },
-            "boundary": config.boundary.value,
-            "arena_size_bl": [config.width, config.height],
-            "encounter_threshold_bl": encounter,
-            "encounter_comparison": "strictly below threshold",
-            "rotation_centre": "Cohort least-squares centre",
-            "mean_speed_source": "recorded speeds"
-            if config.escape_speed_enabled
-            else "configured speed",
-            "unavailable": "Empty metric cells listed in unavailable_fields",
+        "outputs": {
+            "samples": output.name,
+            "movement": movement_path.name,
+            "turning": turning_path.name,
+            "charts": {name: chart_paths[name].name for name in charts},
         },
+        **details,
     }
-    write_atomically(
-        metadata_path,
-        [(json.dumps(metadata, indent=2, allow_nan=False) + "\n").encode()],
-    )
-    write_atomically(fish_path, ["".join(f"{fish}\n" for fish in members).encode()])
-    write_atomically(output, [_csv_data(readings, len(members))])
+    metadata["metrics"]["encounter_threshold_bl"] = encounter
+    payloads = {
+        output: cohort_csv(readings, len(members)),
+        fish_path: "".join(f"{fish}\n" for fish in members).encode(),
+        movement_path: rows_csv(MovementInterval, movement),
+        turning_path: rows_csv(CourseChange, turns),
+        **{chart_paths[name]: data for name, data in charts.items()},
+        metadata_path: (
+            json.dumps(metadata, indent=2, allow_nan=False) + "\n"
+        ).encode(),
+    }
+    for path, data in payloads.items():
+        write_atomically(path, [data])
+
     print(f"Saved {len(readings):,} samples for {len(members):,} fish to {output}.")
     print(f"Saved metadata to {metadata_path} and reusable IDs to {fish_path}.")
+    print(f"Saved centroid motion to {movement_path} and turning to {turning_path}.")
+    if charts:
+        print(f"Saved {len(charts)} SVG charts beside {output.name}.")
+
+    for warning in details["warnings"]:
+        _LOGGER.warning("%s", warning)

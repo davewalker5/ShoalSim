@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 1166" role="img" aria-label="Cohort organisation">
+<title>Cohort organisation</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+</style>
+<text class="heading" x="75" y="31">Cohort organisation</text>
+<text class="label" x="75" y="60">Polarisation (unitless)</text>
+<text x="755" y="255" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 70 V216 H755"/>
+<path class="grid" d="M75 216.000 H755"/>
+<text x="68" y="220.000" text-anchor="end">0.999754</text>
+<text x="75.000" y="234" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 186.800 H755"/>
+<text x="68" y="190.800" text-anchor="end">0.999806</text>
+<text x="211.000" y="234" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 157.600 H755"/>
+<text x="68" y="161.600" text-anchor="end">0.999858</text>
+<text x="347.000" y="234" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 128.400 H755"/>
+<text x="68" y="132.400" text-anchor="end">0.999911</text>
+<text x="483.000" y="234" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 99.200 H755"/>
+<text x="68" y="103.200" text-anchor="end">0.999963</text>
+<text x="619.000" y="234" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 70.000 H755"/>
+<text x="68" y="74.000" text-anchor="end">1.00001</text>
+<text x="755.000" y="234" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,152.084 191.316,152.084 265.877,152.084 340.439,152.084 415.000,152.084 489.561,78.965 564.123,161.791 638.684,207.035 713.246,79.201"/>
+<circle cx="116.754" cy="152.084" r="2.5"></circle>
+<circle cx="191.316" cy="152.084" r="2.5"></circle>
+<circle cx="265.877" cy="152.084" r="2.5"></circle>
+<circle cx="340.439" cy="152.084" r="2.5"></circle>
+<circle cx="415.000" cy="152.084" r="2.5"></circle>
+<circle cx="489.561" cy="78.965" r="2.5"></circle>
+<circle cx="564.123" cy="161.791" r="2.5"></circle>
+<circle cx="638.684" cy="207.035" r="2.5"></circle>
+<circle cx="713.246" cy="79.201" r="2.5"></circle>
+<text class="label" x="75" y="282">Rotational order (unitless)</text>
+<text x="755" y="477" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 292 V438 H755"/>
+<path class="grid" d="M75 438.000 H755"/>
+<text x="68" y="442.000" text-anchor="end">-0.0010672</text>
+<text x="75.000" y="456" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 408.800 H755"/>
+<text x="68" y="412.800" text-anchor="end">0.00243785</text>
+<text x="211.000" y="456" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 379.600 H755"/>
+<text x="68" y="383.600" text-anchor="end">0.00594289</text>
+<text x="347.000" y="456" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 350.400 H755"/>
+<text x="68" y="354.400" text-anchor="end">0.00944794</text>
+<text x="483.000" y="456" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 321.200 H755"/>
+<text x="68" y="325.200" text-anchor="end">0.012953</text>
+<text x="619.000" y="456" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 292.000 H755"/>
+<text x="68" y="296.000" text-anchor="end">0.016458</text>
+<text x="755.000" y="456" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,426.032 191.316,352.661 265.877,300.965 340.439,301.193 415.000,353.050 489.561,429.035 564.123,417.889 638.684,423.225 713.246,427.830"/>
+<circle cx="116.754" cy="426.032" r="2.5"></circle>
+<circle cx="191.316" cy="352.661" r="2.5"></circle>
+<circle cx="265.877" cy="300.965" r="2.5"></circle>
+<circle cx="340.439" cy="301.193" r="2.5"></circle>
+<circle cx="415.000" cy="353.050" r="2.5"></circle>
+<circle cx="489.561" cy="429.035" r="2.5"></circle>
+<circle cx="564.123" cy="417.889" r="2.5"></circle>
+<circle cx="638.684" cy="423.225" r="2.5"></circle>
+<circle cx="713.246" cy="427.830" r="2.5"></circle>
+<text class="label" x="75" y="504">Mean nearest-neighbour distance (BL)</text>
+<text x="755" y="699" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 514 V660 H755"/>
+<path class="grid" d="M75 660.000 H755"/>
+<text x="68" y="664.000" text-anchor="end">0.999534</text>
+<text x="75.000" y="678" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 630.800 H755"/>
+<text x="68" y="634.800" text-anchor="end">1.03983</text>
+<text x="211.000" y="678" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 601.600 H755"/>
+<text x="68" y="605.600" text-anchor="end">1.08013</text>
+<text x="347.000" y="678" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 572.400 H755"/>
+<text x="68" y="576.400" text-anchor="end">1.12043</text>
+<text x="483.000" y="678" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 543.200 H755"/>
+<text x="68" y="547.200" text-anchor="end">1.16073</text>
+<text x="619.000" y="678" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 514.000 H755"/>
+<text x="68" y="518.000" text-anchor="end">1.20103</text>
+<text x="755.000" y="678" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,522.965 191.316,555.940 265.877,576.025 340.439,574.873 415.000,552.978 489.561,523.941 564.123,562.525 638.684,609.601 713.246,651.035"/>
+<circle cx="116.754" cy="522.965" r="2.5"></circle>
+<circle cx="191.316" cy="555.940" r="2.5"></circle>
+<circle cx="265.877" cy="576.025" r="2.5"></circle>
+<circle cx="340.439" cy="574.873" r="2.5"></circle>
+<circle cx="415.000" cy="552.978" r="2.5"></circle>
+<circle cx="489.561" cy="523.941" r="2.5"></circle>
+<circle cx="564.123" cy="562.525" r="2.5"></circle>
+<circle cx="638.684" cy="609.601" r="2.5"></circle>
+<circle cx="713.246" cy="651.035" r="2.5"></circle>
+<text class="label" x="75" y="726">Radius of gyration (BL)</text>
+<text x="755" y="921" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 736 V882 H755"/>
+<path class="grid" d="M75 882.000 H755"/>
+<text x="68" y="886.000" text-anchor="end">0.499767</text>
+<text x="75.000" y="900" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 852.800 H755"/>
+<text x="68" y="856.800" text-anchor="end">0.519917</text>
+<text x="211.000" y="900" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 823.600 H755"/>
+<text x="68" y="827.600" text-anchor="end">0.540066</text>
+<text x="347.000" y="900" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 794.400 H755"/>
+<text x="68" y="798.400" text-anchor="end">0.560216</text>
+<text x="483.000" y="900" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 765.200 H755"/>
+<text x="68" y="769.200" text-anchor="end">0.580366</text>
+<text x="619.000" y="900" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 736.000 H755"/>
+<text x="68" y="740.000" text-anchor="end">0.600515</text>
+<text x="755.000" y="900" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,744.965 191.316,777.940 265.877,798.025 340.439,796.873 415.000,774.978 489.561,745.941 564.123,784.525 638.684,831.601 713.246,873.035"/>
+<circle cx="116.754" cy="744.965" r="2.5"></circle>
+<circle cx="191.316" cy="777.940" r="2.5"></circle>
+<circle cx="265.877" cy="798.025" r="2.5"></circle>
+<circle cx="340.439" cy="796.873" r="2.5"></circle>
+<circle cx="415.000" cy="774.978" r="2.5"></circle>
+<circle cx="489.561" cy="745.941" r="2.5"></circle>
+<circle cx="564.123" cy="784.525" r="2.5"></circle>
+<circle cx="638.684" cy="831.601" r="2.5"></circle>
+<circle cx="713.246" cy="873.035" r="2.5"></circle>
+<text class="label" x="75" y="948">Mean speed (BL/s)</text>
+<text x="755" y="1143" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 958 V1104 H755"/>
+<path class="grid" d="M75 1104.000 H755"/>
+<text x="68" y="1108.000" text-anchor="end">2.79</text>
+<text x="75.000" y="1122" text-anchor="middle">6.22</text>
+<path class="grid" d="M75 1074.800 H755"/>
+<text x="68" y="1078.800" text-anchor="end">2.874</text>
+<text x="211.000" y="1122" text-anchor="middle">7.132</text>
+<path class="grid" d="M75 1045.600 H755"/>
+<text x="68" y="1049.600" text-anchor="end">2.958</text>
+<text x="347.000" y="1122" text-anchor="middle">8.044</text>
+<path class="grid" d="M75 1016.400 H755"/>
+<text x="68" y="1020.400" text-anchor="end">3.042</text>
+<text x="483.000" y="1122" text-anchor="middle">8.956</text>
+<path class="grid" d="M75 987.200 H755"/>
+<text x="68" y="991.200" text-anchor="end">3.126</text>
+<text x="619.000" y="1122" text-anchor="middle">9.868</text>
+<path class="grid" d="M75 958.000 H755"/>
+<text x="68" y="962.000" text-anchor="end">3.21</text>
+<text x="755.000" y="1122" text-anchor="middle">10.78</text>
+<polyline class="trace" points="116.754,1031.000 191.316,1031.000 265.877,1031.000 340.439,1031.000 415.000,1031.000 489.561,1031.000 564.123,1031.000 638.684,1031.000 713.246,1031.000"/>
+<circle cx="116.754" cy="1031.000" r="2.5"></circle>
+<circle cx="191.316" cy="1031.000" r="2.5"></circle>
+<circle cx="265.877" cy="1031.000" r="2.5"></circle>
+<circle cx="340.439" cy="1031.000" r="2.5"></circle>
+<circle cx="415.000" cy="1031.000" r="2.5"></circle>
+<circle cx="489.561" cy="1031.000" r="2.5"></circle>
+<circle cx="564.123" cy="1031.000" r="2.5"></circle>
+<circle cx="638.684" cy="1031.000" r="2.5"></circle>
+<circle cx="713.246" cy="1031.000" r="2.5"></circle>
+</svg>
