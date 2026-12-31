@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 298" role="img" aria-label="Accumulated contributions A · G9   /   B · G52">
+<title>Accumulated contributions</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+.connector{fill:none;stroke:#80939c;stroke-dasharray:3 3}
+.annotation{fill:#435b65;font-size:10px}
+</style>
+<text class="heading" x="75" y="31">Accumulated contributions</text>
+<text x="75" y="51">A · G9   /   B · G52</text>
+<text class="label" x="75" y="80">Change from first sample (BL)</text>
+<text x="755" y="275" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 90 V236 H755"/>
+<text x="116.754" y="254" text-anchor="middle">132.5</text>
+<text x="241.944" y="254" text-anchor="middle">141</text>
+<text x="367.133" y="254" text-anchor="middle">149.5</text>
+<text x="492.323" y="254" text-anchor="middle">158</text>
+<text x="617.512" y="254" text-anchor="middle">166.5</text>
+<text x="713.246" y="254" text-anchor="middle">173</text>
+<path class="grid" d="M75 236.000 H755"/>
+<text x="68" y="240.000" text-anchor="end">-33.6264</text>
+<path class="grid" d="M75 206.800 H755"/>
+<text x="68" y="210.800" text-anchor="end">-26.0229</text>
+<path class="grid" d="M75 177.600 H755"/>
+<text x="68" y="181.600" text-anchor="end">-18.4195</text>
+<path class="grid" d="M75 148.400 H755"/>
+<text x="68" y="152.400" text-anchor="end">-10.816</text>
+<path class="grid" d="M75 119.200 H755"/>
+<text x="68" y="123.200" text-anchor="end">-3.21252</text>
+<path class="grid" d="M75 90.000 H755"/>
+<text x="68" y="94.000" text-anchor="end">4.39095</text>
+<path class="reference" d="M75 106.863 H755"><title>Configured individual steering limit (0)</title></path>
+<polyline class="trace" style="stroke:#126a82" points="116.754,106.863 124.118,107.299 131.483,107.641 138.847,107.554 146.211,107.195"/>
+<circle style="fill:#126a82" cx="116.754" cy="106.863" r="2.5"></circle>
+<circle style="fill:#126a82" cx="124.118" cy="107.299" r="2.5"></circle>
+<circle style="fill:#126a82" cx="131.483" cy="107.641" r="2.5"></circle>
+<circle style="fill:#126a82" cx="138.847" cy="107.554" r="2.5"></circle>
+<circle style="fill:#126a82" cx="146.211" cy="107.195" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,106.863 124.118,105.116 131.483,103.228 138.847,101.134 146.211,98.965"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="106.863" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="124.118" cy="105.116" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="131.483" cy="103.228" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="138.847" cy="101.134" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="146.211" cy="98.965" r="2.5"></circle>
+<polyline class="trace" style="stroke:#45496b" points="116.754,106.863 124.118,105.552 131.483,104.006 138.847,101.825 146.211,99.297"/>
+<circle style="fill:#45496b" cx="116.754" cy="106.863" r="2.5"></circle>
+<circle style="fill:#45496b" cx="124.118" cy="105.552" r="2.5"></circle>
+<circle style="fill:#45496b" cx="131.483" cy="104.006" r="2.5"></circle>
+<circle style="fill:#45496b" cx="138.847" cy="101.825" r="2.5"></circle>
+<circle style="fill:#45496b" cx="146.211" cy="99.297" r="2.5"></circle>
+<polyline class="trace" style="stroke:#3e774c" points="116.754,106.863 124.118,105.552 131.483,104.006 138.847,101.825 146.211,99.297" stroke-dasharray="4 4"/>
+<circle style="fill:white;stroke:#3e774c" cx="116.754" cy="106.863" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="124.118" cy="105.552" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="131.483" cy="104.006" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="138.847" cy="101.825" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="146.211" cy="99.297" r="2.5"></circle>
+<polyline class="trace" style="stroke:#3e774c" points="359.769,105.028 367.133,109.772 374.498,114.587 381.862,119.268 389.226,124.011 396.590,128.742 403.954,133.657 411.318,138.646 418.682,143.779 426.046,148.762 433.410,153.661 440.774,158.902 448.138,164.731 455.502,171.134 462.867,177.991 470.231,185.326 477.595,192.837 484.959,200.291 492.323,207.666 499.687,214.757 507.051,221.461 514.415,227.035 521.779,226.776 529.143,222.345 536.507,218.073 543.872,214.420 551.236,211.234 558.600,208.819 565.964,207.612 573.328,207.473 580.692,208.524 588.056,209.961 595.420,212.252 602.784,215.092 610.148,217.562 617.512,219.549 624.877,221.332 632.241,222.966 639.605,224.616 646.969,226.061 654.333,226.650 661.697,226.863 669.061,226.955 676.425,226.277 683.789,225.387 691.153,224.656 698.517,223.936 705.882,222.971 713.246,221.797" stroke-dasharray="4 4"/>
+<circle style="fill:white;stroke:#3e774c" cx="359.769" cy="105.028" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="367.133" cy="109.772" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="374.498" cy="114.587" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="381.862" cy="119.268" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="389.226" cy="124.011" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="396.590" cy="128.742" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="403.954" cy="133.657" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="411.318" cy="138.646" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="418.682" cy="143.779" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="426.046" cy="148.762" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="433.410" cy="153.661" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="440.774" cy="158.902" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="448.138" cy="164.731" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="455.502" cy="171.134" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="462.867" cy="177.991" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="470.231" cy="185.326" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="477.595" cy="192.837" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="484.959" cy="200.291" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="492.323" cy="207.666" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="499.687" cy="214.757" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="507.051" cy="221.461" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="514.415" cy="227.035" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="521.779" cy="226.776" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="529.143" cy="222.345" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="536.507" cy="218.073" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="543.872" cy="214.420" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="551.236" cy="211.234" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="558.600" cy="208.819" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="565.964" cy="207.612" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="573.328" cy="207.473" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="580.692" cy="208.524" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="588.056" cy="209.961" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="595.420" cy="212.252" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="602.784" cy="215.092" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="610.148" cy="217.562" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="617.512" cy="219.549" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="624.877" cy="221.332" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="632.241" cy="222.966" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="639.605" cy="224.616" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="646.969" cy="226.061" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="654.333" cy="226.650" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="661.697" cy="226.863" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="669.061" cy="226.955" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="676.425" cy="226.277" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="683.789" cy="225.387" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="691.153" cy="224.656" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="698.517" cy="223.936" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="705.882" cy="222.971" r="2.5"></circle>
+<circle style="fill:white;stroke:#3e774c" cx="713.246" cy="221.797" r="2.5"></circle>
+<path d="M75 289 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="293">A</text>
+<path d="M207 289 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="293">B</text>
+<path d="M339 289 h16" stroke="#45496b" stroke-width="2"/><text x="361" y="293">A + B</text>
+<path d="M471 289 h16" stroke="#3e774c" stroke-width="2" stroke-dasharray="4 4"/><text x="493" y="293">Observed change</text>
+</svg>

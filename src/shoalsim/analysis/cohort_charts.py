@@ -16,10 +16,11 @@ _SPATIAL_PLOT_WIDTH = 440
 _PLOT_HEIGHT = 146
 _PANEL_HEIGHT = 222
 _TICKS = 5
+_MIN_CONNECTOR_LABEL_SPAN = 30
 
 
 @dataclass(frozen=True)
-class _Point:
+class ChartPoint:
     """A recorded or derived observation in chart units."""
 
     x: float | None
@@ -30,14 +31,30 @@ class _Point:
 
 
 @dataclass(frozen=True)
-class _Panel:
-    """A single series and its axis labels and optional reference lines."""
+class ChartSeries:
+    """A labelled trace with a stable visual identity."""
+
+    label: str
+    colour: str
+    points: Sequence[ChartPoint]
+    dashed: bool = False
+
+
+@dataclass(frozen=True)
+class ChartPanel:
+    """Plot traces on shared axes with optional references and connectors."""
 
     label: str
     x_label: str
-    points: Sequence[_Point]
+    points: Sequence[ChartPoint]
     references: tuple[float, ...] = ()
     equal_spatial_scale: bool = False
+    additional_series: Sequence[ChartSeries] = ()
+    primary_label: str = ""
+    primary_colour: str = "#126a82"
+    reference_label: str = ""
+    connectors: Sequence[tuple[ChartPoint, ChartPoint, str]] = ()
+    y_ticks: tuple[float, ...] = ()
 
 
 def _bounds(values: Sequence[float]) -> tuple[float, float]:
@@ -55,22 +72,34 @@ def _bounds(values: Sequence[float]) -> tuple[float, float]:
 
 
 def _render_panel(
-    panel: _Panel, top: int, time_bounds: tuple[float, float] | None
+    panel: ChartPanel,
+    top: int,
+    time_bounds: tuple[float, float] | None,
+    time_ticks: Sequence[float] = (),
 ) -> list[str]:
-    """Map one measured series to labelled axes and disjoint SVG traces.
+    """Map measured series to labelled axes and disjoint SVG traces.
 
     :param panel: Observations and their display labels.
     :param top: Pixel coordinate of the upper plot border.
     :param time_bounds: Shared time limits, or None for the spatial chart.
+    :param time_ticks: Recorded times to mark on a shared temporal axis.
     :return: SVG markup for the panel.
     """
+    series = (
+        ChartSeries(panel.primary_label, panel.primary_colour, panel.points),
+        *panel.additional_series,
+    )
+    all_points = [point for trace in series for point in trace.points]
     x_min, x_max = time_bounds or _bounds(
-        [point.x for point in panel.points if point.x is not None]
+        [point.x for point in all_points if point.x is not None]
     )
     y_min, y_max = _bounds(
-        [point.y for point in panel.points if point.y is not None]
+        [point.y for point in all_points if point.y is not None]
         + list(panel.references)
     )
+    if panel.y_ticks:
+        y_min, y_max = panel.y_ticks[0], panel.y_ticks[-1]
+
     width = _PLOT_WIDTH
     if panel.equal_spatial_scale:
         width = _SPATIAL_PLOT_WIDTH
@@ -91,75 +120,130 @@ def _render_panel(
         f"{escape(panel.x_label)}</text>",
         f'<path class="axes" d="M{_LEFT} {top} V{bottom} H{right}"/>',
     ]
-    for tick in range(_TICKS + 1):
-        portion = tick / _TICKS
-        x = _LEFT + width * portion
-        y = bottom - _PLOT_HEIGHT * portion
+    x_ticks = time_ticks or [
+        x_min + (x_max - x_min) * tick / _TICKS for tick in range(_TICKS + 1)
+    ]
+    for tick in x_ticks:
+        x = _LEFT + (tick - x_min) * x_scale
+        elements.append(
+            f'<text x="{x:.3f}" y="{bottom + 18}" text-anchor="middle">'
+            f"{tick:.6g}</text>"
+        )
+
+    y_ticks = panel.y_ticks or tuple(
+        y_min + (y_max - y_min) * tick / _TICKS for tick in range(_TICKS + 1)
+    )
+    for tick in y_ticks:
+        y = bottom - (tick - y_min) * y_scale
         elements.extend(
             (
                 f'<path class="grid" d="M{_LEFT} {y:.3f} H{right}"/>',
                 f'<text x="{_LEFT - 7}" y="{y + 4:.3f}" text-anchor="end">'
-                f"{y_min + (y_max - y_min) * portion:.6g}</text>",
-                f'<text x="{x:.3f}" y="{bottom + 18}" text-anchor="middle">'
-                f"{x_min + (x_max - x_min) * portion:.6g}</text>",
+                f"{tick:.6g}</text>",
             )
         )
 
+    reference_label = panel.reference_label or "Configured individual steering limit"
     for reference in panel.references:
         y = bottom - (reference - y_min) * y_scale
         elements.append(
             f'<path class="reference" d="M{_LEFT} {y:.3f} H{right}">'
-            f"<title>Individual steering limit: {reference:+g} °/s</title></path>"
+            f"<title>{escape(reference_label)} ({reference:g})</title></path>"
         )
 
-    if panel.references:
+    if panel.references and not panel.additional_series:
         elements.append(
             f'<text x="{_LEFT}" y="{bottom + 39}">'
-            "Dashed lines: configured individual steering limit</text>"
+            f"Dashed: {escape(reference_label)}</text>"
         )
 
-    if any(point.membership_change for point in panel.points):
+    if any(point.membership_change for point in all_points):
         elements.append(
             f'<text x="{_LEFT}" y="{bottom + 39}">'
             "Ring: first sample with a changed group assignment</text>"
         )
 
-    has_points = False
-    for segment, points in groupby(
-        panel.points,
-        key=lambda point: (
-            point.segment if point.x is not None and point.y is not None else None
-        ),
-    ):
-        if segment is None:
-            continue
-
-        marks = [
-            (
-                _LEFT + (point.x - x_min) * x_scale,
-                bottom - (point.y - y_min) * y_scale,
-                point,
+    for first, second, label in panel.connectors:
+        x1 = _LEFT + (first.x - x_min) * x_scale
+        y1 = bottom - (first.y - y_min) * y_scale
+        x2 = _LEFT + (second.x - x_min) * x_scale
+        y2 = bottom - (second.y - y_min) * y_scale
+        elements.append(
+            f'<path class="connector" d="M{x1:.3f} {y1:.3f} L{x2:.3f} {y2:.3f}">'
+            f"<title>{escape(first.label)} ↔ {escape(second.label)}</title></path>"
+        )
+        if abs(x2 - x1) > _MIN_CONNECTOR_LABEL_SPAN:
+            elements.append(
+                f'<text class="annotation" x="{(x1 + x2) / 2:.3f}" '
+                f'y="{(y1 + y2) / 2 - 4:.3f}" text-anchor="middle">'
+                f"{escape(label)}</text>"
             )
-            for point in points
-            if point.x is not None and point.y is not None
-        ]
-        if not marks:
-            continue
 
-        has_points = True
-        if len(marks) > 1:
-            coordinates = " ".join(f"{x:.3f},{y:.3f}" for x, y, _ in marks)
-            elements.append(f'<polyline class="trace" points="{coordinates}"/>')
+    has_points = False
+    for trace in series:
+        dash = ' stroke-dasharray="4 4"' if trace.dashed else ""
+        for segment, points in groupby(
+            trace.points,
+            key=lambda point: (
+                point.segment if point.x is not None and point.y is not None else None
+            ),
+        ):
+            if segment is None:
+                continue
 
-        for x, y, point in marks:
-            if point.membership_change:
+            marks = [
+                (
+                    _LEFT + (point.x - x_min) * x_scale,
+                    bottom - (point.y - y_min) * y_scale,
+                    point,
+                )
+                for point in points
+                if point.x is not None and point.y is not None
+            ]
+            if not marks:
+                continue
+
+            has_points = True
+            if len(marks) > 1:
+                coordinates = " ".join(f"{x:.3f},{y:.3f}" for x, y, _ in marks)
                 elements.append(
-                    f'<circle class="change" cx="{x:.3f}" cy="{y:.3f}" r="5"/>'
+                    f'<polyline class="trace" style="stroke:{trace.colour}" '
+                    f'points="{coordinates}"{dash}/>'
                 )
 
-            label = f"<title>{escape(point.label)}</title>" if point.label else ""
+            for x, y, point in marks:
+                if point.membership_change:
+                    elements.append(
+                        f'<circle class="change" cx="{x:.3f}" cy="{y:.3f}" r="5"/>'
+                    )
+
+                label = f"<title>{escape(point.label)}</title>" if point.label else ""
+                marker = (
+                    f"fill:white;stroke:{trace.colour}"
+                    if trace.dashed
+                    else f"fill:{trace.colour}"
+                )
+                elements.append(
+                    f'<circle style="{marker}" cx="{x:.3f}" '
+                    f'cy="{y:.3f}" r="2.5">{label}</circle>'
+                )
+
+    if panel.primary_label:
+        for index, trace in enumerate(series):
+            x = _LEFT + 132 * index
+            y = bottom + 57
+            dash = ' stroke-dasharray="4 4"' if trace.dashed else ""
             elements.append(
-                f'<circle cx="{x:.3f}" cy="{y:.3f}" r="2.5">{label}</circle>'
+                f'<path d="M{x} {y - 4} h16" stroke="{trace.colour}" '
+                f'stroke-width="2"{dash}/>'
+                f'<text x="{x + 22}" y="{y}">{escape(trace.label)}</text>'
+            )
+
+        if panel.references and panel.additional_series and panel.reference_label:
+            x = _LEFT + 132 * len(series)
+            elements.append(
+                f'<text x="{x}" y="{bottom + 57}">'
+                f"Dashed: {escape(reference_label)}</text>"
             )
 
     if not has_points:
@@ -170,19 +254,29 @@ def _render_panel(
     return elements
 
 
-def _svg(title: str, panels: Sequence[_Panel], times: Sequence[float] = ()) -> bytes:
+def render_svg(
+    title: str,
+    panels: Sequence[ChartPanel],
+    times: Sequence[float] = (),
+    *,
+    subtitle: str = "",
+    recorded_ticks: bool = False,
+) -> bytes:
     """Assemble a standalone chart with consistent presentation across panels.
 
     :param title: Chart title.
     :param panels: Panels in display order.
     :param times: Recorded window for charts with a shared time axis.
+    :param subtitle: Optional cohort identities accompanying the chart title.
+    :param recorded_ticks: Label the temporal axis with selected recorded times.
     :return: UTF-8 SVG.
     """
-    height = 56 + len(panels) * _PANEL_HEIGHT
+    header_offset = 20 if subtitle else 0
+    height = 56 + header_offset + len(panels) * _PANEL_HEIGHT
     width = _WIDTH if times else _LEFT + _SPATIAL_PLOT_WIDTH + 40
     elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-        f'role="img" aria-label="{escape(title, quote=True)}">',
+        f'role="img" aria-label="{escape(f"{title} {subtitle}".strip(), quote=True)}">',
         f"<title>{escape(title)}</title>",
         '<rect width="100%" height="100%" fill="white"/>',
         "<style>",
@@ -192,12 +286,28 @@ def _svg(title: str, panels: Sequence[_Panel], times: Sequence[float] = ()) -> b
         ".trace{stroke:#126a82;stroke-width:1.7;fill:none}",
         ".reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}",
         ".change{fill:white;stroke:#9b461e;stroke-width:1.5}",
+        ".connector{fill:none;stroke:#80939c;stroke-dasharray:3 3}",
+        ".annotation{fill:#435b65;font-size:10px}",
         "</style>",
         f'<text class="heading" x="{_LEFT}" y="31">{escape(title)}</text>',
     ]
+    if subtitle:
+        elements.append(f'<text x="{_LEFT}" y="51">{escape(subtitle)}</text>')
+
     bounds = _bounds(times) if times else None
+    time_ticks = []
+    if recorded_ticks and times:
+        stride = max(1, (len(times) - 1 + _TICKS - 1) // _TICKS)
+        time_ticks = list(times[::stride])
+        if times[-1] != time_ticks[-1]:
+            time_ticks.append(times[-1])
+
     for index, panel in enumerate(panels):
-        elements.extend(_render_panel(panel, 70 + index * _PANEL_HEIGHT, bounds))
+        elements.extend(
+            _render_panel(
+                panel, 70 + header_offset + index * _PANEL_HEIGHT, bounds, time_ticks
+            )
+        )
 
     return ("\n".join([*elements, "</svg>"]) + "\n").encode("utf-8")
 
@@ -226,10 +336,12 @@ def render_cohort_charts(
         points = []
         for sample in samples:
             value = getattr(sample.metrics, metric.field)
-            points.append(_Point(sample.time, value, 1 if value is not None else None))
+            points.append(
+                ChartPoint(sample.time, value, 1 if value is not None else None)
+            )
 
         organisation.append(
-            _Panel(f"{metric.label} ({metric.unit})", time_label, points)
+            ChartPanel(f"{metric.label} ({metric.unit})", time_label, points)
         )
 
     trajectory = []
@@ -245,16 +357,16 @@ def render_cohort_charts(
             and sample.assignments != previous_assignments
         )
         trajectory.append(
-            _Point(*sample.centre, sample.trajectory_segment, label, changed)
+            ChartPoint(*sample.centre, sample.trajectory_segment, label, changed)
         )
         previous_assignments = sample.assignments
 
     course = [
-        _Point(row.midpoint_s, row.unwrapped_course_deg, row.course_segment)
+        ChartPoint(row.midpoint_s, row.unwrapped_course_deg, row.course_segment)
         for row in intervals
     ]
     rates = [
-        _Point(
+        ChartPoint(
             row.midpoint_s,
             row.rate_deg_per_s,
             1 if row.rate_deg_per_s is not None else None,
@@ -262,11 +374,11 @@ def render_cohort_charts(
         for row in turns
     ]
     charts = {
-        "organisation": _svg("Cohort organisation", organisation, times),
-        "trajectory": _svg(
+        "organisation": render_svg("Cohort organisation", organisation, times),
+        "trajectory": render_svg(
             "Centroid trajectory",
             [
-                _Panel(
+                ChartPanel(
                     "Centroid y (BL)",
                     "Centroid x (BL)",
                     trajectory,
@@ -274,11 +386,11 @@ def render_cohort_charts(
                 )
             ],
         ),
-        "course": _svg(
+        "course": render_svg(
             "Centroid course and turning",
             [
-                _Panel("Unwrapped course (°)", time_label, course),
-                _Panel(
+                ChartPanel("Unwrapped course (°)", time_label, course),
+                ChartPanel(
                     "Course-change rate (°/s)",
                     time_label,
                     rates,
@@ -289,22 +401,22 @@ def render_cohort_charts(
         ),
     }
     if samples[0].pair_heading_difference_deg is not None:
-        charts["pair"] = _svg(
+        charts["pair"] = render_svg(
             "Two-fish cohesion",
             [
-                _Panel(
+                ChartPanel(
                     "Separation (BL)",
                     time_label,
                     [
-                        _Point(sample.time, sample.pair_separation_bl)
+                        ChartPoint(sample.time, sample.pair_separation_bl)
                         for sample in samples
                     ],
                 ),
-                _Panel(
+                ChartPanel(
                     "Heading difference (°)",
                     time_label,
                     [
-                        _Point(sample.time, sample.pair_heading_difference_deg)
+                        ChartPoint(sample.time, sample.pair_heading_difference_deg)
                         for sample in samples
                     ],
                 ),

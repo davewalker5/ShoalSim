@@ -115,9 +115,7 @@ def cohort_csv(samples: Sequence[CohortSample], size: int) -> bytes:
     return stream.getvalue().encode("utf-8")
 
 
-def rows_csv[Row: (MovementInterval, CourseChange)](
-    row_type: type[Row], rows: Sequence[Row]
-) -> bytes:
+def rows_csv[Row](row_type: type[Row], rows: Sequence[Row]) -> bytes:
     """Encode interval measurements, leaving unavailable values blank.
 
     :param row_type: Dataclass that defines the fields even for an empty series.

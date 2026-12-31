@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 298" role="img" aria-label="Potential for behavioural interaction A · G3   /   B · G37">
+<title>Potential for behavioural interaction</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+.connector{fill:none;stroke:#80939c;stroke-dasharray:3 3}
+.annotation{fill:#435b65;font-size:10px}
+</style>
+<text class="heading" x="75" y="31">Potential for behavioural interaction</text>
+<text x="75" y="51">A · G3   /   B · G37</text>
+<text class="label" x="75" y="80">Directional upper bounds and separation (BL)</text>
+<text x="755" y="275" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 90 V236 H755"/>
+<text x="116.754" y="254" text-anchor="middle">6.5</text>
+<text x="265.877" y="254" text-anchor="middle">7.5</text>
+<text x="415.000" y="254" text-anchor="middle">8.5</text>
+<text x="564.123" y="254" text-anchor="middle">9.5</text>
+<text x="713.246" y="254" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 236.000 H755"/>
+<text x="68" y="240.000" text-anchor="end">3.17109</text>
+<path class="grid" d="M75 206.800 H755"/>
+<text x="68" y="210.800" text-anchor="end">6.81589</text>
+<path class="grid" d="M75 177.600 H755"/>
+<text x="68" y="181.600" text-anchor="end">10.4607</text>
+<path class="grid" d="M75 148.400 H755"/>
+<text x="68" y="152.400" text-anchor="end">14.1055</text>
+<path class="grid" d="M75 119.200 H755"/>
+<text x="68" y="123.200" text-anchor="end">17.7503</text>
+<path class="grid" d="M75 90.000 H755"/>
+<text x="68" y="94.000" text-anchor="end">21.3951</text>
+<path class="reference" d="M75 141.234 H755"><title>Outer attraction radius (15)</title></path>
+<polyline class="trace" style="stroke:#126a82" points="116.754,125.573 191.316,114.452 265.877,102.736 340.439,98.965 415.000,100.268 489.561,112.772 564.123,134.655 638.684,157.623 713.246,176.921"/>
+<circle style="fill:#126a82" cx="116.754" cy="125.573" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="114.452" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="102.736" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="98.965" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="100.268" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="112.772" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="134.655" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="157.623" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="176.921" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,173.495 191.316,160.465 265.877,152.027 340.439,150.987 415.000,157.406 489.561,169.028 564.123,183.179 638.684,197.521 713.246,211.990"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="173.495" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="160.465" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="152.027" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="150.987" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="157.406" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="169.028" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="183.179" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="197.521" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="211.990" r="2.5"></circle>
+<polyline class="trace" style="stroke:#45496b" points="116.754,184.335 191.316,170.680 265.877,162.304 340.439,161.999 415.000,169.744 489.561,182.894 564.123,197.991 638.684,212.788 713.246,227.035"/>
+<circle style="fill:#45496b" cx="116.754" cy="184.335" r="2.5"></circle>
+<circle style="fill:#45496b" cx="191.316" cy="170.680" r="2.5"></circle>
+<circle style="fill:#45496b" cx="265.877" cy="162.304" r="2.5"></circle>
+<circle style="fill:#45496b" cx="340.439" cy="161.999" r="2.5"></circle>
+<circle style="fill:#45496b" cx="415.000" cy="169.744" r="2.5"></circle>
+<circle style="fill:#45496b" cx="489.561" cy="182.894" r="2.5"></circle>
+<circle style="fill:#45496b" cx="564.123" cy="197.991" r="2.5"></circle>
+<circle style="fill:#45496b" cx="638.684" cy="212.788" r="2.5"></circle>
+<circle style="fill:#45496b" cx="713.246" cy="227.035" r="2.5"></circle>
+<path d="M75 289 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="293">A → B bound</text>
+<path d="M207 289 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="293">B → A bound</text>
+<path d="M339 289 h16" stroke="#45496b" stroke-width="2"/><text x="361" y="293">Separation</text>
+<text x="471" y="293">Dashed: Outer attraction radius</text>
+</svg>

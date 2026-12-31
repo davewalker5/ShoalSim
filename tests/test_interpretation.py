@@ -180,7 +180,7 @@ def test_cli_uses_existing_json_and_preserves_analysis(
 
 
 @pytest.mark.parametrize(
-    "option", ["-an", "-va", "-th=0", "-ot=0", "-as=analysis.xlsx"]
+    "option", ["--analyse", "-va", "-th=0", "-ot=0", "-as=analysis.xlsx"]
 )
 def test_cli_rejects_analysis_options(tmp_path: Path, option: str) -> None:
     """Require independent operation with the historical settings.
