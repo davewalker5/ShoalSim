@@ -198,14 +198,15 @@ def _rows(path: Path) -> list[dict[str, str]]:
 def test_baseline_run_01(name: str, tmp_path: Path) -> None:
     """Reproduce full-precision sample results, movement and matching chart exports.
 
-    :param name: Reference cohort stem in the original run's directory.
+    :param name: Reference cohort stem in its published cohort directory.
     :param tmp_path: Destination for the ephemeral CLI outputs.
     """
     output = tmp_path / f"{name}.csv"
+    cohort_dir = _BASELINE / f"{name}-cohort"
     selection = (
         ["--group", "G37", "--snapshot", "7"]
         if name == "g37"
-        else ["--fish-file", str(_BASELINE / "g3.fish.txt")]
+        else ["--fish-file", str(cohort_dir / f"{name}.fish.txt")]
     )
     args = [
         "--analyse",
@@ -224,7 +225,7 @@ def test_baseline_run_01(name: str, tmp_path: Path) -> None:
     ]
     assert main(args) == 0
     rows = _rows(output)
-    reference = _rows(_BASELINE / f"{name}.csv")
+    reference = _rows(cohort_dir / f"{name}.csv")
     for observed, expected in zip(rows, reference, strict=True):
         for field in (
             "time_s",

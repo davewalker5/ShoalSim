@@ -336,10 +336,11 @@ def test_baseline_comparison_cli(tmp_path: Path) -> None:
     assert metadata["coordinates"]["spatially_unwrapped_samples"] == 0
     assert metadata["model_parameters"]["group_distance_bl"] == 5
     for suffix, published in (("a", "g3"), ("b", "g37")):
-        ids = (_BASELINE / f"{published}.fish.txt").read_text().split()
+        cohort_dir = _BASELINE / f"{published}-cohort"
+        ids = (cohort_dir / f"{published}.fish.txt").read_text().split()
         assert metadata[f"cohort_{suffix}"]["fish_ids"] == list(map(int, ids))
         actual_rows = _read_rows(output.with_suffix(f".{suffix}.csv"))
-        expected_rows = _read_rows(_BASELINE / f"{published}.csv")
+        expected_rows = _read_rows(cohort_dir / f"{published}.csv")
         measured_fields = {
             "polarisation",
             "rotational_order",
