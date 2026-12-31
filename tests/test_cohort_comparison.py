@@ -338,9 +338,31 @@ def test_baseline_comparison_cli(tmp_path: Path) -> None:
     for suffix, published in (("a", "g3"), ("b", "g37")):
         ids = (_BASELINE / f"{published}.fish.txt").read_text().split()
         assert metadata[f"cohort_{suffix}"]["fish_ids"] == list(map(int, ids))
-        assert _read_rows(output.with_suffix(f".{suffix}.csv")) == _read_rows(
-            _BASELINE / f"{published}.csv"
-        )
+        actual_rows = _read_rows(output.with_suffix(f".{suffix}.csv"))
+        expected_rows = _read_rows(_BASELINE / f"{published}.csv")
+        measured_fields = {
+            "polarisation",
+            "rotational_order",
+            "mean_nearest_neighbour_distance",
+            "radius_of_gyration",
+            "mean_speed",
+            "centroid_x_bl",
+            "centroid_y_bl",
+            "pair_separation_bl",
+            "pair_heading_difference_deg",
+        }
+
+        # Floating-point reductions can differ in their final digits across platforms.
+        for actual, expected in zip(actual_rows, expected_rows, strict=True):
+            assert actual.keys() == expected.keys()
+            for field, value in expected.items():
+                if field in measured_fields and value:
+                    assert actual[field], field
+                    assert float(actual[field]) == pytest.approx(
+                        float(value), rel=0, abs=1e-12
+                    ), field
+                else:
+                    assert actual[field] == value, field
 
     samples = _read_rows(output)
     intervals = _read_rows(output.with_suffix(".intervals.csv"))
