@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" role="img" aria-labelledby="title desc">
+<title id="title">Constructing the directional weighting vector over a sampling interval</title>
+<desc id="desc">Panel one shows G3 and G37 centroids at samples i and i plus one, with arrows connecting the centroids at each sample and dashed arrows representing movement of both cohorts. Panel two translates both relative position vectors to a common origin and draws their average to the midpoint between their tips. Panel three divides the average vector by the mean of the two separation distances. The resulting dimensionless weighting vector is plotted relative to a unit circle; it has the same direction as the average vector and its magnitude is less than one in this example. The geometry is illustrative.</desc>
+<defs>
+  <marker id="initial" markerWidth="13" markerHeight="13" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0 L10 5 L0 10 Z" fill="#526477"/></marker>
+  <marker id="final" markerWidth="13" markerHeight="13" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0 L10 5 L0 10 Z" fill="#087e80"/></marker>
+  <marker id="average" markerWidth="14" markerHeight="14" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0 L10 5 L0 10 Z" fill="#b45b08"/></marker>
+  <marker id="movement" markerWidth="11" markerHeight="11" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0 L10 5 L0 10 Z" fill="#8794a2"/></marker>
+</defs>
+<rect width="960" height="620" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#253240" font-size="18">
+  <text x="35" y="31" font-size="20" font-weight="bold">1. Relative positions as cohorts move</text>
+  <text x="505" y="31" font-size="20" font-weight="bold">2. Vectors at a common origin</text>
+  <path d="M480 48 V378 M35 393 H925" fill="none" stroke="#d9e0e5" stroke-width="1.5"/>
+  <!-- Panel 1: cohort movement (dashed) and simultaneous relative positions (solid). -->
+  <path d="M70 220 L175 225" stroke="#8794a2" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#movement)"/>
+  <path d="M310 320 L275 75" stroke="#8794a2" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#movement)"/>
+  <path d="M70 220 L310 320" stroke="#526477" stroke-width="2.8" fill="none" marker-end="url(#initial)"/>
+  <path d="M175 225 L275 75" stroke="#087e80" stroke-width="2.8" fill="none" marker-end="url(#final)"/>
+  <circle cx="70" cy="220" r="5" fill="#526477"/><circle cx="310" cy="320" r="5" fill="#526477"/>
+  <circle cx="175" cy="225" r="5" fill="#087e80"/><circle cx="275" cy="75" r="5" fill="#087e80"/>
+  <text x="43" y="245" fill="#526477" font-weight="bold">G3 (i)</text>
+  <text x="310" y="345" fill="#526477" font-weight="bold" text-anchor="middle">G37 (i)</text>
+  <text x="175" y="204" fill="#087e80" font-weight="bold" text-anchor="middle">G3 (i+1)</text>
+  <text x="275" y="62" fill="#087e80" font-weight="bold" text-anchor="middle">G37 (i+1)</text>
+  <text x="180" y="286" fill="#526477" font-size="20" font-weight="bold" font-style="italic">r<tspan baseline-shift="sub" font-size="14">i</tspan></text>
+  <text x="252" y="158" fill="#087e80" font-size="20" font-weight="bold" font-style="italic">r<tspan baseline-shift="sub" font-size="14">i+1</tspan></text>
+  <path d="M90 365 H129" stroke="#8794a2" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#movement)"/>
+  <text x="140" y="371" fill="#526477" font-size="16">Movement of each centroid</text>
+  <!-- Panel 2: identical relative vectors after translating origins. -->
+  <path d="M750 320 L610 70" stroke="#a0aab5" stroke-width="1.5" stroke-dasharray="4 5" fill="none"/>
+  <path d="M510 220 L750 320" stroke="#526477" stroke-width="2.8" fill="none" marker-end="url(#initial)"/>
+  <path d="M510 220 L610 70" stroke="#087e80" stroke-width="2.8" fill="none" marker-end="url(#final)"/>
+  <path d="M510 220 L680.0 195.0" stroke="#b45b08" stroke-width="3.5" stroke-dasharray="8 4" fill="none" marker-end="url(#average)"/>
+  <circle cx="510" cy="220" r="5" fill="#253240"/>
+  <circle cx="680.0" cy="195.0" r="4" fill="#b45b08"/>
+  <text x="510" y="249" font-size="16">Common origin</text>
+  <text x="626" y="61" fill="#087e80" font-weight="bold">Final relative position</text>
+  <text x="626" y="85" fill="#087e80" font-size="20" font-weight="bold" font-style="italic">r<tspan baseline-shift="sub" font-size="14">i+1</tspan></text>
+  <text x="765" y="329" fill="#526477" font-weight="bold">Initial relative</text>
+  <text x="765" y="350" fill="#526477" font-weight="bold">position, <tspan font-style="italic">r</tspan><tspan baseline-shift="sub" font-size="12">i</tspan></text>
+  <text x="720" y="171" fill="#b45b08" font-weight="bold">Average vector</text>
+  <text x="720" y="192" fill="#b45b08" font-size="16">Direction of <tspan font-weight="bold" font-style="italic">w</tspan><tspan baseline-shift="sub" font-size="11">i</tspan></text>
+  <!-- Panel 3: formula and dimensionless geometry, with the unit circle defining a new scale. -->
+  <text x="35" y="426" font-size="20" font-weight="bold">3. Scale by the average inter-centroid distance</text>
+  <text x="43" y="491" font-size="24" font-weight="bold" font-style="italic">w<tspan baseline-shift="sub" font-size="16">i</tspan><tspan font-weight="normal" font-style="normal"> =</tspan></text>
+  <text x="250" y="472" text-anchor="middle" font-size="23">(<tspan font-weight="bold" font-style="italic">r</tspan><tspan baseline-shift="sub" font-size="15">i</tspan> + <tspan font-weight="bold" font-style="italic">r</tspan><tspan baseline-shift="sub" font-size="15">i+1</tspan>) / 2</text>
+  <path d="M125 482 H375" stroke="#253240" stroke-width="1.8"/>
+  <text x="250" y="509" text-anchor="middle" font-size="23">(<tspan font-style="italic">D</tspan><tspan baseline-shift="sub" font-size="15">i</tspan> + <tspan font-style="italic">D</tspan><tspan baseline-shift="sub" font-size="15">i+1</tspan>) / 2</text>
+  <text x="43" y="555" font-size="18">The direction is unchanged; the length is now dimensionless.</text>
+  <text x="43" y="579" font-size="17" fill="#526477">Its magnitude can be less than one when relative directions differ.</text>
+  <circle cx="777" cy="487" r="68" stroke="#a0aab5" stroke-width="1.7" stroke-dasharray="5 4" fill="none"/>
+  <path d="M777 487 L829.512 479.278" stroke="#b45b08" stroke-width="3.5" fill="none" marker-end="url(#average)"/>
+  <circle cx="777" cy="487" r="4" fill="#253240"/>
+  <text x="813" y="460" fill="#b45b08" font-size="24" font-weight="bold" font-style="italic" text-anchor="middle">w<tspan baseline-shift="sub" font-size="15">i</tspan></text>
+  <text x="777" y="578" text-anchor="middle" font-size="16">Unit circle (radius 1)</text>
+  <text x="777" y="598" text-anchor="middle" font-size="15" fill="#526477">Dimensionless scale</text>
+</g>
+</svg>
