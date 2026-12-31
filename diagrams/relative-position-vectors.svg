@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="title description">
+  <title id="title">Relative-position vectors over a sampling interval</title>
+  <desc id="description">The initial and final relative-position vectors are drawn from a common origin. The tip of the average vector lies midway between their tips. The average vector points in the same direction as the dimensionless directional weighting vector w sub i, which is obtained by dividing it by the average separation.</desc>
+  <defs>
+    <marker id="arrow-initial" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#526477"/>
+    </marker>
+    <marker id="arrow-final" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#087e80"/>
+    </marker>
+    <marker id="arrow-mean" markerWidth="14" markerHeight="14" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#b45b08"/>
+    </marker>
+  </defs>
+  <rect width="900" height="420" fill="#fff"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#253240">
+    <!-- The endpoints are (755, 310) and (460, 75). Their exact midpoint is (607.5, 192.5). -->
+    <path d="M460 75 L755 310" fill="none" stroke="#a6b0bb" stroke-width="1.8" stroke-dasharray="4 5"/>
+    <path d="M90 350 L755 310" fill="none" stroke="#526477" stroke-width="2.8" marker-end="url(#arrow-initial)"/>
+    <path d="M90 350 L460 75" fill="none" stroke="#087e80" stroke-width="2.8" marker-end="url(#arrow-final)"/>
+    <path d="M90 350 L607.5 192.5" fill="none" stroke="#b45b08" stroke-width="3.6" stroke-dasharray="9 5" marker-end="url(#arrow-mean)"/>
+    <circle cx="90" cy="350" r="5.2" fill="#253240"/>
+    <text x="90" y="382" text-anchor="middle" font-size="17">Common origin</text>
+    <text x="475" y="47" fill="#087e80" font-weight="bold">Final relative position</text>
+    <text x="475" y="69" font-size="20" font-weight="bold" font-style="italic" fill="#087e80">r<tspan baseline-shift="sub" font-size="13">i+1</tspan></text>
+    <text x="750" y="345" text-anchor="end" fill="#526477" font-weight="bold">Initial relative position</text>
+    <text x="750" y="368" text-anchor="end" fill="#526477" font-size="20" font-weight="bold" font-style="italic">r<tspan baseline-shift="sub" font-size="13">i</tspan></text>
+    <text x="624" y="151" fill="#b45b08" font-weight="bold">Average relative</text>
+    <text x="624" y="174" fill="#b45b08" font-weight="bold">position vector</text>
+    <text x="624" y="198" font-size="17" fill="#b45b08">Direction of <tspan font-weight="bold" font-style="italic">w</tspan><tspan baseline-shift="sub" font-size="12">i</tspan></text>
+  </g>
+</svg>

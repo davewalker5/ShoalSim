@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="475" viewBox="0 0 900 475" role="img" aria-labelledby="title desc">
+<title id="title">Converting signed separation rates to changes in distance</title>
+<desc id="desc">The two panels depict the 8.5 to 9.0 second sampling interval. G3 has an average signed contribution of minus 0.49 body lengths per second, and G37 has a contribution of minus 2.80. The rectangles have equal widths of 0.5 seconds and heights proportional to the absolute rates on the same scale. Both rectangles fall below zero, so their signed areas are negative. Multiplying rates by 0.5 seconds gives minus 0.245 and minus 1.400 body lengths respectively, using the rounded rates from the article.</desc>
+<rect width="900" height="475" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#253240" font-size="18">
+<text x="450" y="28" text-anchor="middle" font-size="20" font-weight="bold">Sampling interval: 8.5–9.0 s</text>
+<text x="31" y="201" transform="rotate(-90 31 201)" text-anchor="middle" fill="#526477" font-size="17">Signed separation rate (BL/s)</text>
+<path d="M450 52 V408" fill="none" stroke="#e0e5e9" stroke-width="1.4"/>
+<text x="255.0" y="61" text-anchor="middle" fill="#526477" font-size="20" font-weight="bold">G3 contribution</text>
+<line x1="135" y1="88" x2="375" y2="88" stroke="#526477" stroke-width="1.7" />
+<text x="125" y="94" text-anchor="end" fill="#526477" font-size="16">0</text>
+<line x1="135" y1="158" x2="375" y2="158" stroke="#dbe2e8" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="125" y="164" text-anchor="end" fill="#526477" font-size="16">−1</text>
+<line x1="135" y1="228" x2="375" y2="228" stroke="#dbe2e8" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="125" y="234" text-anchor="end" fill="#526477" font-size="16">−2</text>
+<line x1="135" y1="298" x2="375" y2="298" stroke="#dbe2e8" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="125" y="304" text-anchor="end" fill="#526477" font-size="16">−3</text>
+<rect x="145" y="88" width="220" height="34.3" fill="#e0e7ee" stroke="#526477" stroke-width="2"/>
+<path d="M145 122.3 V306 M365 122.3 V306" fill="none" stroke="#a0aab5" stroke-width="1.2" stroke-dasharray="4 4"/>
+<text x="255.0" y="111.2" text-anchor="middle" font-size="19" font-weight="bold" fill="#526477">−0.49 BL/s</text>
+<text x="145" y="327" text-anchor="middle" font-size="17" fill="#526477">8.5 s</text>
+<text x="365" y="327" text-anchor="middle" font-size="17" fill="#526477">9.0 s</text>
+<path d="M145 339 V347 H365 V339" fill="none" stroke="#526477" stroke-width="1.5"/>
+<text x="255.0" y="370" text-anchor="middle" font-size="18" fill="#526477">Interval duration: 0.5 s</text>
+<text x="255.0" y="400" text-anchor="middle" font-size="20" font-weight="bold" fill="#526477">Signed area = −0.245 BL</text>
+<text x="675.0" y="61" text-anchor="middle" fill="#087e80" font-size="20" font-weight="bold">G37 contribution</text>
+<line x1="555" y1="88" x2="795" y2="88" stroke="#526477" stroke-width="1.7" />
+<text x="545" y="94" text-anchor="end" fill="#526477" font-size="16">0</text>
+<line x1="555" y1="158" x2="795" y2="158" stroke="#dbe2e8" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="545" y="164" text-anchor="end" fill="#526477" font-size="16">−1</text>
+<line x1="555" y1="228" x2="795" y2="228" stroke="#dbe2e8" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="545" y="234" text-anchor="end" fill="#526477" font-size="16">−2</text>
+<line x1="555" y1="298" x2="795" y2="298" stroke="#dbe2e8" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="545" y="304" text-anchor="end" fill="#526477" font-size="16">−3</text>
+<rect x="565" y="88" width="220" height="196.0" fill="#d6efed" stroke="#087e80" stroke-width="2"/>
+<path d="M565 284.0 V306 M785 284.0 V306" fill="none" stroke="#a0aab5" stroke-width="1.2" stroke-dasharray="4 4"/>
+<text x="675.0" y="116.0" text-anchor="middle" font-size="19" font-weight="bold" fill="#087e80">−2.80 BL/s</text>
+<text x="565" y="327" text-anchor="middle" font-size="17" fill="#526477">8.5 s</text>
+<text x="785" y="327" text-anchor="middle" font-size="17" fill="#526477">9.0 s</text>
+<path d="M565 339 V347 H785 V339" fill="none" stroke="#087e80" stroke-width="1.5"/>
+<text x="675.0" y="370" text-anchor="middle" font-size="18" fill="#087e80">Interval duration: 0.5 s</text>
+<text x="675.0" y="400" text-anchor="middle" font-size="20" font-weight="bold" fill="#087e80">Signed area = −1.400 BL</text>
+<path d="M75 419 H825" fill="none" stroke="#dbe2e8"/>
+<text x="450" y="445" text-anchor="middle" font-size="16">Signed distance change = average signed rate × interval duration</text>
+<text x="450" y="466" text-anchor="middle" font-size="15" fill="#526477">Repeat for each interval and accumulate the signed changes.</text>
+</g>
+</svg>
