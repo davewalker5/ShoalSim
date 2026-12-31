@@ -1,0 +1,304 @@
+{
+  "schema_version": 2,
+  "shoalsim_version": "1.17.0",
+  "model_version": 1,
+  "metrics_version": 3,
+  "recording": {
+    "path": "/Users/dave/Workbench/Development/Projects/ShoalSim/data/experiments/001-baseline/04/recording.json",
+    "sha256": "5435576df81199e263d20af1da00a80d0d8bd0d7bda9f285f460fc4ecd7faf3a",
+    "schema_version": 3,
+    "seed": 789,
+    "population": 100,
+    "time_step_s": 0.05,
+    "sample_interval_steps": 10,
+    "interrupted": false
+  },
+  "analysis_preset": null,
+  "group_workbook": {
+    "path": "/Users/dave/Workbench/Development/Projects/ShoalSim/data/experiments/001-baseline/04/analysis.xlsx",
+    "schema_version": 8,
+    "group_distance_bl": 5.0
+  },
+  "selection": {
+    "method": "group",
+    "group": "G9",
+    "at_s": 132.5,
+    "recorded_at_s": 132.5
+  },
+  "fish_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    6,
+    9,
+    10,
+    13,
+    15,
+    18,
+    19,
+    20,
+    21,
+    22,
+    25,
+    26,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    39,
+    40,
+    42,
+    43,
+    44,
+    46,
+    48,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    58,
+    60,
+    61,
+    63,
+    64,
+    67,
+    71,
+    72,
+    73,
+    74,
+    76,
+    77,
+    78,
+    79,
+    81,
+    83,
+    86,
+    87,
+    90,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97
+  ],
+  "cohort_size": 64,
+  "fish_id_convention": "Zero-based recording order",
+  "fish_file": "comparison.a.fish.txt",
+  "interval": {
+    "requested_start_s": 132.5,
+    "requested_end_s": 173.0,
+    "first_sample_s": 132.5,
+    "last_sample_s": 173.0,
+    "sample_count": 82
+  },
+  "outputs": {
+    "samples": "comparison.a.csv",
+    "movement": "comparison.a.movement.csv",
+    "turning": "comparison.a.turning.csv",
+    "charts": {}
+  },
+  "metrics": {
+    "units": {
+      "polarisation": "unitless",
+      "rotational_order": "unitless",
+      "mean_nearest_neighbour_distance": "BL",
+      "radius_of_gyration": "BL",
+      "mean_speed": "BL/s",
+      "close_encounters": "pairs",
+      "time_s": "s",
+      "centroid_x_bl": "BL",
+      "centroid_y_bl": "BL"
+    },
+    "boundary": "Periodic",
+    "arena_size_bl": [
+      100.0,
+      65.0
+    ],
+    "coordinate_handling": "Local periodic image anchored to lowest fish ID. Samples are linked when the travel bound gives a unique common shift.",
+    "position_tolerance_bl": 1e-09,
+    "periodic_pair_distances": "Shortest image for each pair",
+    "encounter_comparison": "strictly below threshold",
+    "rotation_centre": "Arithmetic mean in a common cohort image",
+    "mean_speed_source": "configured speed",
+    "unavailable": "Empty metric cells listed in unavailable_fields",
+    "encounter_threshold_bl": 1.0
+  },
+  "movement_conventions": {
+    "units": {
+      "time": "s",
+      "displacement": "BL",
+      "velocity": "BL/s",
+      "course": "degrees",
+      "course_change_rate": "degrees/s"
+    },
+    "angle_convention": "Counterclockwise from positive x",
+    "course_timestamp": "Midpoint of successive sample times",
+    "turn_timestamp": "Midpoint of successive course times",
+    "course_unwrapping_assumption": "Successive valid centroid courses change by less than 180 degrees. The recording cannot resolve larger turns. A half-turn or an unavailable course breaks the sequence.",
+    "angle_tolerance_deg": 1e-09,
+    "turn_comparison": "Sampled centroid course-change rates are compared with the model's individual steering limit before boundary reflections."
+  },
+  "model_parameters": {
+    "repulsion_radius_bl": 1.0,
+    "orientation_radius_bl": 2.0,
+    "attraction_radius_bl": 15.0,
+    "field_of_view_deg": 270.0,
+    "configured_speed_bl_per_s": 3.0,
+    "escape_speed_enabled": false,
+    "maximum_speed_bl_per_s": 3.0,
+    "maximum_turn_rate_deg_per_s": 70.0
+  },
+  "summary": {
+    "metric_ranges": {
+      "polarisation": {
+        "min": 0.07375567861756749,
+        "max": 0.44370675196559184
+      },
+      "rotational_order": {
+        "min": 0.022547185621699967,
+        "max": 0.8523131098621729
+      },
+      "mean_nearest_neighbour_distance": {
+        "min": 1.0302369816650325,
+        "max": 1.5572844733404856
+      },
+      "radius_of_gyration": {
+        "min": 5.593225568036476,
+        "max": 7.451145039874854
+      },
+      "mean_speed": {
+        "min": 3.0,
+        "max": 3.0
+      },
+      "close_encounters": {
+        "min": 6,
+        "max": 26
+      }
+    },
+    "membership_transitions": [
+      {
+        "previous_sample_s": 144.0,
+        "observed_at_s": 144.5,
+        "changes": [
+          {
+            "fish_id": 35,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 145.0,
+        "observed_at_s": 145.5,
+        "changes": [
+          {
+            "fish_id": 35,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 158.0,
+        "observed_at_s": 158.5,
+        "changes": [
+          {
+            "fish_id": 32,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 158.5,
+        "observed_at_s": 159.0,
+        "changes": [
+          {
+            "fish_id": 32,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 162.5,
+        "observed_at_s": 163.0,
+        "changes": [
+          {
+            "fish_id": 76,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 163.0,
+        "observed_at_s": 163.5,
+        "changes": [
+          {
+            "fish_id": 34,
+            "from": "G9",
+            "to": "ungrouped"
+          },
+          {
+            "fish_id": 76,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 163.5,
+        "observed_at_s": 164.0,
+        "changes": [
+          {
+            "fish_id": 34,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 165.0,
+        "observed_at_s": 165.5,
+        "changes": [
+          {
+            "fish_id": 0,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 166.0,
+        "observed_at_s": 166.5,
+        "changes": [
+          {
+            "fish_id": 0,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      }
+    ],
+    "spatially_unwrapped_sample_count": 0,
+    "trajectory_segments": 1,
+    "valid_course_change_count": 80,
+    "peak_absolute_course_change_rate_deg_per_s": 71.74662378509078,
+    "peak_absolute_rate_minus_configured_limit_deg_per_s": 1.746623785090776,
+    "course_changes_above_configured_limit": 1,
+    "theoretical_continuous_turning_radius_bl": 2.4555334077035282,
+    "turning_radius_basis": "Normal speed during continuous maximum steering"
+  },
+  "warnings": []
+}

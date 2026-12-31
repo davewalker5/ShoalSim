@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" role="img" aria-labelledby="title desc">
+  <title id="title">Centroid position vectors and their difference</title>
+  <desc id="desc">At the same time t, the position vectors c sub 3 and c sub 37 point from a common coordinate origin to the respective centroids. The highlighted difference vector starts at the G3 centroid and ends at the G37 centroid. Its magnitude is the straight-line distance D of t. Example geometry is illustrative, not recorded simulation data.</desc>
+  <defs>
+    <marker id="axis" markerWidth="9" markerHeight="9" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#a0aab5"/>
+    </marker>
+    <marker id="g3" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#526477"/>
+    </marker>
+    <marker id="g37" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#087e80"/>
+    </marker>
+    <marker id="difference" markerWidth="15" markerHeight="15" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#b45b08"/>
+    </marker>
+  </defs>
+  <rect width="900" height="430" fill="#ffffff"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#253240" font-size="19">
+    <!-- Shared origin (110,330), c3 endpoint (330,90), c37 endpoint (730,205). -->
+    <path d="M110 330 H838" stroke="#a0aab5" stroke-width="1.5" marker-end="url(#axis)" fill="none"/>
+    <path d="M110 330 V38" stroke="#a0aab5" stroke-width="1.5" marker-end="url(#axis)" fill="none"/>
+    <text x="849" y="337" fill="#526477" font-style="italic">x</text>
+    <text x="98" y="28" fill="#526477" font-style="italic">y</text>
+    <path d="M110 330 L330 90" stroke="#526477" stroke-width="2.8" marker-end="url(#g3)" fill="none"/>
+    <path d="M110 330 L730 205" stroke="#087e80" stroke-width="2.8" marker-end="url(#g37)" fill="none"/>
+    <path d="M330 90 L730 205" stroke="#b45b08" stroke-width="3.6" marker-end="url(#difference)" fill="none"/>
+    <circle cx="110" cy="330" r="5" fill="#253240"/>
+    <circle cx="330" cy="90" r="5" fill="#526477"/>
+    <circle cx="730" cy="205" r="5" fill="#087e80"/>
+    <text x="110" y="360" text-anchor="middle" font-size="17">Origin (0, 0)</text>
+    <text x="330" y="66" text-anchor="middle" fill="#526477" font-weight="bold">G3 centroid</text>
+    <text x="745" y="194" fill="#087e80" font-weight="bold">G37 centroid</text>
+    <text x="182" y="188" fill="#526477" font-size="23" font-weight="bold">
+      <tspan font-style="italic">c</tspan><tspan baseline-shift="sub" font-size="15">3</tspan><tspan font-style="normal" font-weight="normal">(t)</tspan>
+    </text>
+    <text x="434" y="291" fill="#087e80" font-size="23" font-weight="bold">
+      <tspan font-style="italic">c</tspan><tspan baseline-shift="sub" font-size="15">37</tspan><tspan font-style="normal" font-weight="normal">(t)</tspan>
+    </text>
+    <text x="555" y="70" text-anchor="middle" fill="#b45b08" font-weight="bold">Relative position vector</text>
+    <text x="555" y="94" text-anchor="middle" fill="#b45b08" font-size="21">
+      <tspan font-style="italic" font-weight="bold">c</tspan><tspan baseline-shift="sub" font-size="14" font-weight="bold">37</tspan>(t) − <tspan font-style="italic" font-weight="bold">c</tspan><tspan baseline-shift="sub" font-size="14" font-weight="bold">3</tspan>(t)
+    </text>
+    <g font-size="22">
+      <text x="450" y="403" text-anchor="middle">
+        <tspan font-style="italic">D</tspan>(t) = ‖<tspan font-style="italic" font-weight="bold">c</tspan><tspan baseline-shift="sub" font-size="14" font-weight="bold">37</tspan>(t) − <tspan font-style="italic" font-weight="bold">c</tspan><tspan baseline-shift="sub" font-size="14" font-weight="bold">3</tspan>(t)‖
+      </text>
+    </g>
+  </g>
+</svg>

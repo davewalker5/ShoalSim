@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "shoalsim_version": "1.17.0",
+  "model_version": 1,
+  "metrics_version": 3,
+  "recording": {
+    "path": "/Users/dave/Workbench/Development/Projects/ShoalSim/data/experiments/001-baseline/01/recording.json",
+    "sha256": "1d7a7b3a732119c955ebfc55787a660a3c303cfc2ebec7a26cd2eab8dace9db2",
+    "schema_version": 3,
+    "seed": 42,
+    "population": 100,
+    "time_step_s": 0.05,
+    "sample_interval_steps": 10,
+    "interrupted": false
+  },
+  "analysis_preset": null,
+  "group_workbook": {
+    "path": "/Users/dave/Workbench/Development/Projects/ShoalSim/data/experiments/001-baseline/01/analysis.xlsx",
+    "schema_version": 8,
+    "group_distance_bl": 5.0
+  },
+  "cohort_a": {
+    "label": "G3",
+    "fish_ids": [
+      1,
+      3,
+      6,
+      9,
+      22,
+      27,
+      31,
+      50,
+      52,
+      58,
+      71,
+      75,
+      79,
+      83,
+      89,
+      90,
+      98
+    ],
+    "size": 17,
+    "selection": {
+      "method": "group",
+      "group": "G3",
+      "at_s": 7.0,
+      "recorded_at_s": 7.0
+    },
+    "fish_file": "comparison.a.fish.txt",
+    "metadata": "comparison.a.json",
+    "outputs": {
+      "samples": "comparison.a.csv",
+      "movement": "comparison.a.movement.csv",
+      "turning": "comparison.a.turning.csv",
+      "charts": {}
+    },
+    "metric_ranges": {
+      "polarisation": {
+        "min": 0.09427112992802533,
+        "max": 0.5222527963973355
+      },
+      "rotational_order": {
+        "min": 0.33567525477282034,
+        "max": 0.5989384164626304
+      },
+      "mean_nearest_neighbour_distance": {
+        "min": 1.3308484872983564,
+        "max": 1.9491308643453589
+      },
+      "radius_of_gyration": {
+        "min": 3.8785207472086736,
+        "max": 4.993076899731019
+      },
+      "mean_speed": {
+        "min": 3.0,
+        "max": 3.0
+      },
+      "close_encounters": {
+        "min": 0,
+        "max": 4
+      }
+    },
+    "membership_transitions": [],
+    "warnings": []
+  },
+  "cohort_b": {
+    "label": "G37",
+    "fish_ids": [
+      26,
+      92
+    ],
+    "size": 2,
+    "selection": {
+      "method": "group",
+      "group": "G37",
+      "at_s": 7.0,
+      "recorded_at_s": 7.0
+    },
+    "fish_file": "comparison.b.fish.txt",
+    "metadata": "comparison.b.json",
+    "outputs": {
+      "samples": "comparison.b.csv",
+      "movement": "comparison.b.movement.csv",
+      "turning": "comparison.b.turning.csv",
+      "charts": {}
+    },
+    "metric_ranges": {
+      "polarisation": {
+        "min": 0.9997701654719169,
+        "max": 0.9999989335284967
+      },
+      "rotational_order": {
+        "min": 8.910507789228195e-06,
+        "max": 0.015381916212619196
+      },
+      "mean_nearest_neighbour_distance": {
+        "min": 1.0119065993730372,
+        "max": 1.1886580984180375
+      },
+      "radius_of_gyration": {
+        "min": 0.5059532996865186,
+        "max": 0.5943290492090187
+      },
+      "mean_speed": {
+        "min": 3.0,
+        "max": 3.0
+      },
+      "close_encounters": {
+        "min": 0,
+        "max": 0
+      },
+      "pair_separation_bl": {
+        "min": 1.0119065993730372,
+        "max": 1.1886580984180375
+      },
+      "pair_heading_difference_deg": {
+        "min": 0.16735638728403046,
+        "max": 2.4568779404645795
+      }
+    },
+    "membership_transitions": [
+      {
+        "previous_sample_s": 6.5,
+        "observed_at_s": 7.0,
+        "changes": [
+          {
+            "fish_id": 26,
+            "from": "G3",
+            "to": "G37"
+          },
+          {
+            "fish_id": 92,
+            "from": "G3",
+            "to": "G37"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 9.0,
+        "observed_at_s": 9.5,
+        "changes": [
+          {
+            "fish_id": 26,
+            "from": "G37",
+            "to": "G3"
+          },
+          {
+            "fish_id": 92,
+            "from": "G37",
+            "to": "G3"
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  "fish_id_convention": "Zero-based recording order",
+  "coverage": {
+    "requested_start_s": 6.5,
+    "requested_end_s": 10.5,
+    "first_sample_s": 6.5,
+    "last_sample_s": 10.5,
+    "sample_count": 9
+  },
+  "units": {
+    "time": "s",
+    "positions": "BL",
+    "distance": "BL",
+    "velocity_and_rates": "BL/s",
+    "angles": "degrees",
+    "weighting_vector": "dimensionless",
+    "signed_shares": "percent"
+  },
+  "coordinates": {
+    "boundary": "Periodic",
+    "arena_size_bl": [
+      100.0,
+      65.0
+    ],
+    "enclosed": "Recorded Cartesian coordinates.",
+    "periodic": "Both cohorts occupy one local image, anchored to the lowest fish ID in A before temporal linking. Combined span must be less than half each arena dimension, allowing for position tolerance. A single shift must uniquely link all fish within the configured travel bound. On a failed link the affected interval is unavailable and a valid local sample starts a new, independently anchored segment.",
+    "relative_vector": "Centroid B minus centroid A in the shared image.",
+    "spatially_unwrapped_samples": 0,
+    "valid_samples": 9,
+    "trajectory_segments": 1
+  },
+  "model_parameters": {
+    "repulsion_radius_bl": 1.0,
+    "orientation_radius_bl": 2.0,
+    "attraction_radius_bl": 15.0,
+    "field_of_view_deg": 270.0,
+    "configured_speed_bl_per_s": 3.0,
+    "escape_speed_enabled": false,
+    "maximum_speed_bl_per_s": 3.0,
+    "maximum_turn_rate_deg_per_s": 70.0,
+    "encounter_threshold_bl": 1.0,
+    "group_distance_bl": 5.0,
+    "group_distance_source": "workbook"
+  },
+  "tolerances": {
+    "distance_bl": 1e-09,
+    "sample_time_s": 1e-09,
+    "stationary_speed_bl_per_s": 1e-09,
+    "direction_vector_magnitude": 1e-12,
+    "rate_reconciliation_bl_per_s": 1e-08,
+    "distance_reconciliation_bl": 1e-08,
+    "percent_denominator_bl": 1e-08,
+    "reconciliation_relative": 1e-09
+  },
+  "conventions": {
+    "interval_timestamp": "Midpoint of successive recorded samples.",
+    "contributions": "Exact signed changes in sampled separation in the arena reference frame. Positive contributes to divergence; negative to convergence.",
+    "angles": "Smaller angle to the reference toward the other centroid.",
+    "guarantee": "For every source fish, at least one target fish is within the outer attraction radius at the sample if the directional upper bound is strictly below the threshold after tolerance. This is a radial guarantee only. Inconclusive bounds cannot establish neighbour range.",
+    "unavailable": "Empty CSV cells or JSON null. See status and issue fields.",
+    "subtotals": "Sum of available intervals. Totals require full coverage."
+  },
+  "separation": {
+    "initial_bl": 9.619997136968095,
+    "final_bl": 4.290106652946479,
+    "minimum": {
+      "value_bl": 4.290106652946479,
+      "times_s": [
+        10.5
+      ]
+    },
+    "maximum": {
+      "value_bl": 12.40800886753742,
+      "times_s": [
+        8.0
+      ]
+    }
+  },
+  "whole_window": {
+    "start_s": 6.5,
+    "end_s": 10.5,
+    "sample_count": 9,
+    "interval_count": 8,
+    "attributed_interval_count": 8,
+    "attributed_duration_s": 4.0,
+    "start_separation_bl": 9.619997136968095,
+    "end_separation_bl": 4.290106652946479,
+    "observed_change_bl": -5.329890484021616,
+    "a_subtotal_bl": 0.2892930152192745,
+    "b_subtotal_bl": -5.619183499240891,
+    "a_total_bl": 0.2892930152192745,
+    "b_total_bl": -5.619183499240891,
+    "a_percent": -5.4277478324656165,
+    "b_percent": 105.42774783246561,
+    "reconciliation_residual_bl": 0.0,
+    "attribution_status": "complete",
+    "a_to_b": {
+      "maximum_bound": {
+        "value_bl": 20.276060472029,
+        "times_s": [
+          8.0
+        ]
+      },
+      "assessed_samples": 9,
+      "guaranteed_samples": 2,
+      "inconclusive_samples": 7,
+      "unavailable_samples": 0,
+      "status": "inconclusive"
+    },
+    "b_to_a": {
+      "maximum_bound": {
+        "value_bl": 13.782587707634121,
+        "times_s": [
+          8.0
+        ]
+      },
+      "assessed_samples": 9,
+      "guaranteed_samples": 9,
+      "inconclusive_samples": 0,
+      "unavailable_samples": 0,
+      "status": "guaranteed at every sample"
+    }
+  },
+  "warnings": [],
+  "outputs": {
+    "samples": "comparison.csv",
+    "intervals": "comparison.intervals.csv",
+    "cumulative": "comparison.cumulative.csv",
+    "charts": {
+      "organisation": "comparison.organisation.svg",
+      "trajectory": "comparison.trajectory.svg",
+      "separation": "comparison.separation.svg",
+      "accumulation": "comparison.accumulation.svg",
+      "direction": "comparison.direction.svg",
+      "interaction": "comparison.interaction.svg"
+    }
+  }
+}

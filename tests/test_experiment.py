@@ -200,7 +200,7 @@ def test_output_does_not_replace_sources_or_existing_results_on_failure(
     alias_folder = tmp_path / "aliased-report"
     alias_folder.mkdir()
     (alias_folder / "report.html").symlink_to(source)
-    command = ["-e", "-an", "-ef", str(tmp_path)]
+    command = ["-e", "--analyse", "-ef", str(tmp_path)]
     assert main([*command, "--report-folder", str(alias_folder)]) == 1
     assert "output path would replace a run file" in capsys.readouterr().err
     assert source.read_bytes() == original
@@ -221,7 +221,7 @@ def test_cli_reports_baseline_with_traceable_measurements(tmp_path: Path) -> Non
         main(
             [
                 "-e",
-                "-an",
+                "--analyse",
                 "-ef",
                 str(BASELINE),
                 "--report-folder",
@@ -341,7 +341,7 @@ def test_cli_reports_empty_windows_and_preserves_zero(tmp_path: Path) -> None:
     """
     _run(tmp_path / "02", [(0, 0, None, 2), (0.5, 0.5, None, 3)])
     _run(tmp_path / "07", [(0, 1, 1, 1), (0.5, 1, 1, 1)])
-    assert main(["-e", "-an", "-ef", str(tmp_path)]) == 0
+    assert main(["-e", "--analyse", "-ef", str(tmp_path)]) == 0
 
     path = tmp_path / "experiment-analysis" / "analysis-results.json"
     full, post = json.loads(path.read_bytes())["windows"]
@@ -393,7 +393,7 @@ def test_milestone_settings_are_reported_and_empty_evidence_stays_unavailable(
         main(
             [
                 "-e",
-                "-an",
+                "--analyse",
                 "-ef",
                 str(tmp_path),
                 "--order-threshold",
@@ -457,7 +457,7 @@ def test_cli_groups_linked_timeline_rows_and_retains_distinct_statuses(
 
     workbook.save(path)
     workbook.close()
-    assert main(["-e", "-an", "-ef", str(tmp_path)]) == 0
+    assert main(["-e", "--analyse", "-ef", str(tmp_path)]) == 0
     report_path = tmp_path / "experiment-analysis" / "analysis-results.json"
     result = json.loads(report_path.read_bytes())["group_dynamics"][0]
     assert result["initial_observations"] == 1

@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 555 298" role="img" aria-label="Shared centroid trajectories A · G9   /   B · G52">
+<title>Shared centroid trajectories</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+.connector{fill:none;stroke:#80939c;stroke-dasharray:3 3}
+.annotation{fill:#435b65;font-size:10px}
+</style>
+<text class="heading" x="75" y="31">Shared centroid trajectories</text>
+<text x="75" y="51">A · G9   /   B · G52</text>
+<text class="label" x="75" y="80">Centroid y (BL)</text>
+<text x="515" y="275" text-anchor="end">Centroid x (BL)</text>
+<path class="axes" d="M75 90 V236 H515"/>
+<text x="75.000" y="254" text-anchor="middle">36.787</text>
+<text x="163.000" y="254" text-anchor="middle">47.6507</text>
+<text x="251.000" y="254" text-anchor="middle">58.5144</text>
+<text x="339.000" y="254" text-anchor="middle">69.3781</text>
+<text x="427.000" y="254" text-anchor="middle">80.2418</text>
+<text x="515.000" y="254" text-anchor="middle">91.1054</text>
+<path class="grid" d="M75 236.000 H515"/>
+<text x="68" y="240.000" text-anchor="end">24.6212</text>
+<path class="grid" d="M75 206.800 H515"/>
+<text x="68" y="210.800" text-anchor="end">28.2259</text>
+<path class="grid" d="M75 177.600 H515"/>
+<text x="68" y="181.600" text-anchor="end">31.8307</text>
+<path class="grid" d="M75 148.400 H515"/>
+<text x="68" y="152.400" text-anchor="end">35.4355</text>
+<path class="grid" d="M75 119.200 H515"/>
+<text x="68" y="123.200" text-anchor="end">39.0402</text>
+<path class="grid" d="M75 90.000 H515"/>
+<text x="68" y="94.000" text-anchor="end">42.645</text>
+<text x="75" y="275">Ring: first sample with a changed group assignment</text>
+<path class="connector" d="M168.676 154.094 L422.680 98.965"><title>G9 at 132.5 s ↔ G52 at 132.5 s</title></path>
+<text class="annotation" x="295.678" y="122.530" text-anchor="middle">132.5 s</text>
+<path class="connector" d="M213.098 184.510 L207.165 180.821"><title>G9 at 160 s ↔ G52 at 160 s</title></path>
+<path class="connector" d="M241.864 219.576 L257.700 226.997"><title>G9 at 173 s ↔ G52 at 173 s</title></path>
+<polyline class="trace" style="stroke:#126a82" points="168.676,154.094 170.065,156.295 171.270,158.903 171.473,161.352 170.972,163.305"/>
+<circle style="fill:#126a82" cx="168.676" cy="154.094" r="2.5"><title>G9 at 132.5 s</title></circle>
+<circle style="fill:#126a82" cx="170.065" cy="156.295" r="2.5"><title>G9 at 133 s</title></circle>
+<circle style="fill:#126a82" cx="171.270" cy="158.903" r="2.5"><title>G9 at 133.5 s</title></circle>
+<circle style="fill:#126a82" cx="171.473" cy="161.352" r="2.5"><title>G9 at 134 s</title></circle>
+<circle style="fill:#126a82" cx="170.972" cy="163.305" r="2.5"><title>G9 at 134.5 s</title></circle>
+<polyline class="trace" style="stroke:#126a82" points="145.233,142.556 147.007,143.729 149.135,144.950 151.183,145.800 153.364,146.804 155.468,147.717 157.821,148.945 160.144,150.778 162.197,153.182 163.594,155.994 164.898,159.157 166.343,162.226 168.213,164.978 170.894,168.015 174.488,170.776 178.870,172.867 183.483,174.631 188.307,176.414 193.358,178.110 198.153,179.838 203.218,181.500 208.230,183.257 213.098,184.510 217.311,185.567 221.014,185.596 224.299,185.112 227.026,184.432 229.249,184.048 230.544,184.216 231.198,184.832 231.609,186.165 231.780,187.931 232.021,190.514 233.090,193.641 234.773,196.876 236.519,200.022 238.122,202.836 239.254,204.749 239.769,206.455 240.023,208.379 240.317,209.975 241.029,211.688 242.172,213.372 242.937,214.340 243.127,215.274 243.154,216.196 243.089,217.221 242.607,218.311 241.864,219.576"/>
+<circle style="fill:#126a82" cx="145.233" cy="142.556" r="2.5"><title>G9 at 149 s</title></circle>
+<circle style="fill:#126a82" cx="147.007" cy="143.729" r="2.5"><title>G9 at 149.5 s</title></circle>
+<circle style="fill:#126a82" cx="149.135" cy="144.950" r="2.5"><title>G9 at 150 s</title></circle>
+<circle style="fill:#126a82" cx="151.183" cy="145.800" r="2.5"><title>G9 at 150.5 s</title></circle>
+<circle style="fill:#126a82" cx="153.364" cy="146.804" r="2.5"><title>G9 at 151 s</title></circle>
+<circle style="fill:#126a82" cx="155.468" cy="147.717" r="2.5"><title>G9 at 151.5 s</title></circle>
+<circle style="fill:#126a82" cx="157.821" cy="148.945" r="2.5"><title>G9 at 152 s</title></circle>
+<circle style="fill:#126a82" cx="160.144" cy="150.778" r="2.5"><title>G9 at 152.5 s</title></circle>
+<circle style="fill:#126a82" cx="162.197" cy="153.182" r="2.5"><title>G9 at 153 s</title></circle>
+<circle style="fill:#126a82" cx="163.594" cy="155.994" r="2.5"><title>G9 at 153.5 s</title></circle>
+<circle style="fill:#126a82" cx="164.898" cy="159.157" r="2.5"><title>G9 at 154 s</title></circle>
+<circle style="fill:#126a82" cx="166.343" cy="162.226" r="2.5"><title>G9 at 154.5 s</title></circle>
+<circle style="fill:#126a82" cx="168.213" cy="164.978" r="2.5"><title>G9 at 155 s</title></circle>
+<circle style="fill:#126a82" cx="170.894" cy="168.015" r="2.5"><title>G9 at 155.5 s</title></circle>
+<circle style="fill:#126a82" cx="174.488" cy="170.776" r="2.5"><title>G9 at 156 s</title></circle>
+<circle style="fill:#126a82" cx="178.870" cy="172.867" r="2.5"><title>G9 at 156.5 s</title></circle>
+<circle style="fill:#126a82" cx="183.483" cy="174.631" r="2.5"><title>G9 at 157 s</title></circle>
+<circle style="fill:#126a82" cx="188.307" cy="176.414" r="2.5"><title>G9 at 157.5 s</title></circle>
+<circle style="fill:#126a82" cx="193.358" cy="178.110" r="2.5"><title>G9 at 158 s</title></circle>
+<circle class="change" cx="198.153" cy="179.838" r="5"/>
+<circle style="fill:#126a82" cx="198.153" cy="179.838" r="2.5"><title>G9 at 158.5 s</title></circle>
+<circle class="change" cx="203.218" cy="181.500" r="5"/>
+<circle style="fill:#126a82" cx="203.218" cy="181.500" r="2.5"><title>G9 at 159 s</title></circle>
+<circle style="fill:#126a82" cx="208.230" cy="183.257" r="2.5"><title>G9 at 159.5 s</title></circle>
+<circle style="fill:#126a82" cx="213.098" cy="184.510" r="2.5"><title>G9 at 160 s</title></circle>
+<circle style="fill:#126a82" cx="217.311" cy="185.567" r="2.5"><title>G9 at 160.5 s</title></circle>
+<circle style="fill:#126a82" cx="221.014" cy="185.596" r="2.5"><title>G9 at 161 s</title></circle>
+<circle style="fill:#126a82" cx="224.299" cy="185.112" r="2.5"><title>G9 at 161.5 s</title></circle>
+<circle style="fill:#126a82" cx="227.026" cy="184.432" r="2.5"><title>G9 at 162 s</title></circle>
+<circle style="fill:#126a82" cx="229.249" cy="184.048" r="2.5"><title>G9 at 162.5 s</title></circle>
+<circle class="change" cx="230.544" cy="184.216" r="5"/>
+<circle style="fill:#126a82" cx="230.544" cy="184.216" r="2.5"><title>G9 at 163 s</title></circle>
+<circle class="change" cx="231.198" cy="184.832" r="5"/>
+<circle style="fill:#126a82" cx="231.198" cy="184.832" r="2.5"><title>G9 at 163.5 s</title></circle>
+<circle class="change" cx="231.609" cy="186.165" r="5"/>
+<circle style="fill:#126a82" cx="231.609" cy="186.165" r="2.5"><title>G9 at 164 s</title></circle>
+<circle style="fill:#126a82" cx="231.780" cy="187.931" r="2.5"><title>G9 at 164.5 s</title></circle>
+<circle style="fill:#126a82" cx="232.021" cy="190.514" r="2.5"><title>G9 at 165 s</title></circle>
+<circle class="change" cx="233.090" cy="193.641" r="5"/>
+<circle style="fill:#126a82" cx="233.090" cy="193.641" r="2.5"><title>G9 at 165.5 s</title></circle>
+<circle style="fill:#126a82" cx="234.773" cy="196.876" r="2.5"><title>G9 at 166 s</title></circle>
+<circle class="change" cx="236.519" cy="200.022" r="5"/>
+<circle style="fill:#126a82" cx="236.519" cy="200.022" r="2.5"><title>G9 at 166.5 s</title></circle>
+<circle style="fill:#126a82" cx="238.122" cy="202.836" r="2.5"><title>G9 at 167 s</title></circle>
+<circle style="fill:#126a82" cx="239.254" cy="204.749" r="2.5"><title>G9 at 167.5 s</title></circle>
+<circle style="fill:#126a82" cx="239.769" cy="206.455" r="2.5"><title>G9 at 168 s</title></circle>
+<circle style="fill:#126a82" cx="240.023" cy="208.379" r="2.5"><title>G9 at 168.5 s</title></circle>
+<circle style="fill:#126a82" cx="240.317" cy="209.975" r="2.5"><title>G9 at 169 s</title></circle>
+<circle style="fill:#126a82" cx="241.029" cy="211.688" r="2.5"><title>G9 at 169.5 s</title></circle>
+<circle style="fill:#126a82" cx="242.172" cy="213.372" r="2.5"><title>G9 at 170 s</title></circle>
+<circle style="fill:#126a82" cx="242.937" cy="214.340" r="2.5"><title>G9 at 170.5 s</title></circle>
+<circle style="fill:#126a82" cx="243.127" cy="215.274" r="2.5"><title>G9 at 171 s</title></circle>
+<circle style="fill:#126a82" cx="243.154" cy="216.196" r="2.5"><title>G9 at 171.5 s</title></circle>
+<circle style="fill:#126a82" cx="243.089" cy="217.221" r="2.5"><title>G9 at 172 s</title></circle>
+<circle style="fill:#126a82" cx="242.607" cy="218.311" r="2.5"><title>G9 at 172.5 s</title></circle>
+<circle style="fill:#126a82" cx="241.864" cy="219.576" r="2.5"><title>G9 at 173 s</title></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="422.680,98.965 428.013,106.647 433.456,114.347 439.136,121.975 444.767,129.477"/>
+<circle style="fill:#ae4e30" cx="422.680" cy="98.965" r="2.5"><title>G52 at 132.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="428.013" cy="106.647" r="2.5"><title>G52 at 133 s</title></circle>
+<circle style="fill:#ae4e30" cx="433.456" cy="114.347" r="2.5"><title>G52 at 133.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="439.136" cy="121.975" r="2.5"><title>G52 at 134 s</title></circle>
+<circle style="fill:#ae4e30" cx="444.767" cy="129.477" r="2.5"><title>G52 at 134.5 s</title></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="401.663,204.425 394.133,201.474 386.928,197.943 379.914,193.990 372.783,190.606 365.434,187.864 357.945,185.315 350.264,183.281 342.020,181.578 333.432,180.102 324.795,179.669 315.429,180.093 305.200,180.436 294.571,180.950 283.835,181.671 272.796,182.478 261.668,182.445 250.956,181.448 240.583,180.682 230.489,180.296 221.357,180.024 213.720,179.889 207.165,180.821 201.168,183.085 195.674,186.103 191.514,189.298 188.138,192.760 186.174,196.592 185.777,199.822 187.124,203.083 190.577,205.794 194.694,208.598 200.062,210.364 206.512,210.793 212.603,211.250 218.169,212.574 223.280,213.830 228.064,214.774 232.688,215.572 236.780,216.233 239.968,217.220 242.336,218.365 243.717,219.799 245.025,222.104 246.719,224.518 249.119,225.980 251.904,226.744 254.826,227.035 257.700,226.997"/>
+<circle style="fill:#ae4e30" cx="401.663" cy="204.425" r="2.5"><title>G52 at 149 s</title></circle>
+<circle class="change" cx="394.133" cy="201.474" r="5"/>
+<circle style="fill:#ae4e30" cx="394.133" cy="201.474" r="2.5"><title>G52 at 149.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="386.928" cy="197.943" r="2.5"><title>G52 at 150 s</title></circle>
+<circle style="fill:#ae4e30" cx="379.914" cy="193.990" r="2.5"><title>G52 at 150.5 s</title></circle>
+<circle class="change" cx="372.783" cy="190.606" r="5"/>
+<circle style="fill:#ae4e30" cx="372.783" cy="190.606" r="2.5"><title>G52 at 151 s</title></circle>
+<circle class="change" cx="365.434" cy="187.864" r="5"/>
+<circle style="fill:#ae4e30" cx="365.434" cy="187.864" r="2.5"><title>G52 at 151.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="357.945" cy="185.315" r="2.5"><title>G52 at 152 s</title></circle>
+<circle class="change" cx="350.264" cy="183.281" r="5"/>
+<circle style="fill:#ae4e30" cx="350.264" cy="183.281" r="2.5"><title>G52 at 152.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="342.020" cy="181.578" r="2.5"><title>G52 at 153 s</title></circle>
+<circle style="fill:#ae4e30" cx="333.432" cy="180.102" r="2.5"><title>G52 at 153.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="324.795" cy="179.669" r="2.5"><title>G52 at 154 s</title></circle>
+<circle class="change" cx="315.429" cy="180.093" r="5"/>
+<circle style="fill:#ae4e30" cx="315.429" cy="180.093" r="2.5"><title>G52 at 154.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="305.200" cy="180.436" r="2.5"><title>G52 at 155 s</title></circle>
+<circle style="fill:#ae4e30" cx="294.571" cy="180.950" r="2.5"><title>G52 at 155.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="283.835" cy="181.671" r="2.5"><title>G52 at 156 s</title></circle>
+<circle style="fill:#ae4e30" cx="272.796" cy="182.478" r="2.5"><title>G52 at 156.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="261.668" cy="182.445" r="2.5"><title>G52 at 157 s</title></circle>
+<circle style="fill:#ae4e30" cx="250.956" cy="181.448" r="2.5"><title>G52 at 157.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="240.583" cy="180.682" r="2.5"><title>G52 at 158 s</title></circle>
+<circle style="fill:#ae4e30" cx="230.489" cy="180.296" r="2.5"><title>G52 at 158.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="221.357" cy="180.024" r="2.5"><title>G52 at 159 s</title></circle>
+<circle style="fill:#ae4e30" cx="213.720" cy="179.889" r="2.5"><title>G52 at 159.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="207.165" cy="180.821" r="2.5"><title>G52 at 160 s</title></circle>
+<circle style="fill:#ae4e30" cx="201.168" cy="183.085" r="2.5"><title>G52 at 160.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="195.674" cy="186.103" r="2.5"><title>G52 at 161 s</title></circle>
+<circle style="fill:#ae4e30" cx="191.514" cy="189.298" r="2.5"><title>G52 at 161.5 s</title></circle>
+<circle class="change" cx="188.138" cy="192.760" r="5"/>
+<circle style="fill:#ae4e30" cx="188.138" cy="192.760" r="2.5"><title>G52 at 162 s</title></circle>
+<circle style="fill:#ae4e30" cx="186.174" cy="196.592" r="2.5"><title>G52 at 162.5 s</title></circle>
+<circle class="change" cx="185.777" cy="199.822" r="5"/>
+<circle style="fill:#ae4e30" cx="185.777" cy="199.822" r="2.5"><title>G52 at 163 s</title></circle>
+<circle style="fill:#ae4e30" cx="187.124" cy="203.083" r="2.5"><title>G52 at 163.5 s</title></circle>
+<circle class="change" cx="190.577" cy="205.794" r="5"/>
+<circle style="fill:#ae4e30" cx="190.577" cy="205.794" r="2.5"><title>G52 at 164 s</title></circle>
+<circle class="change" cx="194.694" cy="208.598" r="5"/>
+<circle style="fill:#ae4e30" cx="194.694" cy="208.598" r="2.5"><title>G52 at 164.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="200.062" cy="210.364" r="2.5"><title>G52 at 165 s</title></circle>
+<circle class="change" cx="206.512" cy="210.793" r="5"/>
+<circle style="fill:#ae4e30" cx="206.512" cy="210.793" r="2.5"><title>G52 at 165.5 s</title></circle>
+<circle class="change" cx="212.603" cy="211.250" r="5"/>
+<circle style="fill:#ae4e30" cx="212.603" cy="211.250" r="2.5"><title>G52 at 166 s</title></circle>
+<circle style="fill:#ae4e30" cx="218.169" cy="212.574" r="2.5"><title>G52 at 166.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="223.280" cy="213.830" r="2.5"><title>G52 at 167 s</title></circle>
+<circle style="fill:#ae4e30" cx="228.064" cy="214.774" r="2.5"><title>G52 at 167.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="232.688" cy="215.572" r="2.5"><title>G52 at 168 s</title></circle>
+<circle style="fill:#ae4e30" cx="236.780" cy="216.233" r="2.5"><title>G52 at 168.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="239.968" cy="217.220" r="2.5"><title>G52 at 169 s</title></circle>
+<circle style="fill:#ae4e30" cx="242.336" cy="218.365" r="2.5"><title>G52 at 169.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="243.717" cy="219.799" r="2.5"><title>G52 at 170 s</title></circle>
+<circle style="fill:#ae4e30" cx="245.025" cy="222.104" r="2.5"><title>G52 at 170.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="246.719" cy="224.518" r="2.5"><title>G52 at 171 s</title></circle>
+<circle style="fill:#ae4e30" cx="249.119" cy="225.980" r="2.5"><title>G52 at 171.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="251.904" cy="226.744" r="2.5"><title>G52 at 172 s</title></circle>
+<circle style="fill:#ae4e30" cx="254.826" cy="227.035" r="2.5"><title>G52 at 172.5 s</title></circle>
+<circle style="fill:#ae4e30" cx="257.700" cy="226.997" r="2.5"><title>G52 at 173 s</title></circle>
+<path d="M75 289 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="293">A</text>
+<path d="M207 289 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="293">B</text>
+</svg>

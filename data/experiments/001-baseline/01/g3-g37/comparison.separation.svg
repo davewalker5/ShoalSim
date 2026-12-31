@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 520" role="img" aria-label="Separation and contributions A · G3   /   B · G37">
+<title>Separation and contributions</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+.connector{fill:none;stroke:#80939c;stroke-dasharray:3 3}
+.annotation{fill:#435b65;font-size:10px}
+</style>
+<text class="heading" x="75" y="31">Separation and contributions</text>
+<text x="75" y="51">A · G3   /   B · G37</text>
+<text class="label" x="75" y="80">Separation (BL)</text>
+<text x="755" y="275" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 90 V236 H755"/>
+<text x="116.754" y="254" text-anchor="middle">6.5</text>
+<text x="265.877" y="254" text-anchor="middle">7.5</text>
+<text x="415.000" y="254" text-anchor="middle">8.5</text>
+<text x="564.123" y="254" text-anchor="middle">9.5</text>
+<text x="713.246" y="254" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 236.000 H755"/>
+<text x="68" y="240.000" text-anchor="end">3.72185</text>
+<path class="grid" d="M75 206.800 H755"/>
+<text x="68" y="210.800" text-anchor="end">5.57274</text>
+<path class="grid" d="M75 177.600 H755"/>
+<text x="68" y="181.600" text-anchor="end">7.42362</text>
+<path class="grid" d="M75 148.400 H755"/>
+<text x="68" y="152.400" text-anchor="end">9.2745</text>
+<path class="grid" d="M75 119.200 H755"/>
+<text x="68" y="123.200" text-anchor="end">11.1254</text>
+<path class="grid" d="M75 90.000 H755"/>
+<text x="68" y="94.000" text-anchor="end">12.9763</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,142.949 191.316,116.059 265.877,99.565 340.439,98.965 415.000,114.217 489.561,140.112 564.123,169.840 638.684,198.980 713.246,227.035"/>
+<circle style="fill:#126a82" cx="116.754" cy="142.949" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="116.059" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="99.565" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="98.965" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="114.217" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="140.112" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="169.840" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="198.980" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="227.035" r="2.5"></circle>
+<text class="label" x="75" y="302">Separation rates (BL/s) · positive diverges, negative converges</text>
+<text x="755" y="497" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 312 V458 H755"/>
+<text x="116.754" y="476" text-anchor="middle">6.5</text>
+<text x="265.877" y="476" text-anchor="middle">7.5</text>
+<text x="415.000" y="476" text-anchor="middle">8.5</text>
+<text x="564.123" y="476" text-anchor="middle">9.5</text>
+<text x="713.246" y="476" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 458.000 H755"/>
+<text x="68" y="462.000" text-anchor="end">-4.27115</text>
+<path class="grid" d="M75 428.800 H755"/>
+<text x="68" y="432.800" text-anchor="end">-2.63463</text>
+<path class="grid" d="M75 399.600 H755"/>
+<text x="68" y="403.600" text-anchor="end">-0.998112</text>
+<path class="grid" d="M75 370.400 H755"/>
+<text x="68" y="374.400" text-anchor="end">0.638407</text>
+<path class="grid" d="M75 341.200 H755"/>
+<text x="68" y="345.200" text-anchor="end">2.27493</text>
+<path class="grid" d="M75 312.000 H755"/>
+<text x="68" y="316.000" text-anchor="end">3.91145</text>
+<path class="reference" d="M75 381.791 H755"><title>Configured individual steering limit (0)</title></path>
+<polyline class="trace" style="stroke:#126a82" points="154.035,358.071 228.596,360.320 303.158,370.845 377.719,382.651 452.281,390.476 526.842,395.535 601.404,394.237 675.965,391.870"/>
+<circle style="fill:#126a82" cx="154.035" cy="358.071" r="2.5"></circle>
+<circle style="fill:#126a82" cx="228.596" cy="360.320" r="2.5"></circle>
+<circle style="fill:#126a82" cx="303.158" cy="370.845" r="2.5"></circle>
+<circle style="fill:#126a82" cx="377.719" cy="382.651" r="2.5"></circle>
+<circle style="fill:#126a82" cx="452.281" cy="390.476" r="2.5"></circle>
+<circle style="fill:#126a82" cx="526.842" cy="395.535" r="2.5"></circle>
+<circle style="fill:#126a82" cx="601.404" cy="394.237" r="2.5"></circle>
+<circle style="fill:#126a82" cx="675.965" cy="391.870" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="154.035,344.685 228.596,365.953 303.158,391.380 377.719,415.430 452.281,431.681 526.842,435.291 601.404,435.259 675.965,435.171"/>
+<circle style="fill:#ae4e30" cx="154.035" cy="344.685" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="228.596" cy="365.953" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="303.158" cy="391.380" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="377.719" cy="415.430" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="452.281" cy="431.681" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="526.842" cy="435.291" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="601.404" cy="435.259" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="675.965" cy="435.171" r="2.5"></circle>
+<polyline class="trace" style="stroke:#45496b" points="154.035,320.965 228.596,344.482 303.158,380.434 377.719,416.290 452.281,440.366 526.842,449.035 601.404,447.705 675.965,445.250"/>
+<circle style="fill:#45496b" cx="154.035" cy="320.965" r="2.5"></circle>
+<circle style="fill:#45496b" cx="228.596" cy="344.482" r="2.5"></circle>
+<circle style="fill:#45496b" cx="303.158" cy="380.434" r="2.5"></circle>
+<circle style="fill:#45496b" cx="377.719" cy="416.290" r="2.5"></circle>
+<circle style="fill:#45496b" cx="452.281" cy="440.366" r="2.5"></circle>
+<circle style="fill:#45496b" cx="526.842" cy="449.035" r="2.5"></circle>
+<circle style="fill:#45496b" cx="601.404" cy="447.705" r="2.5"></circle>
+<circle style="fill:#45496b" cx="675.965" cy="445.250" r="2.5"></circle>
+<path d="M75 511 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="515">A</text>
+<path d="M207 511 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="515">B</text>
+<path d="M339 511 h16" stroke="#45496b" stroke-width="2"/><text x="361" y="515">Net rate</text>
+</svg>

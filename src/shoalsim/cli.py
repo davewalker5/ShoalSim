@@ -12,9 +12,10 @@ from shoalsim.analyse_cli import analyse_recording, list_charts
 from shoalsim.analysis.chart_options import CHART_OPTIONS
 from shoalsim.cohort_cli import (
     analyse_cohort,
-    cohort_outputs,
     validate_cohort_arguments,
 )
+from shoalsim.cohort_comparison_cli import analyse_cohort_comparison, comparison_outputs
+from shoalsim.cohort_export import cohort_outputs
 from shoalsim.experiment_cli import analyse_experiment, validate_experiment_arguments
 from shoalsim.simulate_cli import parse_duration, simulate
 
@@ -51,11 +52,6 @@ def _parser() -> argparse.ArgumentParser:
         "--validate",
         action="store_true",
         help="Validate experiment inputs",
-    )
-    parser.add_argument(
-        "-an",
-        action="store_true",
-        help="Generate an experiment analysis report",
     )
     parser.add_argument(
         "-i",
@@ -173,25 +169,84 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Measure a fixed set of fish with --analyse",
     )
-    parser.add_argument("-st", "--start", type=float, help="Start time in seconds")
-    parser.add_argument("-en", "--end", type=float, help="End time in seconds")
     parser.add_argument(
-        "-fi", "--fish-ids", help="Comma-separated recording-order fish IDs"
-    )
-    parser.add_argument("-ff", "--fish-file", type=Path, help="One fish ID per line")
-    parser.add_argument(
-        "-gr", "--group", help="Persistent group ID from the input workbook"
+        "-st",
+        "--start",
+        type=float,
+        help="Start time in seconds"
     )
     parser.add_argument(
-        "-sn", "--snapshot", type=float, help="Recorded group snapshot time in seconds"
+        "-en",
+        "--end",
+        type=float, help="End time in seconds"
     )
-    parser.add_argument("-op", "--output", type=Path, help="Cohort CSV destination")
+    parser.add_argument(
+        "-fi",
+        "--fish-ids",
+        help="Comma-separated fish IDs"
+    )
+    parser.add_argument(
+        "-ff",
+        "--fish-file",
+        type=Path,
+        help="Text file containing fish IDs")
+    parser.add_argument(
+        "-gr",
+        "--group",
+        help="Persistent group ID from the input workbook"
+    )
+    parser.add_argument(
+        "-sn",
+        "--snapshot",
+        type=float,
+        help="Group snapshot time"
+    )
+    parser.add_argument(
+        "-op",
+        "--output",
+        type=Path,
+        help="Cohort CSV destination"
+    )
     parser.add_argument(
         "-cf",
         "--cohort-chart-format",
         choices=("svg", "none"),
-        help="File format for exported cohort analysis charts",
+        help="File format for exported cohort analysis charts"
     )
+    parser.add_argument(
+        "-cc",
+        "--compare-cohorts",
+        action="store_true",
+        help="Compare two cohorts with --analyse. Unsuffixed selection options set A",
+    )
+    parser.add_argument(
+        "-fib",
+        "--fish-ids-b",
+        help="Comma-separated fish IDs for cohort B")
+    parser.add_argument(
+        "-ffb",
+        "--fish-file-b",
+        type=Path,
+        help="Text file containing fish IDs for cohort B"
+    )
+    parser.add_argument(
+        "-grb",
+        "--group-b",
+        help="Group ID for cohort B")
+    parser.add_argument(
+        "-snb",
+        "--snapshot-b",
+        type=float,
+        help="Group snapshot time for cohort B"
+    )
+    parser.add_argument(
+        "-la",
+        "--label-a",
+        help="Descriptive label for cohort A")
+    parser.add_argument(
+        "-lb",
+        "--label-b",
+        help="Descriptive label for cohort B")
     return parser
 
 
@@ -218,7 +273,7 @@ def _validate_arguments(
     if options.run_recording is None:
         parser.error("--run-recording is required")
 
-    if options.cohort:
+    if options.cohort or options.compare_cohorts:
         inputs = tuple(
             path
             for path in (
@@ -226,11 +281,13 @@ def _validate_arguments(
                 options.analysis_preset,
                 options.analysis_spreadsheet,
                 options.fish_file,
+                options.fish_file_b,
             )
             if path is not None
         )
+        outputs = comparison_outputs if options.compare_cohorts else cohort_outputs
         _validate_paths(
-            parser, inputs, cohort_outputs(options.output, options.cohort_chart_format)
+            parser, inputs, outputs(options.output, options.cohort_chart_format)
         )
         return
 
@@ -316,6 +373,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
         or options.interpretation
         or options.pdf
         or options.cohort
+        or options.compare_cohorts
+        or options.fish_ids_b is not None
+        or options.fish_file_b is not None
+        or options.group_b is not None
+        or options.snapshot_b is not None
+        or options.label_a is not None
+        or options.label_b is not None
         or options.cohort_chart_format is not None
     ):
         list_charts()
@@ -323,6 +387,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
 
     try:
         _validate_arguments(parser, options)
+        if options.compare_cohorts:
+            analyse_cohort_comparison(options)
+            return 0
+
         if options.cohort:
             analyse_cohort(options)
             return 0

@@ -43,7 +43,7 @@ for dir in "$1"/*/; do
 done
 
 # Analyse the experimental results
-python -m shoalsim.cli -e -va -an -ef "$1" --pdf
+python -m shoalsim.cli --analyse --experiment --validate --experiment-folder "$1" --pdf
 
 # Interpret the experiment-level analysis
 python -m shoalsim.cli -e -i -ef "$1" --pdf

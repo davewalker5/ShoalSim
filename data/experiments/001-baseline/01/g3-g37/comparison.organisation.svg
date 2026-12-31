@@ -1,0 +1,268 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 1408" role="img" aria-label="Cohort organisation A · G3   /   B · G37">
+<title>Cohort organisation</title>
+<rect width="100%" height="100%" fill="white"/>
+<style>
+text{fill:#172c37;font:12px system-ui,sans-serif}
+.heading{font-size:20px;font-weight:bold}.label{font-weight:bold}
+.grid{stroke:#e1e8eb}.axes{stroke:#80939c;fill:none}
+.trace{stroke:#126a82;stroke-width:1.7;fill:none}
+.reference{stroke:#9b461e;stroke-dasharray:5 4}circle{fill:#126a82}
+.change{fill:white;stroke:#9b461e;stroke-width:1.5}
+.connector{fill:none;stroke:#80939c;stroke-dasharray:3 3}
+.annotation{fill:#435b65;font-size:10px}
+</style>
+<text class="heading" x="75" y="31">Cohort organisation</text>
+<text x="75" y="51">A · G3   /   B · G37</text>
+<text class="label" x="75" y="80">Polarisation (unitless)</text>
+<text x="755" y="275" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 90 V236 H755"/>
+<text x="116.754" y="254" text-anchor="middle">6.5</text>
+<text x="265.877" y="254" text-anchor="middle">7.5</text>
+<text x="415.000" y="254" text-anchor="middle">8.5</text>
+<text x="564.123" y="254" text-anchor="middle">9.5</text>
+<text x="713.246" y="254" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 236.000 H755"/>
+<text x="68" y="240.000" text-anchor="end">0.0308702</text>
+<path class="grid" d="M75 206.800 H755"/>
+<text x="68" y="210.800" text-anchor="end">0.237376</text>
+<path class="grid" d="M75 177.600 H755"/>
+<text x="68" y="181.600" text-anchor="end">0.443882</text>
+<path class="grid" d="M75 148.400 H755"/>
+<text x="68" y="152.400" text-anchor="end">0.650388</text>
+<path class="grid" d="M75 119.200 H755"/>
+<text x="68" y="123.200" text-anchor="end">0.856894</text>
+<path class="grid" d="M75 90.000 H755"/>
+<text x="68" y="94.000" text-anchor="end">1.0634</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,166.518 191.316,170.949 265.877,194.384 340.439,227.035 415.000,226.596 489.561,202.915 564.123,187.149 638.684,187.688 713.246,198.825"/>
+<circle style="fill:#126a82" cx="116.754" cy="166.518" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="170.949" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="194.384" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="227.035" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="226.596" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="202.915" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="187.149" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="187.688" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="198.825" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,98.983 191.316,98.983 265.877,98.983 340.439,98.983 415.000,98.983 489.561,98.965 564.123,98.986 638.684,98.997 713.246,98.965"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="98.983" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="98.983" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="98.983" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="98.983" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="98.983" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="98.965" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="98.986" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="98.997" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="98.965" r="2.5"></circle>
+<path d="M75 289 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="293">A</text>
+<path d="M207 289 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="293">B</text>
+<text class="label" x="75" y="302">Rotational order (unitless)</text>
+<text x="755" y="497" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 312 V458 H755"/>
+<text x="116.754" y="476" text-anchor="middle">6.5</text>
+<text x="265.877" y="476" text-anchor="middle">7.5</text>
+<text x="415.000" y="476" text-anchor="middle">8.5</text>
+<text x="564.123" y="476" text-anchor="middle">9.5</text>
+<text x="713.246" y="476" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 458.000 H755"/>
+<text x="68" y="462.000" text-anchor="end">-0.0419162</text>
+<path class="grid" d="M75 428.800 H755"/>
+<text x="68" y="432.800" text-anchor="end">0.0946398</text>
+<path class="grid" d="M75 399.600 H755"/>
+<text x="68" y="403.600" text-anchor="end">0.231196</text>
+<path class="grid" d="M75 370.400 H755"/>
+<text x="68" y="374.400" text-anchor="end">0.367752</text>
+<path class="grid" d="M75 341.200 H755"/>
+<text x="68" y="345.200" text-anchor="end">0.504308</text>
+<path class="grid" d="M75 312.000 H755"/>
+<text x="68" y="316.000" text-anchor="end">0.640863</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,377.259 191.316,355.067 265.877,365.486 340.439,366.524 415.000,361.040 489.561,366.139 564.123,339.995 638.684,335.938 713.246,320.965"/>
+<circle style="fill:#126a82" cx="116.754" cy="377.259" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="355.067" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="365.486" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="366.524" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="361.040" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="366.139" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="339.995" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="335.938" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="320.965" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,448.958 191.316,447.075 265.877,445.748 340.439,445.754 415.000,447.085 489.561,449.035 564.123,448.749 638.684,448.886 713.246,449.004"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="448.958" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="447.075" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="445.748" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="445.754" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="447.085" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="449.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="448.749" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="448.886" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="449.004" r="2.5"></circle>
+<path d="M75 511 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="515">A</text>
+<path d="M207 511 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="515">B</text>
+<text class="label" x="75" y="524">Mean nearest-neighbour distance (BL)</text>
+<text x="755" y="719" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 534 V680 H755"/>
+<text x="116.754" y="698" text-anchor="middle">6.5</text>
+<text x="265.877" y="698" text-anchor="middle">7.5</text>
+<text x="415.000" y="698" text-anchor="middle">8.5</text>
+<text x="564.123" y="698" text-anchor="middle">9.5</text>
+<text x="713.246" y="698" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 680.000 H755"/>
+<text x="68" y="684.000" text-anchor="end">0.946301</text>
+<path class="grid" d="M75 650.800 H755"/>
+<text x="68" y="654.800" text-anchor="end">1.15999</text>
+<path class="grid" d="M75 621.600 H755"/>
+<text x="68" y="625.600" text-anchor="end">1.37368</text>
+<path class="grid" d="M75 592.400 H755"/>
+<text x="68" y="596.400" text-anchor="end">1.58736</text>
+<path class="grid" d="M75 563.200 H755"/>
+<text x="68" y="567.200" text-anchor="end">1.80105</text>
+<path class="grid" d="M75 534.000 H755"/>
+<text x="68" y="538.000" text-anchor="end">2.01474</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,627.452 191.316,603.762 265.877,582.232 340.439,576.742 415.000,545.592 489.561,542.965 564.123,566.567 638.684,560.055 713.246,607.993"/>
+<circle style="fill:#126a82" cx="116.754" cy="627.452" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="603.762" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="582.232" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="576.742" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="545.592" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="542.965" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="566.567" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="560.055" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="607.993" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,646.882 191.316,653.101 265.877,656.889 340.439,656.672 415.000,652.542 489.561,647.066 564.123,654.343 638.684,663.221 713.246,671.035"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="646.882" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="653.101" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="656.889" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="656.672" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="652.542" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="647.066" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="654.343" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="663.221" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="671.035" r="2.5"></circle>
+<path d="M75 733 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="737">A</text>
+<path d="M207 733 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="737">B</text>
+<text class="label" x="75" y="746">Radius of gyration (BL)</text>
+<text x="755" y="941" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 756 V902 H755"/>
+<text x="116.754" y="920" text-anchor="middle">6.5</text>
+<text x="265.877" y="920" text-anchor="middle">7.5</text>
+<text x="415.000" y="920" text-anchor="middle">8.5</text>
+<text x="564.123" y="920" text-anchor="middle">9.5</text>
+<text x="713.246" y="920" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 902.000 H755"/>
+<text x="68" y="906.000" text-anchor="end">0.191855</text>
+<path class="grid" d="M75 872.800 H755"/>
+<text x="68" y="876.800" text-anchor="end">1.21492</text>
+<path class="grid" d="M75 843.600 H755"/>
+<text x="68" y="847.600" text-anchor="end">2.23798</text>
+<path class="grid" d="M75 814.400 H755"/>
+<text x="68" y="818.400" text-anchor="end">3.26105</text>
+<path class="grid" d="M75 785.200 H755"/>
+<text x="68" y="789.200" text-anchor="end">4.28411</text>
+<path class="grid" d="M75 756.000 H755"/>
+<text x="68" y="760.000" text-anchor="end">5.30718</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,793.036 191.316,789.001 265.877,782.175 340.439,774.124 415.000,767.191 489.561,764.965 564.123,769.445 638.684,779.871 713.246,796.776"/>
+<circle style="fill:#126a82" cx="116.754" cy="793.036" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="789.001" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="782.175" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="774.124" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="767.191" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="764.965" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="769.445" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="779.871" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="796.776" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,890.513 191.316,891.162 265.877,891.558 340.439,891.535 415.000,891.104 489.561,890.532 564.123,891.292 638.684,892.219 713.246,893.035"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="890.513" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="891.162" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="891.558" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="891.535" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="891.104" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="890.532" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="891.292" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="892.219" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="893.035" r="2.5"></circle>
+<path d="M75 955 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="959">A</text>
+<path d="M207 955 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="959">B</text>
+<text class="label" x="75" y="968">Mean speed (BL/s)</text>
+<text x="755" y="1163" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 978 V1124 H755"/>
+<text x="116.754" y="1142" text-anchor="middle">6.5</text>
+<text x="265.877" y="1142" text-anchor="middle">7.5</text>
+<text x="415.000" y="1142" text-anchor="middle">8.5</text>
+<text x="564.123" y="1142" text-anchor="middle">9.5</text>
+<text x="713.246" y="1142" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 1124.000 H755"/>
+<text x="68" y="1128.000" text-anchor="end">2.79</text>
+<path class="grid" d="M75 1094.800 H755"/>
+<text x="68" y="1098.800" text-anchor="end">2.874</text>
+<path class="grid" d="M75 1065.600 H755"/>
+<text x="68" y="1069.600" text-anchor="end">2.958</text>
+<path class="grid" d="M75 1036.400 H755"/>
+<text x="68" y="1040.400" text-anchor="end">3.042</text>
+<path class="grid" d="M75 1007.200 H755"/>
+<text x="68" y="1011.200" text-anchor="end">3.126</text>
+<path class="grid" d="M75 978.000 H755"/>
+<text x="68" y="982.000" text-anchor="end">3.21</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,1051.000 191.316,1051.000 265.877,1051.000 340.439,1051.000 415.000,1051.000 489.561,1051.000 564.123,1051.000 638.684,1051.000 713.246,1051.000"/>
+<circle style="fill:#126a82" cx="116.754" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="1051.000" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,1051.000 191.316,1051.000 265.877,1051.000 340.439,1051.000 415.000,1051.000 489.561,1051.000 564.123,1051.000 638.684,1051.000 713.246,1051.000"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="1051.000" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="1051.000" r="2.5"></circle>
+<path d="M75 1177 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="1181">A</text>
+<path d="M207 1177 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="1181">B</text>
+<text class="label" x="75" y="1190">Close encounters (pairs)</text>
+<text x="755" y="1385" text-anchor="end">Simulation time (s)</text>
+<path class="axes" d="M75 1200 V1346 H755"/>
+<text x="116.754" y="1364" text-anchor="middle">6.5</text>
+<text x="265.877" y="1364" text-anchor="middle">7.5</text>
+<text x="415.000" y="1364" text-anchor="middle">8.5</text>
+<text x="564.123" y="1364" text-anchor="middle">9.5</text>
+<text x="713.246" y="1364" text-anchor="middle">10.5</text>
+<path class="grid" d="M75 1346.000 H755"/>
+<text x="68" y="1350.000" text-anchor="end">-0.28</text>
+<path class="grid" d="M75 1316.800 H755"/>
+<text x="68" y="1320.800" text-anchor="end">0.632</text>
+<path class="grid" d="M75 1287.600 H755"/>
+<text x="68" y="1291.600" text-anchor="end">1.544</text>
+<path class="grid" d="M75 1258.400 H755"/>
+<text x="68" y="1262.400" text-anchor="end">2.456</text>
+<path class="grid" d="M75 1229.200 H755"/>
+<text x="68" y="1233.200" text-anchor="end">3.368</text>
+<path class="grid" d="M75 1200.000 H755"/>
+<text x="68" y="1204.000" text-anchor="end">4.28</text>
+<polyline class="trace" style="stroke:#126a82" points="116.754,1208.965 191.316,1273.000 265.877,1273.000 340.439,1305.018 415.000,1337.035 489.561,1305.018 564.123,1240.982 638.684,1337.035 713.246,1240.982"/>
+<circle style="fill:#126a82" cx="116.754" cy="1208.965" r="2.5"></circle>
+<circle style="fill:#126a82" cx="191.316" cy="1273.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="265.877" cy="1273.000" r="2.5"></circle>
+<circle style="fill:#126a82" cx="340.439" cy="1305.018" r="2.5"></circle>
+<circle style="fill:#126a82" cx="415.000" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#126a82" cx="489.561" cy="1305.018" r="2.5"></circle>
+<circle style="fill:#126a82" cx="564.123" cy="1240.982" r="2.5"></circle>
+<circle style="fill:#126a82" cx="638.684" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#126a82" cx="713.246" cy="1240.982" r="2.5"></circle>
+<polyline class="trace" style="stroke:#ae4e30" points="116.754,1337.035 191.316,1337.035 265.877,1337.035 340.439,1337.035 415.000,1337.035 489.561,1337.035 564.123,1337.035 638.684,1337.035 713.246,1337.035"/>
+<circle style="fill:#ae4e30" cx="116.754" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="191.316" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="265.877" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="340.439" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="415.000" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="489.561" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="564.123" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="638.684" cy="1337.035" r="2.5"></circle>
+<circle style="fill:#ae4e30" cx="713.246" cy="1337.035" r="2.5"></circle>
+<path d="M75 1399 h16" stroke="#126a82" stroke-width="2"/><text x="97" y="1403">A</text>
+<path d="M207 1399 h16" stroke="#ae4e30" stroke-width="2"/><text x="229" y="1403">B</text>
+</svg>

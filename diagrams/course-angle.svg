@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="445" viewBox="0 0 900 445" role="img" aria-labelledby="title description">
+  <title id="title">Course angle of a centroid displacement</title>
+  <desc id="description">Two successive centroid positions define a displacement vector. The horizontal and vertical components are the differences in their x and y coordinates. The course angle phi sub i is measured anticlockwise from the positive horizontal direction to the displacement vector in this example. The geometry is illustrative and is not taken from simulation data.</desc>
+  <defs>
+    <marker id="arrow-displacement" markerWidth="14" markerHeight="14" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#087e80"/>
+    </marker>
+    <marker id="arrow-axis" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#526477"/>
+    </marker>
+  </defs>
+  <rect width="900" height="445" fill="#ffffff"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#253240">
+    <!-- A=(185,330), B=(610,100), displacement=(425,230) in Cartesian coordinates. -->
+    <path d="M185 330 L768 330" stroke="#77879a" stroke-width="2" fill="none" marker-end="url(#arrow-axis)"/>
+    <path d="M610 330 L610 100" stroke="#77879a" stroke-width="1.8" stroke-dasharray="6 5" fill="none"/>
+    <path d="M596 330 L596 316 L610 316" fill="none" stroke="#77879a" stroke-width="1.5"/>
+    <!-- Arc radius 106; endpoint lies on displacement vector. -->
+    <path d="M185 330 L291 330 A106 106 0 0 0 278.2 279.6 Z" fill="#f9e6d1" stroke="none"/>
+    <path d="M291 330 A106 106 0 0 0 278.2 279.6" fill="none" stroke="#b45b08" stroke-width="2.8"/>
+    <path d="M185 330 L610 100" stroke="#087e80" stroke-width="3.5" fill="none" marker-end="url(#arrow-displacement)"/>
+    <circle cx="185" cy="330" r="5.5" fill="#253240"/>
+    <circle cx="610" cy="100" r="5" fill="#087e80"/>
+    <!-- Position labels -->
+    <text x="185" y="362" text-anchor="middle" font-size="19" font-weight="bold">Centroid at sample i</text>
+    <text x="185" y="386" text-anchor="middle" font-size="19">(x<tspan baseline-shift="sub" font-size="13">i</tspan>, y<tspan baseline-shift="sub" font-size="13">i</tspan>)</text>
+    <text x="610" y="47" text-anchor="middle" font-size="19" font-weight="bold">Centroid at sample i + 1</text>
+    <text x="610" y="72" text-anchor="middle" font-size="19">(x<tspan baseline-shift="sub" font-size="13">i+1</tspan>, y<tspan baseline-shift="sub" font-size="13">i+1</tspan>)</text>
+    <!-- Vector and angle labels -->
+    <text x="315" y="184" text-anchor="middle" font-size="21" font-weight="bold" fill="#087e80">Displacement vector</text>
+    <text x="302" y="302" font-size="19" fill="#b45b08" font-weight="bold">Course angle, φ<tspan baseline-shift="sub" font-size="13">i</tspan></text>
+    <!-- Components and reference -->
+    <text x="400" y="361" text-anchor="middle" fill="#526477" font-size="19">Δx = x<tspan baseline-shift="sub" font-size="13">i+1</tspan> − x<tspan baseline-shift="sub" font-size="13">i</tspan></text>
+    <text x="625" y="217" font-size="19" fill="#526477">Δy = y<tspan baseline-shift="sub" font-size="13">i+1</tspan> − y<tspan baseline-shift="sub" font-size="13">i</tspan></text>
+    <text x="770" y="356" text-anchor="middle" font-size="16" fill="#526477">Positive x direction</text>
+    <text x="450" y="421" text-anchor="middle" font-size="20" fill="#253240">φ<tspan baseline-shift="sub" font-size="14">i</tspan> = atan2(Δy, Δx)</text>
+  </g>
+</svg>

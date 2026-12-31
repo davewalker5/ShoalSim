@@ -22,10 +22,11 @@ def validate_experiment_arguments(
     :param options: Parsed stage and path arguments.
     """
     if options.pdf and not (
-        options.experiment and (options.an or options.analyse or options.interpretation)
+        options.experiment and (options.analyse or options.interpretation)
     ):
         parser.error(
-            "--pdf requires experiment analysis (-e -an) or interpretation (-e -i)"
+            "--pdf requires experiment analysis (--experiment --analyse) "
+            "or interpretation (-e -i)"
         )
 
     analysis_values = (
@@ -56,11 +57,13 @@ def validate_experiment_arguments(
         ):
             parser.error("--experiment cannot be combined with recording operations")
 
-        options.analyse = options.analyse or options.an
         if options.experiment_folder is None or not (
             options.validate or options.analyse or options.interpretation
         ):
-            parser.error("--experiment requires --experiment-folder and -va, -an or -i")
+            parser.error(
+                "--experiment requires --experiment-folder and one of "
+                "--validate, --analyse or --interpretation"
+            )
 
         if options.interpretation:
             if options.validate or options.analyse:
@@ -83,13 +86,12 @@ def validate_experiment_arguments(
             return
 
         if not options.analyse and report_options:
-            parser.error("Report options require experiment analysis (-E -an).")
+            parser.error("Report options require --analyse in experiment mode.")
 
         return
 
     if (
         options.validate
-        or options.an
         or options.interpretation
         or options.experiment_folder is not None
         or options.threshold is not None

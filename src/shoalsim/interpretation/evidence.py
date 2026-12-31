@@ -638,7 +638,8 @@ def load_evidence(path: Path) -> Evidence:
         contents = path.read_bytes()
     except FileNotFoundError as error:
         raise ValueError(
-            f"Missing {path}. Run experiment analysis (-e -an -ef <experiment-folder>) "
+            f"Missing {path}. Run experiment analysis "
+            "(--analyse --experiment --experiment-folder <experiment-folder>) "
             "with the same report folder first."
         ) from error
 

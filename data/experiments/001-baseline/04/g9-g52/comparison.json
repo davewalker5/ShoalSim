@@ -1,0 +1,837 @@
+{
+  "schema_version": 1,
+  "shoalsim_version": "1.17.0",
+  "model_version": 1,
+  "metrics_version": 3,
+  "recording": {
+    "path": "/Users/dave/Workbench/Development/Projects/ShoalSim/data/experiments/001-baseline/04/recording.json",
+    "sha256": "5435576df81199e263d20af1da00a80d0d8bd0d7bda9f285f460fc4ecd7faf3a",
+    "schema_version": 3,
+    "seed": 789,
+    "population": 100,
+    "time_step_s": 0.05,
+    "sample_interval_steps": 10,
+    "interrupted": false
+  },
+  "analysis_preset": null,
+  "group_workbook": {
+    "path": "/Users/dave/Workbench/Development/Projects/ShoalSim/data/experiments/001-baseline/04/analysis.xlsx",
+    "schema_version": 8,
+    "group_distance_bl": 5.0
+  },
+  "cohort_a": {
+    "label": "G9",
+    "fish_ids": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      9,
+      10,
+      13,
+      15,
+      18,
+      19,
+      20,
+      21,
+      22,
+      25,
+      26,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      39,
+      40,
+      42,
+      43,
+      44,
+      46,
+      48,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      58,
+      60,
+      61,
+      63,
+      64,
+      67,
+      71,
+      72,
+      73,
+      74,
+      76,
+      77,
+      78,
+      79,
+      81,
+      83,
+      86,
+      87,
+      90,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97
+    ],
+    "size": 64,
+    "selection": {
+      "method": "group",
+      "group": "G9",
+      "at_s": 132.5,
+      "recorded_at_s": 132.5
+    },
+    "fish_file": "comparison.a.fish.txt",
+    "metadata": "comparison.a.json",
+    "outputs": {
+      "samples": "comparison.a.csv",
+      "movement": "comparison.a.movement.csv",
+      "turning": "comparison.a.turning.csv",
+      "charts": {}
+    },
+    "metric_ranges": {
+      "polarisation": {
+        "min": 0.07375567861756749,
+        "max": 0.44370675196559184
+      },
+      "rotational_order": {
+        "min": 0.022547185621699967,
+        "max": 0.8523131098621729
+      },
+      "mean_nearest_neighbour_distance": {
+        "min": 1.0302369816650325,
+        "max": 1.5572844733404856
+      },
+      "radius_of_gyration": {
+        "min": 5.593225568036476,
+        "max": 7.451145039874854
+      },
+      "mean_speed": {
+        "min": 3.0,
+        "max": 3.0
+      },
+      "close_encounters": {
+        "min": 6,
+        "max": 26
+      }
+    },
+    "membership_transitions": [
+      {
+        "previous_sample_s": 144.0,
+        "observed_at_s": 144.5,
+        "changes": [
+          {
+            "fish_id": 35,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 145.0,
+        "observed_at_s": 145.5,
+        "changes": [
+          {
+            "fish_id": 35,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 158.0,
+        "observed_at_s": 158.5,
+        "changes": [
+          {
+            "fish_id": 32,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 158.5,
+        "observed_at_s": 159.0,
+        "changes": [
+          {
+            "fish_id": 32,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 162.5,
+        "observed_at_s": 163.0,
+        "changes": [
+          {
+            "fish_id": 76,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 163.0,
+        "observed_at_s": 163.5,
+        "changes": [
+          {
+            "fish_id": 34,
+            "from": "G9",
+            "to": "ungrouped"
+          },
+          {
+            "fish_id": 76,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 163.5,
+        "observed_at_s": 164.0,
+        "changes": [
+          {
+            "fish_id": 34,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 165.0,
+        "observed_at_s": 165.5,
+        "changes": [
+          {
+            "fish_id": 0,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 166.0,
+        "observed_at_s": 166.5,
+        "changes": [
+          {
+            "fish_id": 0,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  "cohort_b": {
+    "label": "G52",
+    "fish_ids": [
+      5,
+      7,
+      8,
+      11,
+      12,
+      14,
+      16,
+      17,
+      23,
+      24,
+      27,
+      36,
+      37,
+      38,
+      41,
+      45,
+      47,
+      49,
+      57,
+      59,
+      62,
+      65,
+      66,
+      68,
+      69,
+      70,
+      75,
+      80,
+      82,
+      84,
+      85,
+      88,
+      89,
+      91,
+      98,
+      99
+    ],
+    "size": 36,
+    "selection": {
+      "method": "group",
+      "group": "G52",
+      "at_s": 132.5,
+      "recorded_at_s": 132.5
+    },
+    "fish_file": "comparison.b.fish.txt",
+    "metadata": "comparison.b.json",
+    "outputs": {
+      "samples": "comparison.b.csv",
+      "movement": "comparison.b.movement.csv",
+      "turning": "comparison.b.turning.csv",
+      "charts": {}
+    },
+    "metric_ranges": {
+      "polarisation": {
+        "min": 0.16352875653199458,
+        "max": 0.9300142875749745
+      },
+      "rotational_order": {
+        "min": 0.0010561430488230507,
+        "max": 0.8172750589158956
+      },
+      "mean_nearest_neighbour_distance": {
+        "min": 1.0824777576937734,
+        "max": 2.0535213933771184
+      },
+      "radius_of_gyration": {
+        "min": 4.4829963732954985,
+        "max": 7.876627356656405
+      },
+      "mean_speed": {
+        "min": 3.0,
+        "max": 3.0
+      },
+      "close_encounters": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    "membership_transitions": [
+      {
+        "previous_sample_s": 139.5,
+        "observed_at_s": 140.0,
+        "changes": [
+          {
+            "fish_id": 98,
+            "from": "G52",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 140.0,
+        "observed_at_s": 140.5,
+        "changes": [
+          {
+            "fish_id": 98,
+            "from": "ungrouped",
+            "to": "G52"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 147.5,
+        "observed_at_s": 148.0,
+        "changes": [
+          {
+            "fish_id": 47,
+            "from": "G52",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 149.0,
+        "observed_at_s": 149.5,
+        "changes": [
+          {
+            "fish_id": 12,
+            "from": "G52",
+            "to": "G59"
+          },
+          {
+            "fish_id": 47,
+            "from": "ungrouped",
+            "to": "G52"
+          },
+          {
+            "fish_id": 59,
+            "from": "G52",
+            "to": "G59"
+          },
+          {
+            "fish_id": 65,
+            "from": "G52",
+            "to": "G59"
+          },
+          {
+            "fish_id": 99,
+            "from": "G52",
+            "to": "G59"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 150.5,
+        "observed_at_s": 151.0,
+        "changes": [
+          {
+            "fish_id": 12,
+            "from": "G59",
+            "to": "G52"
+          },
+          {
+            "fish_id": 59,
+            "from": "G59",
+            "to": "G52"
+          },
+          {
+            "fish_id": 65,
+            "from": "G59",
+            "to": "G52"
+          },
+          {
+            "fish_id": 99,
+            "from": "G59",
+            "to": "G52"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 151.0,
+        "observed_at_s": 151.5,
+        "changes": [
+          {
+            "fish_id": 12,
+            "from": "G52",
+            "to": "G60"
+          },
+          {
+            "fish_id": 59,
+            "from": "G52",
+            "to": "G60"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 152.0,
+        "observed_at_s": 152.5,
+        "changes": [
+          {
+            "fish_id": 12,
+            "from": "G60",
+            "to": "G9"
+          },
+          {
+            "fish_id": 59,
+            "from": "G60",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 154.0,
+        "observed_at_s": 154.5,
+        "changes": [
+          {
+            "fish_id": 5,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 7,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 8,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 11,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 14,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 16,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 17,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 23,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 24,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 27,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 36,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 37,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 38,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 41,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 45,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 47,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 49,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 57,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 62,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 65,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 66,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 68,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 69,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 70,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 75,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 80,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 82,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 84,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 85,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 88,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 89,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 91,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 98,
+            "from": "G52",
+            "to": "G9"
+          },
+          {
+            "fish_id": 99,
+            "from": "G52",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 161.5,
+        "observed_at_s": 162.0,
+        "changes": [
+          {
+            "fish_id": 5,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 162.5,
+        "observed_at_s": 163.0,
+        "changes": [
+          {
+            "fish_id": 5,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 163.5,
+        "observed_at_s": 164.0,
+        "changes": [
+          {
+            "fish_id": 69,
+            "from": "G9",
+            "to": "ungrouped"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 164.0,
+        "observed_at_s": 164.5,
+        "changes": [
+          {
+            "fish_id": 69,
+            "from": "ungrouped",
+            "to": "G9"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 165.0,
+        "observed_at_s": 165.5,
+        "changes": [
+          {
+            "fish_id": 69,
+            "from": "G9",
+            "to": "G61"
+          },
+          {
+            "fish_id": 89,
+            "from": "G9",
+            "to": "G61"
+          }
+        ]
+      },
+      {
+        "previous_sample_s": 165.5,
+        "observed_at_s": 166.0,
+        "changes": [
+          {
+            "fish_id": 69,
+            "from": "G61",
+            "to": "G9"
+          },
+          {
+            "fish_id": 89,
+            "from": "G61",
+            "to": "G9"
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  "fish_id_convention": "Zero-based recording order",
+  "coverage": {
+    "requested_start_s": 132.5,
+    "requested_end_s": 173.0,
+    "first_sample_s": 132.5,
+    "last_sample_s": 173.0,
+    "sample_count": 82
+  },
+  "units": {
+    "time": "s",
+    "positions": "BL",
+    "distance": "BL",
+    "velocity_and_rates": "BL/s",
+    "angles": "degrees",
+    "weighting_vector": "dimensionless",
+    "signed_shares": "percent"
+  },
+  "coordinates": {
+    "boundary": "Periodic",
+    "arena_size_bl": [
+      100.0,
+      65.0
+    ],
+    "enclosed": "Recorded Cartesian coordinates.",
+    "periodic": "Both cohorts occupy one local image, anchored to the lowest fish ID in A before temporal linking. Combined span must be less than half each arena dimension, allowing for position tolerance. A single shift must uniquely link all fish within the configured travel bound. On a failed link the affected interval is unavailable and a valid local sample starts a new, independently anchored segment.",
+    "relative_vector": "Centroid B minus centroid A in the shared image.",
+    "spatially_unwrapped_samples": 0,
+    "valid_samples": 54,
+    "trajectory_segments": 2
+  },
+  "model_parameters": {
+    "repulsion_radius_bl": 1.0,
+    "orientation_radius_bl": 2.0,
+    "attraction_radius_bl": 15.0,
+    "field_of_view_deg": 270.0,
+    "configured_speed_bl_per_s": 3.0,
+    "escape_speed_enabled": false,
+    "maximum_speed_bl_per_s": 3.0,
+    "maximum_turn_rate_deg_per_s": 70.0,
+    "encounter_threshold_bl": 1.0,
+    "group_distance_bl": 5.0,
+    "group_distance_source": "workbook"
+  },
+  "tolerances": {
+    "distance_bl": 1e-09,
+    "sample_time_s": 1e-09,
+    "stationary_speed_bl_per_s": 1e-09,
+    "direction_vector_magnitude": 1e-12,
+    "rate_reconciliation_bl_per_s": 1e-08,
+    "distance_reconciliation_bl": 1e-08,
+    "percent_denominator_bl": 1e-08,
+    "reconciliation_relative": 1e-09
+  },
+  "conventions": {
+    "interval_timestamp": "Midpoint of successive recorded samples.",
+    "contributions": "Exact signed changes in sampled separation in the arena reference frame. Positive contributes to divergence; negative to convergence.",
+    "angles": "Smaller angle to the reference toward the other centroid.",
+    "guarantee": "For every source fish, at least one target fish is within the outer attraction radius at the sample if the directional upper bound is strictly below the threshold after tolerance. This is a radial guarantee only. Inconclusive bounds cannot establish neighbour range.",
+    "unavailable": "Empty CSV cells or JSON null. See status and issue fields.",
+    "subtotals": "Sum of available intervals. Totals require full coverage."
+  },
+  "separation": {
+    "initial_bl": 32.087128724651905,
+    "final_bl": 2.1590142982975147,
+    "minimum": {
+      "value_bl": 0.7951241640446719,
+      "times_s": [
+        159.5
+      ]
+    },
+    "maximum": {
+      "value_bl": 34.05726164295072,
+      "times_s": [
+        134.5
+      ]
+    }
+  },
+  "whole_window": {
+    "start_s": 132.5,
+    "end_s": 173.0,
+    "sample_count": 82,
+    "interval_count": 81,
+    "attributed_interval_count": 52,
+    "attributed_duration_s": 26.0,
+    "start_separation_bl": 32.087128724651905,
+    "end_separation_bl": 2.1590142982975147,
+    "observed_change_bl": -29.92811442635439,
+    "a_subtotal_bl": -7.9325592007419665,
+    "b_subtotal_bl": -20.503133406834024,
+    "a_total_bl": null,
+    "b_total_bl": null,
+    "a_percent": null,
+    "b_percent": null,
+    "reconciliation_residual_bl": null,
+    "attribution_status": "incomplete",
+    "a_to_b": {
+      "maximum_bound": {
+        "value_bl": 44.129244159421056,
+        "times_s": [
+          134.5
+        ]
+      },
+      "assessed_samples": 54,
+      "guaranteed_samples": 6,
+      "inconclusive_samples": 48,
+      "unavailable_samples": 28,
+      "status": "incomplete coverage"
+    },
+    "b_to_a": {
+      "maximum_bound": {
+        "value_bl": 43.907379034492365,
+        "times_s": [
+          134.5
+        ]
+      },
+      "assessed_samples": 54,
+      "guaranteed_samples": 3,
+      "inconclusive_samples": 51,
+      "unavailable_samples": 28,
+      "status": "incomplete coverage"
+    }
+  },
+  "warnings": [
+    "combined cohorts have no unambiguous compact periodic image (28)",
+    "shared centroid unavailable at an endpoint (29)"
+  ],
+  "outputs": {
+    "samples": "comparison.csv",
+    "intervals": "comparison.intervals.csv",
+    "cumulative": "comparison.cumulative.csv",
+    "charts": {
+      "organisation": "comparison.organisation.svg",
+      "trajectory": "comparison.trajectory.svg",
+      "separation": "comparison.separation.svg",
+      "accumulation": "comparison.accumulation.svg",
+      "direction": "comparison.direction.svg",
+      "interaction": "comparison.interaction.svg"
+    }
+  }
+}
