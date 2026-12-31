@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-labelledby="title desc">
+<title id="title">Assigning course angles to sampling-interval midpoints</title>
+<desc id="desc">Centroid positions are sampled every half second from 6.5 to 8.5 seconds. Course angles calculated between pairs of samples are assigned to times 6.75, 7.25, 7.75 and 8.25 seconds, halfway between the adjacent samples. Successive course-angle times are also separated by half a second. No position is interpolated at the midpoint.</desc>
+<rect width="900" height="300" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="20" fill="#253240">
+<rect x="90" y="88" width="180" height="60" fill="#edf7f6"/>
+<line x1="180" y1="76" x2="180" y2="160" stroke="#087e80" stroke-width="1.6" stroke-dasharray="4 4"/>
+<text x="180" y="36" text-anchor="middle" fill="#087e80" font-size="19" font-weight="bold">Course 1</text>
+<text x="180" y="61" text-anchor="middle" fill="#087e80" font-size="19">6.75 s</text>
+<rect x="270" y="88" width="180" height="60" fill="#f5f8fa"/>
+<line x1="360" y1="76" x2="360" y2="160" stroke="#087e80" stroke-width="1.6" stroke-dasharray="4 4"/>
+<text x="360" y="36" text-anchor="middle" fill="#087e80" font-size="19" font-weight="bold">Course 2</text>
+<text x="360" y="61" text-anchor="middle" fill="#087e80" font-size="19">7.25 s</text>
+<rect x="450" y="88" width="180" height="60" fill="#edf7f6"/>
+<line x1="540" y1="76" x2="540" y2="160" stroke="#087e80" stroke-width="1.6" stroke-dasharray="4 4"/>
+<text x="540" y="36" text-anchor="middle" fill="#087e80" font-size="19" font-weight="bold">Course 3</text>
+<text x="540" y="61" text-anchor="middle" fill="#087e80" font-size="19">7.75 s</text>
+<rect x="630" y="88" width="180" height="60" fill="#f5f8fa"/>
+<line x1="720" y1="76" x2="720" y2="160" stroke="#087e80" stroke-width="1.6" stroke-dasharray="4 4"/>
+<text x="720" y="36" text-anchor="middle" fill="#087e80" font-size="19" font-weight="bold">Course 4</text>
+<text x="720" y="61" text-anchor="middle" fill="#087e80" font-size="19">8.25 s</text>
+<line x1="90" y1="118" x2="810" y2="118" stroke="#526477" stroke-width="2.5"/>
+<circle cx="180" cy="118" r="6.5" fill="#087e80" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="360" cy="118" r="6.5" fill="#087e80" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="540" cy="118" r="6.5" fill="#087e80" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="720" cy="118" r="6.5" fill="#087e80" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="90" cy="118" r="7" fill="#253240" stroke="#ffffff" stroke-width="1.5"/>
+<text x="90" y="177" text-anchor="middle" font-size="19">6.5 s</text>
+<circle cx="270" cy="118" r="7" fill="#253240" stroke="#ffffff" stroke-width="1.5"/>
+<text x="270" y="177" text-anchor="middle" font-size="19">7.0 s</text>
+<circle cx="450" cy="118" r="7" fill="#253240" stroke="#ffffff" stroke-width="1.5"/>
+<text x="450" y="177" text-anchor="middle" font-size="19">7.5 s</text>
+<circle cx="630" cy="118" r="7" fill="#253240" stroke="#ffffff" stroke-width="1.5"/>
+<text x="630" y="177" text-anchor="middle" font-size="19">8.0 s</text>
+<circle cx="810" cy="118" r="7" fill="#253240" stroke="#ffffff" stroke-width="1.5"/>
+<text x="810" y="177" text-anchor="middle" font-size="19">8.5 s</text>
+<g fill="none" stroke="#087e80" stroke-width="1.8">
+<path d="M180 197 V207 H360 V197"/>
+</g>
+<text x="270" y="230" text-anchor="middle" font-size="19" fill="#087e80">0.5 s</text>
+<g font-size="18">
+<circle cx="193" cy="270" r="6" fill="#253240"/>
+<text x="207" y="276">Recorded centroid position</text>
+<circle cx="494" cy="270" r="6" fill="#087e80"/>
+<text x="508" y="276">Assigned course time</text>
+</g>
+</g></svg>
